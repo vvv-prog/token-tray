@@ -2,11 +2,11 @@
 
 <p align="center">
   <strong>轻量的 Windows 托盘工具，集中查看 AI 编程工具的剩余额度和重置时间。</strong><br>
-  支持 8 家供应商 · 单文件免安装 · v0.1.1 约 645 KiB
+  支持 8 家供应商 · 单文件免安装 · v0.1.1 仅 642 KiB
 </p>
 
 <p align="center">
-  <a href="https://github.com/vvv-prog/token-tray/releases/latest"><img alt="最新正式版" src="https://img.shields.io/github/v/release/vvv-prog/token-tray?label=release&amp;style=flat-square&amp;color=2463b4"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/latest"><img alt="最新正式版" src="https://img.shields.io/github/v/release/vvv-prog/token-tray?style=flat-square&amp;color=2463b4&amp;cacheSeconds=300"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="总下载次数" src="https://img.shields.io/github/downloads/vvv-prog/token-tray/total?label=downloads&amp;style=flat-square&amp;color=2da44e"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square">
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
@@ -134,7 +134,7 @@ TokenTray 只读取本机凭据，不修改凭据文件。在线查询通过 Win
 
 ## 从源码构建
 
-TokenTray 使用 Rust 和原生 Win32、GDI、DWM 编写。v0.1.1 的 x64 可执行文件约为 645 KiB。
+TokenTray 使用 Rust 和原生 Win32、GDI、DWM 编写。v0.1.1 的 x64 可执行文件为 642 KiB。
 
 使用 Windows x64 稳定版 Rust 工具链，已验证 `x86_64-pc-windows-gnu`。如果同一路径下的程序正在运行，请先退出再构建。
 

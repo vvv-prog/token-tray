@@ -2,11 +2,11 @@
 
 <p align="center">
   <strong>A lightweight Windows tray app for tracking AI coding quotas and reset times.</strong><br>
-  8 providers · One portable EXE · about 645 KiB in v0.1.1
+  8 providers · One portable EXE · 642 KiB in v0.1.1
 </p>
 
 <p align="center">
-  <a href="https://github.com/vvv-prog/token-tray/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/vvv-prog/token-tray?label=release&amp;style=flat-square&amp;color=2463b4"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/vvv-prog/token-tray?style=flat-square&amp;color=2463b4&amp;cacheSeconds=300"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/vvv-prog/token-tray/total?label=downloads&amp;style=flat-square&amp;color=2da44e"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square">
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
@@ -134,7 +134,7 @@ Settings live outside the program folder. No credentials need to be copied. To r
 
 ## Build
 
-TokenTray uses Rust and native Win32, GDI and DWM. The v0.1.1 x64 executable is about 645 KiB.
+TokenTray uses Rust and native Win32, GDI and DWM. The v0.1.1 x64 executable is 642 KiB.
 
 Use stable Rust on Windows x64 (tested with `x86_64-pc-windows-gnu`). Exit an existing copy before rebuilding to the same path.
 
