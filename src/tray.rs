@@ -87,7 +87,8 @@ impl TrayIcon {
     }
 
     pub fn update(&self, tooltip: &str, pct: Option<f64>, restore: bool, low: bool) {
-        let icon = create_ring_icon(pct, low);
+        let size = crate::dpi::tray_icon_size(self.hwnd);
+        let icon = create_ring_icon_sized(size, pct, low);
         let mut nid = make_nid(
             self.hwnd,
             if icon.is_null() {
@@ -319,8 +320,13 @@ fn make_nid(hwnd: HWND, hicon: HICON, tooltip: &str) -> NOTIFYICONDATAW {
 }
 
 /// Render a glass badge into a top-down, premultiplied BGRA icon.
+#[cfg(test)]
 fn create_ring_icon(pct: Option<f64>, low: bool) -> HICON {
-    const SIZE: i32 = 32;
+    create_ring_icon_sized(32, pct, low)
+}
+
+fn create_ring_icon_sized(size: i32, pct: Option<f64>, low: bool) -> HICON {
+    let size = size.clamp(16, 64);
     const GRID: i32 = 4;
     const RADIUS: f32 = 10.75;
     const HALF_WIDTH: f32 = 1.75;
@@ -348,16 +354,17 @@ fn create_ring_icon(pct: Option<f64>, low: bool) -> HICON {
     let accent = if low { [255., 170., 119.] } else { accent };
     let sweep = fraction * TAU;
     let (sin, cos) = sweep.sin_cos();
-    let mut pixels = [0u8; (SIZE * SIZE * 4) as usize];
+    let scale = 32.0 / size as f32;
+    let mut pixels = vec![0u8; (size * size * 4) as usize];
 
-    for y in 0..SIZE {
-        for x in 0..SIZE {
+    for y in 0..size {
+        for x in 0..size {
             let mut sum = [0.0; 4];
             for sy in 0..GRID {
-                let dy = y as f32 + (sy as f32 + 0.5) / GRID as f32 - 16.;
+                let dy = (y as f32 + (sy as f32 + 0.5) / GRID as f32) * scale - 16.;
                 let light = 0.5 - dy / 32.;
                 for sx in 0..GRID {
-                    let dx = x as f32 + (sx as f32 + 0.5) / GRID as f32 - 16.;
+                    let dx = (x as f32 + (sx as f32 + 0.5) / GRID as f32) * scale - 16.;
                     // Concentric fourth-power squircles form the thin silver lip.
                     let shell = dx.powi(4) + dy.powi(4);
                     if shell > 15.75_f32.powi(4) {
@@ -414,7 +421,7 @@ fn create_ring_icon(pct: Option<f64>, low: bool) -> HICON {
             }
             // Uncovered samples contribute transparent black, so the average
             // already includes coverage in all three color channels.
-            let idx = ((y * SIZE + x) * 4) as usize;
+            let idx = ((y * size + x) * 4) as usize;
             let bgra = sum.map(|v| (v / (GRID * GRID) as f32).round() as u8);
             pixels[idx..idx + 4].copy_from_slice(&bgra);
         }
@@ -423,8 +430,8 @@ fn create_ring_icon(pct: Option<f64>, low: bool) -> HICON {
     unsafe {
         let mut bi: BITMAPINFO = std::mem::zeroed();
         bi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
-        bi.bmiHeader.biWidth = SIZE;
-        bi.bmiHeader.biHeight = -SIZE; // top-down
+        bi.bmiHeader.biWidth = size;
+        bi.bmiHeader.biHeight = -size; // top-down
         bi.bmiHeader.biPlanes = 1;
         bi.bmiHeader.biBitCount = 32;
         bi.bmiHeader.biCompression = BI_RGB;
@@ -446,7 +453,9 @@ fn create_ring_icon(pct: Option<f64>, low: bool) -> HICON {
         }
         std::ptr::copy_nonoverlapping(pixels.as_ptr(), bits as *mut u8, pixels.len());
 
-        let mask_bmp = CreateBitmap(SIZE, SIZE, 1, 1, [0u8; 128].as_ptr().cast());
+        let mask_stride = ((size + 15) / 16) * 2;
+        let mask_bits = vec![0u8; (mask_stride * size) as usize];
+        let mask_bmp = CreateBitmap(size, size, 1, 1, mask_bits.as_ptr().cast());
         if mask_bmp.is_null() {
             DeleteObject(color_bmp);
             return std::ptr::null_mut();

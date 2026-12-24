@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 
 mod config;
+mod dpi;
 mod model;
 mod popup;
 mod providers;
@@ -89,6 +90,7 @@ fn poll_once(
 }
 
 fn main() {
+    dpi::enable_dpi_awareness();
     // Keep the full license in standalone executables, including self-updates.
     std::hint::black_box(include_bytes!("../LICENSE"));
     std::hint::black_box(include_bytes!("../THIRD-PARTY-NOTICES.txt"));

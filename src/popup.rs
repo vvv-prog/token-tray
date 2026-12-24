@@ -1,4 +1,5 @@
 use crate::config::{AppConfig, Lang, Theme};
+use crate::dpi::{monitor_dpi, scale, scale_f32, scale_f64, BASE_DPI};
 use crate::model::{
     fmt_pct, fmt_reset, fmt_reset_lang, is_low, localize_label, localize_note, localize_secondary,
     localize_value_text, ProviderSnapshot, ProviderStatus, QuotaLine,
@@ -103,30 +104,52 @@ impl Density {
 }
 
 impl LayoutMetrics {
-    fn for_row(self, row: &Row) -> Self {
+    fn scaled(self, dpi: u32) -> Self {
+        if dpi == BASE_DPI {
+            return self;
+        }
+        Self {
+            header_h: scale(self.header_h, dpi),
+            card_gap: scale(self.card_gap, dpi),
+            card_header_h: scale(self.card_header_h, dpi),
+            card_bottom: scale(self.card_bottom, dpi),
+            row_gap: scale(self.row_gap, dpi),
+            text_h: scale(self.text_h, dpi),
+            bar_h: scale(self.bar_h, dpi).max(1),
+            title: scale(self.title, dpi).max(1),
+            heading: scale(self.heading, dpi).max(1),
+            hero: scale(self.hero, dpi).max(1),
+            label: scale(self.label, dpi).max(1),
+        }
+    }
+
+    fn for_row(self, row: &Row, dpi: u32) -> Self {
         if row.wrapped {
-            Self { text_h: 30, ..self }
+            Self {
+                text_h: scale(30, dpi),
+                ..self
+            }
         } else {
             self
         }
     }
 
-    fn row_height(self, line: &QuotaLine) -> i32 {
+    fn row_height(self, line: &QuotaLine, dpi: u32) -> i32 {
         if line.value_text.is_some() {
             self.text_h
         } else {
-            self.text_h + 5 + self.bar_h
+            self.text_h + scale(5, dpi) + self.bar_h
         }
     }
 
-    fn card_height(self, snap: &ProviderSnapshot, rows: &[Row]) -> i32 {
+    fn card_height(self, snap: &ProviderSnapshot, rows: &[Row], dpi: u32) -> i32 {
         let body = if snap.lines.is_empty() {
             self.text_h
         } else {
             snap.lines
                 .iter()
                 .zip(rows)
-                .map(|(line, row)| self.for_row(row).row_height(line))
+                .map(|(line, row)| self.for_row(row, dpi).row_height(line, dpi))
                 .sum::<i32>()
                 + (snap.lines.len() as i32 - 1) * self.row_gap
         };
@@ -138,10 +161,14 @@ impl LayoutMetrics {
         (y * self.header_h + 27) / 54
     }
 
-    fn comic_bar(self, y: i32, line: &QuotaLine) -> RECT {
-        let bottom = y + self.row_height(line);
-        let height = if self.bar_h == 5 { 7 } else { self.bar_h };
-        rect(LEFT, bottom - height, RIGHT, height)
+    fn comic_bar(self, y: i32, line: &QuotaLine, dpi: u32) -> RECT {
+        let bottom = y + self.row_height(line, dpi);
+        let height = if self.bar_h == scale(5, dpi) {
+            scale(7, dpi)
+        } else {
+            self.bar_h
+        };
+        rect(scale(LEFT, dpi), bottom - height, scale(RIGHT, dpi), height)
     }
 }
 
@@ -220,6 +247,7 @@ enum Phase {
 }
 
 struct View {
+    dpi: u32,
     metrics: LayoutMetrics,
     comic_buffer: std::cell::RefCell<Option<ComicBuffer>>,
     config: AppConfig,
@@ -238,6 +266,7 @@ impl View {
     fn new(config: AppConfig) -> Self {
         let zero = Tween::new(Instant::now(), 1, 0.0, 0.0);
         Self {
+            dpi: BASE_DPI,
             metrics: Density::Normal.metrics(config.theme),
             comic_buffer: std::cell::RefCell::new(None),
             config,
@@ -251,6 +280,10 @@ impl View {
             tracking: false,
             ticking: false,
         }
+    }
+
+    fn width(&self) -> i32 {
+        scale(POPUP_WIDTH, self.dpi)
     }
 
     fn position(&self, now: Instant) -> (f64, f64) {
@@ -267,7 +300,10 @@ impl View {
 
     fn update(&mut self, snaps: Vec<ProviderSnapshot>, work: RECT, now: Instant) {
         let comic = self.config.theme == Theme::PhantomComic;
-        let m = Density::for_snapshots(&snaps).metrics(self.config.theme);
+        let dpi = self.dpi;
+        let m = Density::for_snapshots(&snaps)
+            .metrics(self.config.theme)
+            .scaled(dpi);
         self.metrics = m;
         let mut top = m.header_h;
         let mut delay = 0;
@@ -341,24 +377,28 @@ impl View {
                 hover,
             });
         }
-        measure_captions(&mut cards, self.config, m);
+        measure_captions(&mut cards, self.config, m, dpi);
         for card in &mut cards {
             card.top = top;
-            card.height = m.card_height(&card.snap, &card.rows);
+            card.height = m.card_height(&card.snap, &card.rows, dpi);
             top += card.height + m.card_gap;
         }
+        let inset = scale(INSET, dpi);
+        let width = self.width();
+        let margin = scale(10, dpi);
         self.height = if cards.is_empty() {
-            m.header_h + EMPTY_H
+            m.header_h + scale(EMPTY_H, dpi)
         } else {
             top - m.card_gap
-        } + INSET;
+        } + inset;
         self.cards = cards;
-        self.x = (work.right - POPUP_WIDTH - 10).max(work.left);
-        self.y = (work.bottom - self.height - 10).max(work.top);
+        self.x = (work.right - width - margin).max(work.left);
+        self.y = (work.bottom - self.height - margin).max(work.top);
     }
 
     fn card_at(&self, x: i32, y: i32) -> Option<usize> {
-        if !(INSET..POPUP_WIDTH - INSET).contains(&x) {
+        let inset = scale(INSET, self.dpi);
+        if !(inset..self.width() - inset).contains(&x) {
             return None;
         }
         self.cards
@@ -542,6 +582,7 @@ impl PopupWindow {
         } else {
             SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut work as *mut RECT as *mut c_void, 0);
         }
+        let dpi = monitor_dpi(monitor, self.hwnd);
         let now = Instant::now();
         let Some(cell) = lookup(self.hwnd) else {
             return;
@@ -549,12 +590,16 @@ impl PopupWindow {
         let Ok(mut view) = cell.try_borrow_mut() else {
             return;
         };
+        if view.dpi != dpi {
+            view.dpi = dpi;
+            view.comic_buffer.borrow_mut().take();
+        }
         if mode == Presentation::Replay {
             view.cards.clear();
         }
         if mode != Presentation::Refresh {
             let (alpha, offset) = if mode == Presentation::Replay || view.phase == Phase::Hidden {
-                (0.0, 12.0)
+                (0.0, scale_f64(12.0, dpi))
             } else {
                 view.position(now)
             };
@@ -626,7 +671,7 @@ unsafe fn close(hwnd: HWND) {
         130
     };
     view.alpha = Tween::new(now, ms, alpha, 0.0);
-    view.offset = Tween::new(now, ms, offset, offset + 8.0);
+    view.offset = Tween::new(now, ms, offset, offset + scale_f64(8.0, view.dpi));
     drop(view);
     frame(hwnd, now, false);
 }
@@ -644,7 +689,12 @@ unsafe fn frame(hwnd: HWND, now: Instant, layout: bool) {
     }
     let moving = view.phase != Phase::Open;
     let (alpha, offset) = view.position(now);
-    let (x, y, height) = (view.x, view.y + offset.round() as i32, view.height);
+    let (x, y, width, height) = (
+        view.x,
+        view.y + offset.round() as i32,
+        view.width(),
+        view.height,
+    );
     if moving && view.alpha.progress(now) >= 1.0 {
         if view.phase == Phase::Closing {
             view.phase = Phase::Hidden;
@@ -686,7 +736,7 @@ unsafe fn frame(hwnd: HWND, now: Instant, layout: bool) {
             HWND_TOPMOST,
             x,
             y,
-            POPUP_WIDTH,
+            width,
             height,
             SWP_NOACTIVATE,
         );
@@ -903,6 +953,12 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
     let cards = &view.cards;
     let m = view.metrics;
     let lang = view.config.lang;
+    let dpi = view.dpi;
+    let s = |v: i32| scale(v, dpi);
+    let left = s(LEFT);
+    let right = s(RIGHT);
+    let inset = s(INSET);
+    let popup_w = s(POPUP_WIDTH);
     SetDCBrushColor(hdc, rgb(14, 16, 21));
     FillRect(hdc, client, GetStockObject(DC_BRUSH));
 
@@ -910,7 +966,7 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
     let heading = make_font(-m.heading, FW_BOLD as i32);
     let hero = make_font(-m.hero, FW_BOLD as i32);
     let label = make_font(-m.label, FW_NORMAL as i32);
-    let detail = make_font(-12, FW_NORMAL as i32);
+    let detail = make_font(-s(12).max(1), FW_NORMAL as i32);
     let old_font = SelectObject(hdc, title);
     if old_font.is_null() {
         for font in [title, heading, hero, label, detail] {
@@ -923,7 +979,7 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
     draw_text(
         hdc,
         window_title(view.config),
-        rect(LEFT - 6, 0, 165, m.header_h),
+        rect(s(LEFT - 6), 0, s(165), m.header_h),
         TITLE,
         DT_LEFT,
     );
@@ -931,7 +987,7 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
     draw_text(
         hdc,
         &summary(view),
-        rect(165, 0, RIGHT + 6, m.header_h),
+        rect(s(165), 0, s(RIGHT + 6), m.header_h),
         MUTED,
         DT_RIGHT,
     );
@@ -939,7 +995,7 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
         draw_text(
             hdc,
             no_data(lang),
-            rect(LEFT, m.header_h, RIGHT, EMPTY_H),
+            rect(left, m.header_h, right, s(EMPTY_H)),
             MUTED,
             DT_CENTER,
         );
@@ -953,8 +1009,8 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
         let surface = rgb(channel(22., 6.), channel(26., 7.), channel(34., 9.));
         rounded(
             hdc,
-            rect(INSET, top, POPUP_WIDTH - INSET, card.height),
-            24,
+            rect(inset, top, popup_w - inset, card.height),
+            s(24),
             surface,
         );
         let status = match snap.status {
@@ -963,13 +1019,19 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
             ProviderStatus::Stale => AMBER,
             ProviderStatus::NeedsAuth | ProviderStatus::Error => CORAL,
         };
-        let center = top + m.card_header_h / 2 + 2;
-        rounded(hdc, rect(LEFT, center - 3, LEFT + 6, 6), 6, status);
+        let dot = s(6);
+        let center = top + m.card_header_h / 2 + s(2);
+        rounded(
+            hdc,
+            rect(left, center - dot / 2, left + dot, dot),
+            dot,
+            status,
+        );
         SelectObject(hdc, heading);
         draw_text(
             hdc,
             snap.display_name(lang),
-            rect(LEFT + 14, top + 2, LEFT + 134, m.card_header_h),
+            rect(s(LEFT + 14), top + s(2), s(LEFT + 134), m.card_header_h),
             TITLE,
             DT_LEFT,
         );
@@ -977,7 +1039,7 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
         draw_text(
             hdc,
             &card_note(snap, lang),
-            rect(LEFT + 138, top + 2, RIGHT, m.card_header_h),
+            rect(s(LEFT + 138), top + s(2), right, m.card_header_h),
             MUTED,
             DT_RIGHT,
         );
@@ -986,20 +1048,21 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
             draw_text(
                 hdc,
                 no_data(lang),
-                rect(LEFT, base, RIGHT, m.text_h),
+                rect(left, base, right, m.text_h),
                 MUTED,
                 DT_LEFT,
             );
         }
         for (line, row) in snap.lines.iter().zip(&card.rows) {
-            let m = m.for_row(row);
-            let y = base + row.rise.value(now).round() as i32;
-            base += m.row_height(line) + m.row_gap;
+            let m = m.for_row(row, dpi);
+            let y = base + scale_f64(row.rise.value(now), dpi).round() as i32;
+            base += m.row_height(line, dpi) + m.row_gap;
             draw_caption(
                 hdc,
                 line,
                 view.config,
                 m,
+                dpi,
                 y,
                 (label, detail),
                 snap.status == ProviderStatus::Ok,
@@ -1010,14 +1073,14 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
                 draw_text(
                     hdc,
                     &value,
-                    rect(LEFT + 84, y, RIGHT - 14, m.text_h),
+                    rect(s(LEFT + 84), y, s(RIGHT - 14), m.text_h),
                     TITLE,
                     DT_RIGHT,
                 );
                 rounded(
                     hdc,
-                    rect(RIGHT - 6, y + m.text_h / 2 - 3, RIGHT, 6),
-                    6,
+                    rect(right - dot, y + m.text_h / 2 - dot / 2, right, dot),
+                    dot,
                     rgb(85, 212, 242),
                 );
                 continue;
@@ -1026,7 +1089,7 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
             draw_text(
                 hdc,
                 &fmt_pct(line.remaining_pct),
-                rect(RIGHT - 76, y, RIGHT, m.text_h),
+                rect(s(RIGHT - 76), y, right, m.text_h),
                 if snap.status == ProviderStatus::Ok && is_low(line.remaining_pct) {
                     APRICOT
                 } else {
@@ -1034,19 +1097,14 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
                 },
                 DT_RIGHT,
             );
-            let bar_y = y + m.row_height(line) - m.bar_h;
-            rounded(
-                hdc,
-                rect(LEFT, bar_y, RIGHT, m.bar_h),
-                m.bar_h,
-                rgb(46, 53, 66),
-            );
+            let bar_y = y + m.row_height(line, dpi) - m.bar_h;
+            rounded(hdc, rect(left, bar_y, right, m.bar_h), m.bar_h, rgb(46, 53, 66));
             let pct = row.width.value(now);
             if pct > 0.0 {
-                let width = ((RIGHT - LEFT) as f64 * pct / 100.0).round() as i32;
+                let width = ((right - left) as f64 * pct / 100.0).round() as i32;
                 rounded(
                     hdc,
-                    rect(LEFT, bar_y, LEFT + width.max(2), m.bar_h),
+                    rect(left, bar_y, left + width.max(s(2)), m.bar_h),
                     m.bar_h,
                     if snap.status == ProviderStatus::Ok && is_low(line.remaining_pct) {
                         APRICOT
@@ -1133,16 +1191,19 @@ unsafe fn text_width(dc: HDC, text: &str) -> i32 {
     bounds.right
 }
 
-fn caption_end(theme: Theme) -> i32 {
-    match theme {
-        Theme::Glass => RIGHT - 82,
-        Theme::PhantomComic => RIGHT - 78,
-    }
+fn caption_end(theme: Theme, dpi: u32) -> i32 {
+    scale(
+        match theme {
+            Theme::Glass => RIGHT - 82,
+            Theme::PhantomComic => RIGHT - 78,
+        },
+        dpi,
+    )
 }
 
 // Measure once per refresh, before fixing the card positions and DIB size.
-fn measure_captions(cards: &mut [Card], config: AppConfig, m: LayoutMetrics) {
-    if m.text_h >= 30 {
+fn measure_captions(cards: &mut [Card], config: AppConfig, m: LayoutMetrics, dpi: u32) {
+    if m.text_h >= scale(30, dpi) {
         return;
     }
     unsafe {
@@ -1153,7 +1214,10 @@ fn measure_captions(cards: &mut [Card], config: AppConfig, m: LayoutMetrics) {
             FW_BOLD
         };
         let label = make_font(-m.label, weight as i32);
-        let detail = make_font(-12, FW_NORMAL as i32);
+        let detail = make_font(-scale(12, dpi).max(1), FW_NORMAL as i32);
+        let left = scale(LEFT, dpi);
+        let gap = scale(6, dpi);
+        let end = caption_end(config.theme, dpi);
         for card in cards {
             for (line, row) in card.snap.lines.iter().zip(&mut card.rows) {
                 if line.value_text.is_some() {
@@ -1164,10 +1228,9 @@ fn measure_captions(cards: &mut [Card], config: AppConfig, m: LayoutMetrics) {
                     continue;
                 }
                 SelectObject(dc, label);
-                let split = LEFT + text_width(dc, &localize_label(&line.label, config.lang)) + 6;
+                let split = left + text_width(dc, &localize_label(&line.label, config.lang)) + gap;
                 SelectObject(dc, detail);
-                row.wrapped = split + text_width(dc, &metadata(line, config.lang))
-                    > caption_end(config.theme);
+                row.wrapped = split + text_width(dc, &metadata(line, config.lang)) > end;
             }
         }
         DeleteDC(dc);
@@ -1181,29 +1244,32 @@ unsafe fn draw_caption(
     line: &QuotaLine,
     config: AppConfig,
     m: LayoutMetrics,
+    dpi: u32,
     y: i32,
     (label, detail): (*mut c_void, *mut c_void),
     fresh: bool,
 ) {
+    let s = |v: i32| scale(v, dpi);
+    let left = s(LEFT);
     let (body, muted) = match config.theme {
         Theme::Glass => (BODY, MUTED),
         Theme::PhantomComic => (PAPER, COMIC_MUTED),
     };
-    let end = caption_end(config.theme);
+    let end = caption_end(config.theme, dpi);
     let name = localize_label(&line.label, config.lang);
     SelectObject(dc, label);
     if line.value_text.is_some() {
-        draw_text(dc, &name, rect(LEFT, y, LEFT + 84, m.text_h), body, DT_LEFT);
+        draw_text(dc, &name, rect(left, y, s(LEFT + 84), m.text_h), body, DT_LEFT);
         return;
     }
-    let split = LEFT + text_width(dc, &name) + 6;
+    let split = left + text_width(dc, &name) + s(6);
     let meta = metadata(line, config.lang);
     SelectObject(dc, detail);
     let meta_width = text_width(dc, &meta);
-    let wrapped = split + meta_width > end && m.text_h >= 30;
-    let split = split.min(end - meta_width.min(end - LEFT - 64));
+    let wrapped = split + meta_width > end && m.text_h >= s(30);
+    let split = split.min(end - meta_width.min(end - left - s(64)));
     let (x, top, height) = if wrapped {
-        (LEFT, y + 16, 16)
+        (left, y + s(16), s(16))
     } else {
         ((end - meta_width).max(split), y, m.text_h)
     };
@@ -1221,17 +1287,21 @@ unsafe fn draw_caption(
         if right < end && !rest.is_empty() {
             draw_text(dc, rest, rect(right, top, end, height), muted, DT_LEFT);
         }
-        let baseline = top + height / 2 + 8;
+        let baseline = top + height / 2 + s(8);
         SetDCBrushColor(dc, accent);
-        FillRect(dc, &rect(x, baseline, right, 1), GetStockObject(DC_BRUSH));
+        FillRect(
+            dc,
+            &rect(x, baseline, right, s(1).max(1)),
+            GetStockObject(DC_BRUSH),
+        );
     } else {
         draw_text(dc, &meta, rect(x, top, end, height), muted, DT_LEFT);
     }
     SelectObject(dc, label);
     let bounds = if wrapped {
-        rect(LEFT, y, end, 16)
+        rect(left, y, end, s(16))
     } else {
-        rect(LEFT, y, split, m.text_h)
+        rect(left, y, split, m.text_h)
     };
     draw_text(dc, &name, bounds, body, DT_LEFT);
 }
@@ -1380,16 +1450,19 @@ impl Canvas<'_> {
     }
 }
 
-fn comic_origin(card: &Card, now: Instant) -> (i32, i32) {
+fn comic_origin(card: &Card, dpi: u32, now: Instant) -> (i32, i32) {
     let t = card.entrance.value(now);
     (
-        (t * POPUP_WIDTH as f64).round() as i32,
-        card.top + (t * 48.0).round() as i32,
+        (t * scale(POPUP_WIDTH, dpi) as f64).round() as i32,
+        card.top + (t * scale_f64(48.0, dpi)).round() as i32,
     )
 }
 
 fn comic_shapes(pixels: &mut [u32], width: i32, view: &View, now: Instant) {
     let m = view.metrics;
+    let dpi = view.dpi;
+    let s = |v: i32| scale(v, dpi);
+    let sf = |v: f32| scale_f32(v, dpi);
     let height = (pixels.len() / width as usize) as i32;
     pixels.fill(bgra(INK));
     let mut c = Canvas {
@@ -1398,20 +1471,26 @@ fn comic_shapes(pixels: &mut [u32], width: i32, view: &View, now: Instant) {
         origin: (0, 0),
     };
     // Preblend the two non-overlapping bands against INK for fast solid spans.
-    for y in (-60..height + 160).step_by(182) {
+    let step = s(182).max(1) as usize;
+    for y in (-s(60)..height + s(160)).step_by(step) {
         c.shape(
             rgb(21, 20, 26),
             256,
-            [(0, y), (384, y - 144), (384, y - 102), (0, y + 76)],
+            [(0, y), (width, y - s(144)), (width, y - s(102)), (0, y + s(76))],
         );
         c.shape(
             rgb(31, 11, 15),
             256,
-            [(0, y + 76), (384, y - 102), (384, y - 88), (0, y + 116)],
+            [
+                (0, y + s(76)),
+                (width, y - s(102)),
+                (width, y - s(88)),
+                (0, y + s(116)),
+            ],
         );
     }
 
-    let plate = |points: [(i32, i32); 4]| points.map(|(x, y)| (x, m.plate_y(y)));
+    let plate = |points: [(i32, i32); 4]| points.map(|(x, y)| (s(x), m.plate_y(y)));
     c.shape(
         CRIMSON,
         256,
@@ -1420,20 +1499,20 @@ fn comic_shapes(pixels: &mut [u32], width: i32, view: &View, now: Instant) {
     c.shape(PAPER, 256, plate([(23, 10), (226, 5), (211, 42), (10, 47)]));
     c.slash(
         YELLOW,
-        rect(253, m.plate_y(12), 372, m.plate_y(40) - m.plate_y(12)),
-        10.0,
+        rect(s(253), m.plate_y(12), s(372), m.plate_y(40) - m.plate_y(12)),
+        sf(10.0),
         1.0,
     );
     if view.cards.is_empty() {
         c.slash(
             rgb(20, 21, 27),
-            rect(INSET, m.header_h, POPUP_WIDTH - INSET, EMPTY_H),
-            10.0,
+            rect(s(INSET), m.header_h, width - s(INSET), s(EMPTY_H)),
+            sf(10.0),
             1.0,
         );
     }
     for card in &view.cards {
-        c.origin = comic_origin(card, now);
+        c.origin = comic_origin(card, dpi, now);
         if c.origin.0 >= width {
             continue;
         }
@@ -1446,42 +1525,51 @@ fn comic_shapes(pixels: &mut [u32], width: i32, view: &View, now: Instant) {
             CRIMSON,
             220,
             [
-                (275, h - 6),
-                (369, h - 18),
-                (368, h - 7),
-                (359, h + 3),
-                (271, h + 2),
+                (s(275), h - s(6)),
+                (s(369), h - s(18)),
+                (s(368), h - s(7)),
+                (s(359), h + s(3)),
+                (s(271), h + s(2)),
             ],
         );
         c.shape(
             rgb(79 + lift, 77 + lift, 91 + lift),
             256,
             [
-                (22, 4),
-                (374, 1),
-                (367, h - 10),
-                (357, h),
-                (10, h - 2),
-                (15, 11),
+                (s(22), s(4)),
+                (s(374), s(1)),
+                (s(367), h - s(10)),
+                (s(357), h),
+                (s(10), h - s(2)),
+                (s(15), s(11)),
             ],
         );
         c.shape(
             rgb(20 + lift, 21 + lift, 27 + lift),
             256,
             [
-                (22, 5),
-                (373, 2),
-                (366, h - 10),
-                (357, h - 1),
-                (11, h - 3),
-                (16, 11),
+                (s(22), s(5)),
+                (s(373), s(2)),
+                (s(366), h - s(10)),
+                (s(357), h - s(1)),
+                (s(11), h - s(3)),
+                (s(16), s(11)),
             ],
         );
-        c.shape(PAPER, 160, [(23, 3), (96, 3), (85, 4), (22, 4)]);
+        c.shape(
+            PAPER,
+            160,
+            [(s(23), s(3)), (s(96), s(3)), (s(85), s(4)), (s(22), s(4))],
+        );
         c.slash(
             if hot > 0.3 { YELLOW } else { RED },
-            rect(17, 8 + (m.card_header_h - 26) / 3, 24, m.card_header_h - 17),
-            3.0,
+            rect(
+                s(17),
+                s(8) + (m.card_header_h - s(26)) / 3,
+                s(24),
+                m.card_header_h - s(17),
+            ),
+            sf(3.0),
             1.0,
         );
         let status = match snap.status {
@@ -1492,28 +1580,28 @@ fn comic_shapes(pixels: &mut [u32], width: i32, view: &View, now: Instant) {
         };
         c.slash(
             status,
-            rect(346, m.card_header_h / 2 - 3, 356, 12),
-            4.0,
+            rect(s(346), m.card_header_h / 2 - s(3), s(356), s(12)),
+            sf(4.0),
             1.0,
         );
         let mut y = m.card_header_h;
         for (line, row) in snap.lines.iter().zip(&card.rows) {
-            let m = m.for_row(row);
+            let m = m.for_row(row, dpi);
             if line.value_text.is_some() {
                 c.slash(
                     if hot > 0.3 { YELLOW } else { CYAN },
-                    rect(124, y, RIGHT - 2, m.text_h),
-                    11.0,
+                    rect(s(124), y, s(RIGHT - 2), m.text_h),
+                    sf(11.0),
                     1.0,
                 );
             } else {
                 if snap.status == ProviderStatus::Ok && is_low(line.remaining_pct) {
-                    let h = m.hero + 5;
-                    let plate = rect(RIGHT - 72, y + (m.text_h - h) / 2, RIGHT + 3, h);
-                    c.slash(rgb(255, 170, 135), plate, 7.0, 1.0);
+                    let h = m.hero + s(5);
+                    let plate = rect(s(RIGHT - 72), y + (m.text_h - h) / 2, s(RIGHT + 3), h);
+                    c.slash(rgb(255, 170, 135), plate, sf(7.0), 1.0);
                 }
-                let bar = m.comic_bar(y, line);
-                c.slash(rgb(53, 54, 66), bar, 4.0, 1.0);
+                let bar = m.comic_bar(y, line, dpi);
+                c.slash(rgb(53, 54, 66), bar, sf(4.0), 1.0);
                 let color = if line.remaining_pct >= 50.0 {
                     MINT
                 } else if line.remaining_pct >= 20.0 {
@@ -1521,9 +1609,9 @@ fn comic_shapes(pixels: &mut [u32], width: i32, view: &View, now: Instant) {
                 } else {
                     RED
                 };
-                c.slash(color, bar, 4.0, (row.width.value(now) / 100.0) as f32);
+                c.slash(color, bar, sf(4.0), (row.width.value(now) / 100.0) as f32);
             }
-            y += m.row_height(line) + m.row_gap;
+            y += m.row_height(line, dpi) + m.row_gap;
         }
     }
 }
@@ -1640,11 +1728,15 @@ unsafe fn draw_comic_text(dc: HDC, view: &View, now: Instant) {
     SetBkMode(dc, TRANSPARENT as i32);
     let m = view.metrics;
     let lang = view.config.lang;
+    let dpi = view.dpi;
+    let s = |v: i32| scale(v, dpi);
+    let left = s(LEFT);
+    let right = s(RIGHT);
     let title = make_font(-m.title, 900);
     let heading = make_font(-m.heading, 900);
     let hero = make_font(-m.hero, FW_BOLD as i32);
     let label = make_font(-m.label, FW_BOLD as i32);
-    let detail = make_font(-12, FW_NORMAL as i32);
+    let detail = make_font(-s(12).max(1), FW_NORMAL as i32);
     let old = SelectObject(dc, title);
     if old.is_null() {
         for font in [title, heading, hero, label, detail] {
@@ -1657,7 +1749,7 @@ unsafe fn draw_comic_text(dc: HDC, view: &View, now: Instant) {
     draw_text(
         dc,
         window_title(view.config),
-        rect(26, m.plate_y(9), 210, m.plate_y(43) - m.plate_y(9)),
+        rect(s(26), m.plate_y(9), s(210), m.plate_y(43) - m.plate_y(9)),
         INK,
         DT_CENTER,
     );
@@ -1665,7 +1757,7 @@ unsafe fn draw_comic_text(dc: HDC, view: &View, now: Instant) {
     draw_text(
         dc,
         &summary(view),
-        rect(264, m.plate_y(12), 361, m.plate_y(40) - m.plate_y(12)),
+        rect(s(264), m.plate_y(12), s(361), m.plate_y(40) - m.plate_y(12)),
         INK,
         DT_CENTER,
     );
@@ -1673,21 +1765,21 @@ unsafe fn draw_comic_text(dc: HDC, view: &View, now: Instant) {
         draw_text(
             dc,
             no_data(lang),
-            rect(LEFT, m.header_h, RIGHT, EMPTY_H),
+            rect(left, m.header_h, right, s(EMPTY_H)),
             PAPER,
             DT_CENTER,
         );
     }
     for card in &view.cards {
         let snap = &card.snap;
-        let (x, y) = comic_origin(card, now);
+        let (x, y) = comic_origin(card, dpi, now);
         let mut origin = POINT { x: 0, y: 0 };
         SetViewportOrgEx(dc, x, y, &mut origin);
         SelectObject(dc, heading);
         draw_text(
             dc,
             snap.display_name(lang),
-            rect(LEFT, 6, 159, m.card_header_h - 6),
+            rect(left, s(6), s(159), m.card_header_h - s(6)),
             PAPER,
             DT_LEFT,
         );
@@ -1695,7 +1787,7 @@ unsafe fn draw_comic_text(dc: HDC, view: &View, now: Instant) {
         draw_text(
             dc,
             &card_note(snap, lang),
-            rect(166, 6, 338, m.card_header_h - 6),
+            rect(s(166), s(6), s(338), m.card_header_h - s(6)),
             COMIC_MUTED,
             DT_RIGHT,
         );
@@ -1704,18 +1796,19 @@ unsafe fn draw_comic_text(dc: HDC, view: &View, now: Instant) {
             draw_text(
                 dc,
                 no_data(lang),
-                rect(LEFT, y, RIGHT, m.text_h),
+                rect(left, y, right, m.text_h),
                 YELLOW,
                 DT_LEFT,
             );
         }
         for (line, row) in snap.lines.iter().zip(&card.rows) {
-            let m = m.for_row(row);
+            let m = m.for_row(row, dpi);
             draw_caption(
                 dc,
                 line,
                 view.config,
                 m,
+                dpi,
                 y,
                 (label, detail),
                 snap.status == ProviderStatus::Ok,
@@ -1725,7 +1818,7 @@ unsafe fn draw_comic_text(dc: HDC, view: &View, now: Instant) {
                 draw_text(
                     dc,
                     &localize_value_text(value, lang),
-                    rect(139, y, RIGHT - 18, m.text_h),
+                    rect(s(139), y, s(RIGHT - 18), m.text_h),
                     INK,
                     DT_CENTER,
                 );
@@ -1736,7 +1829,7 @@ unsafe fn draw_comic_text(dc: HDC, view: &View, now: Instant) {
                 draw_text(
                     dc,
                     &fmt_pct(pct),
-                    rect(RIGHT - 74, y, RIGHT - 2, m.text_h),
+                    rect(s(RIGHT - 74), y, s(RIGHT - 2), m.text_h),
                     if low {
                         INK
                     } else if pct < 50.0 {
@@ -1747,7 +1840,7 @@ unsafe fn draw_comic_text(dc: HDC, view: &View, now: Instant) {
                     if low { DT_CENTER } else { DT_RIGHT },
                 );
             }
-            y += m.row_height(line) + m.row_gap;
+            y += m.row_height(line, dpi) + m.row_gap;
         }
         SetViewportOrgEx(dc, origin.x, origin.y, std::ptr::null_mut());
     }
@@ -1813,7 +1906,10 @@ mod tests {
             let compact = Compact.metrics(theme);
             let dense = Dense.metrics(theme);
             for (larger, smaller) in [(normal, compact), (compact, dense)] {
-                assert!(smaller.row_height(&sample.lines[0]) < larger.row_height(&sample.lines[0]));
+                assert!(
+                    smaller.row_height(&sample.lines[0], BASE_DPI)
+                        < larger.row_height(&sample.lines[0], BASE_DPI)
+                );
                 assert!(smaller.title < larger.title && smaller.hero < larger.hero);
                 assert!(smaller.heading < larger.heading);
             }
@@ -1843,7 +1939,7 @@ mod tests {
                     + view
                         .cards
                         .iter()
-                        .map(|c| normal.card_height(&c.snap, &c.rows))
+                        .map(|c| normal.card_height(&c.snap, &c.rows, BASE_DPI))
                         .sum::<i32>()
                     + (view.cards.len() as i32 - 1) * normal.card_gap;
                 let m = view.metrics;
@@ -1855,7 +1951,7 @@ mod tests {
                 }
                 let mut top = m.header_h;
                 for (index, card) in view.cards.iter().enumerate() {
-                    let bottom = top + m.card_height(&card.snap, &card.rows);
+                    let bottom = top + m.card_height(&card.snap, &card.rows, BASE_DPI);
                     assert_eq!(view.card_at(LEFT, top - 1), None);
                     assert_eq!(view.card_at(LEFT, top), Some(index));
                     assert_eq!(view.card_at(LEFT, bottom - 1), Some(index));
@@ -1987,9 +2083,9 @@ mod tests {
                     assert!(view.height <= 400);
                     paint_card(dc, &rect(0, 0, POPUP_WIDTH, view.height), &view);
                     for card in &view.cards {
-                        let m = view.metrics.for_row(&card.rows[0]);
+                        let m = view.metrics.for_row(&card.rows[0], BASE_DPI);
                         let bar_bottom =
-                            card.top + m.card_header_h + m.row_height(&card.snap.lines[0]);
+                            card.top + m.card_header_h + m.row_height(&card.snap.lines[0], BASE_DPI);
                         let tag_center = bar_bottom + m.row_gap + view.metrics.text_h / 2;
                         let (bar, x, tag) = match theme {
                             Theme::Glass => (EMERALD, RIGHT - 3, rgb(85, 212, 242)),
@@ -2027,10 +2123,10 @@ mod tests {
                     }
                 );
                 paint_card(dc, &rect(0, 0, POPUP_WIDTH, view.height), &view);
-                let m = view.metrics.for_row(&view.cards[0].rows[0]);
+                let m = view.metrics.for_row(&view.cards[0].rows[0], BASE_DPI);
                 let row = m.header_h + m.card_header_h;
                 assert_eq!(GetPixel(dc, 50, row + m.text_h + 6), MINT);
-                let tag = row + m.row_height(&snaps[0].lines[0]) + m.row_gap;
+                let tag = row + m.row_height(&snaps[0].lines[0], BASE_DPI) + m.row_gap;
                 assert_eq!(GetPixel(dc, 149, tag + view.metrics.text_h / 2), CYAN);
                 view.phase = Phase::Open;
                 drop(view);
@@ -2075,6 +2171,25 @@ mod tests {
         drop(popup);
         assert!(lookup(hwnd).is_none());
         assert_eq!(Rc::strong_count(&view), 1);
+    }
+
+    #[test]
+    fn hidpi_layout_and_hit_testing() {
+        let now = Instant::now();
+        let work = rect(0, 0, 2560, 1400);
+        for dpi in [144u32, 192u32] {
+            for theme in [Theme::Glass, Theme::PhantomComic] {
+                let mut view = View::new(AppConfig { theme, ..GLASS });
+                view.dpi = dpi;
+                view.update(sample(75.0), work, now);
+                assert_eq!(view.width(), scale(POPUP_WIDTH, dpi));
+                assert_eq!(view.x, work.right - view.width() - scale(10, dpi));
+                assert_eq!(view.y, work.bottom - view.height - scale(10, dpi));
+                let card = &view.cards[0];
+                assert_eq!(view.card_at(scale(LEFT, dpi), card.top), Some(0));
+                assert_eq!(view.card_at(scale(INSET, dpi) - 1, card.top), None);
+            }
+        }
     }
 
     #[test]
