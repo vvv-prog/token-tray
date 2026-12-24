@@ -1,0 +1,378 @@
+#![windows_subsystem = "windows"]
+
+mod config;
+mod model;
+mod popup;
+mod providers;
+mod sqlite;
+mod tray;
+mod update;
+mod winhttp;
+
+use crate::config::{AppConfig, Lang, Theme};
+use crate::model::{build_tooltip, overall_min_remaining, ProviderSnapshot};
+use crate::popup::PopupWindow;
+use crate::providers::ALL_PROVIDERS;
+use crate::tray::{
+    to_wide, toggle_autostart, TrayIcon, ID_MENU_AUTOSTART, ID_MENU_EXIT, ID_MENU_LANG_EN,
+    ID_MENU_LANG_ZH, ID_MENU_PROVIDER_BASE, ID_MENU_REFRESH, ID_MENU_THEME_GLASS,
+    ID_MENU_THEME_PHANTOM_COMIC, WM_DATA_UPDATED, WM_TRAYICON,
+};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
+use std::{
+    cell::RefCell,
+    os::windows::io::{FromRawHandle, OwnedHandle},
+    rc::Rc,
+};
+use windows_sys::Win32::Foundation::{
+    GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, WPARAM,
+};
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::System::Threading::CreateMutexW;
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, PostMessageW, PostQuitMessage,
+    RegisterClassW, TranslateMessage, MSG, WM_COMMAND, WM_DESTROY, WM_LBUTTONUP, WM_RBUTTONUP,
+    WNDCLASSW,
+};
+use windows_sys::Win32::UI::WindowsAndMessaging::{DestroyWindow, RegisterWindowMessageW};
+
+const POLL_INTERVAL_SECS: u64 = 300; // 5 minutes, same as Codenotch
+
+struct AppContext {
+    state: Arc<Mutex<Vec<ProviderSnapshot>>>,
+    config: Arc<Mutex<AppConfig>>,
+    wake: Arc<(Mutex<Signal>, Condvar)>,
+    taskbar_created: u32,
+    tray: TrayIcon,
+    popup: PopupWindow,
+    updater: update::Updater,
+}
+
+thread_local! {
+    // Clone the Rc and release the borrow before dispatching any nested messages.
+    static APP_CTX: RefCell<Option<Rc<AppContext>>> = const { RefCell::new(None) };
+}
+
+#[derive(Default)]
+struct Signal {
+    refresh: bool,
+    stop: bool,
+}
+
+impl Signal {
+    fn should_wait(&mut self) -> bool {
+        !self.refresh && !self.stop
+    }
+}
+
+impl AppContext {
+    fn refresh(&self) {
+        let (lock, cv) = &*self.wake;
+        lock.lock().unwrap_or_else(|e| e.into_inner()).refresh = true;
+        cv.notify_one();
+    }
+}
+
+fn poll_once(
+    state: &Mutex<Vec<ProviderSnapshot>>,
+    config: &Mutex<AppConfig>,
+    fetch: impl FnOnce(&[ProviderSnapshot], AppConfig) -> Vec<ProviderSnapshot>,
+) {
+    let prev = state.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let cfg = *config.lock().unwrap_or_else(|e| e.into_inner());
+    let mut next = fetch(&prev, cfg);
+    // Serialize publication with provider changes (config before state).
+    let current = config.lock().unwrap_or_else(|e| e.into_inner());
+    next.retain(|s| current.is_provider_enabled(s.id));
+    *state.lock().unwrap_or_else(|e| e.into_inner()) = next;
+}
+
+fn main() {
+    // Keep the full license in standalone executables, including self-updates.
+    std::hint::black_box(include_bytes!("../LICENSE"));
+    std::hint::black_box(include_bytes!("../THIRD-PARTY-NOTICES.txt"));
+    let Ok(handoff) = update::Handoff::receive() else {
+        return;
+    };
+    let cfg_init = AppConfig::load_or_default();
+
+    // Single-instance guard
+    let _instance = unsafe {
+        let name = to_wide("Local\\TokenTraySingleInstanceV1");
+        let h = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
+        if h.is_null() {
+            return;
+        }
+        let exists = GetLastError() == ERROR_ALREADY_EXISTS;
+        let handle = OwnedHandle::from_raw_handle(h);
+        if exists && handoff.is_none() {
+            return;
+        }
+        handle
+    };
+
+    let state = Arc::new(Mutex::new(Vec::<ProviderSnapshot>::new()));
+    let config = Arc::new(Mutex::new(cfg_init));
+    let wake = Arc::new((Mutex::new(Signal::default()), Condvar::new()));
+
+    unsafe {
+        let hinst = GetModuleHandleW(std::ptr::null());
+        let class_name = to_wide("TokenTrayMainHiddenClass");
+        let wc = WNDCLASSW {
+            style: 0,
+            lpfnWndProc: Some(main_wnd_proc),
+            cbClsExtra: 0,
+            cbWndExtra: 0,
+            hInstance: hinst,
+            hIcon: std::ptr::null_mut(),
+            hCursor: std::ptr::null_mut(),
+            hbrBackground: std::ptr::null_mut(),
+            lpszMenuName: std::ptr::null(),
+            lpszClassName: class_name.as_ptr(),
+        };
+        if RegisterClassW(&wc) == 0 {
+            return;
+        }
+
+        let hwnd = CreateWindowExW(
+            0,
+            class_name.as_ptr(),
+            to_wide("TokenTray").as_ptr(),
+            0,
+            0,
+            0,
+            0,
+            0,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            hinst,
+            std::ptr::null(),
+        );
+
+        if hwnd.is_null() {
+            return;
+        }
+        let popup = PopupWindow::new(Arc::clone(&state), Arc::clone(&config));
+        let init_tip = match cfg_init.lang {
+            Lang::Zh => "Token 额度监控 — 正在读取…",
+            Lang::En => "Token Quota — Loading…",
+        };
+        let tray = TrayIcon::new(hwnd, init_tip, None);
+
+        let ctx = Rc::new(AppContext {
+            state: Arc::clone(&state),
+            config: Arc::clone(&config),
+            wake: Arc::clone(&wake),
+            tray,
+            taskbar_created: RegisterWindowMessageW(to_wide("TaskbarCreated").as_ptr()),
+            popup,
+            updater: update::Updater::default(),
+        });
+        APP_CTX.with(|slot| slot.replace(Some(ctx)));
+
+        if let Some(handoff) = handoff {
+            let ready = APP_CTX.with(|slot| {
+                slot.borrow()
+                    .as_ref()
+                    .is_some_and(|ctx| ctx.popup.ready() && ctx.tray.ready())
+            });
+            if !ready || !handoff.ready() {
+                return;
+            }
+        }
+
+        // Background poller thread: 0% CPU while sleeping on Condvar
+        let hwnd_raw = hwnd as usize;
+        let state_bg = Arc::clone(&state);
+        let config_bg = Arc::clone(&config);
+        let wake_bg = Arc::clone(&wake);
+        let worker = std::thread::spawn(move || {
+            let (lock, cv) = &*wake_bg;
+            loop {
+                {
+                    let mut signal = lock.lock().unwrap_or_else(|e| e.into_inner());
+                    if signal.stop {
+                        break;
+                    }
+                    signal.refresh = false;
+                }
+                poll_once(&state_bg, &config_bg, providers::poll_all);
+                let guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+                if guard.stop {
+                    break;
+                }
+                PostMessageW(hwnd_raw as HWND, WM_DATA_UPDATED, 0, 0);
+                let _result = cv.wait_timeout_while(
+                    guard,
+                    Duration::from_secs(POLL_INTERVAL_SECS),
+                    Signal::should_wait,
+                );
+            }
+        });
+
+        let mut msg: MSG = std::mem::zeroed();
+        while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+
+        wake.0.lock().unwrap_or_else(|e| e.into_inner()).stop = true;
+        wake.1.notify_one();
+        let ctx = APP_CTX.with(|slot| slot.take());
+        let replaced = ctx.as_ref().is_some_and(|c| c.updater.installing());
+        drop(ctx);
+        DestroyWindow(hwnd);
+        // A completed handoff must not keep the old process and mutex alive
+        // while a quota request or an external CLI is still pending.
+        if !replaced {
+            let _ = worker.join();
+        }
+    }
+}
+
+unsafe extern "system" fn main_wnd_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    if msg == WM_DESTROY {
+        if let Some(ctx) = APP_CTX.with(|slot| slot.borrow().clone()) {
+            ctx.wake.0.lock().unwrap_or_else(|e| e.into_inner()).stop = true;
+            ctx.wake.1.notify_one();
+        }
+        PostQuitMessage(0);
+        return 0;
+    }
+    let Some(ctx) = APP_CTX.with(|slot| slot.borrow().clone()) else {
+        return DefWindowProcW(hwnd, msg, wparam, lparam);
+    };
+    let restore = msg != 0 && msg == ctx.taskbar_created;
+    match msg {
+        WM_TRAYICON => {
+            let ev = (lparam & 0xFFFF) as u32;
+            if ev == WM_LBUTTONUP {
+                ctx.popup.toggle();
+            } else if ev == WM_RBUTTONUP {
+                let cfg = *ctx.config.lock().unwrap_or_else(|e| e.into_inner());
+                ctx.tray
+                    .show_context_menu(cfg, ctx.updater.busy(), ctx.updater.installing());
+            }
+            0
+        }
+        _ if restore || msg == WM_DATA_UPDATED => {
+            let snaps = ctx.state.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let cfg = *ctx.config.lock().unwrap_or_else(|e| e.into_inner());
+            let tip = build_tooltip(&snaps, cfg.lang);
+            let pct = overall_min_remaining(&snaps);
+            ctx.tray.update(&tip, pct, restore);
+            ctx.popup.refresh_if_visible();
+            0
+        }
+        update::DONE => {
+            let lang = ctx.config.lock().unwrap_or_else(|e| e.into_inner()).lang;
+            ctx.updater.finish(hwnd, lang);
+            0
+        }
+        windows_sys::Win32::UI::WindowsAndMessaging::WM_CLOSE if ctx.updater.installing() => 0,
+        WM_COMMAND => {
+            let id = wparam & 0xFFFF;
+            match id {
+                crate::tray::ID_MENU_UPDATE => {
+                    let lang = ctx.config.lock().unwrap_or_else(|e| e.into_inner()).lang;
+                    ctx.updater.check(hwnd, lang);
+                }
+                ID_MENU_REFRESH => ctx.refresh(),
+                ID_MENU_THEME_GLASS
+                | ID_MENU_THEME_PHANTOM_COMIC
+                | ID_MENU_LANG_ZH
+                | ID_MENU_LANG_EN => {
+                    let cfg = {
+                        let mut cfg = ctx.config.lock().unwrap_or_else(|e| e.into_inner());
+                        match id {
+                            ID_MENU_THEME_PHANTOM_COMIC => cfg.theme = Theme::PhantomComic,
+                            ID_MENU_THEME_GLASS => cfg.theme = Theme::Glass,
+                            ID_MENU_LANG_ZH => cfg.lang = Lang::Zh,
+                            _ => cfg.lang = Lang::En,
+                        }
+                        *cfg
+                    };
+                    cfg.save();
+                    ctx.popup.apply_config();
+                    if matches!(id, ID_MENU_LANG_ZH | ID_MENU_LANG_EN) {
+                        PostMessageW(hwnd, WM_DATA_UPDATED, 0, 0);
+                    }
+                }
+                ID_MENU_AUTOSTART => {
+                    toggle_autostart();
+                }
+                ID_MENU_EXIT if !ctx.updater.installing() => {
+                    PostQuitMessage(0);
+                }
+                id if id >= ID_MENU_PROVIDER_BASE
+                    && id < ID_MENU_PROVIDER_BASE + ALL_PROVIDERS.len() =>
+                {
+                    let meta = &ALL_PROVIDERS[id - ID_MENU_PROVIDER_BASE];
+                    let cfg_now = {
+                        let mut cfg = ctx.config.lock().unwrap_or_else(|e| e.into_inner());
+                        cfg.toggle_provider(meta.id);
+                        *cfg
+                    };
+                    cfg_now.save();
+                    // Immediately hide disabled provider from UI without waiting for next poll
+                    {
+                        let mut st = ctx.state.lock().unwrap_or_else(|e| e.into_inner());
+                        st.retain(|s| cfg_now.is_provider_enabled(s.id));
+                    }
+                    PostMessageW(hwnd, WM_DATA_UPDATED, 0, 0);
+                    // Wake poller if a provider was just re-enabled
+                    if cfg_now.is_provider_enabled(meta.id) {
+                        ctx.refresh();
+                    }
+                }
+                _ => {}
+            }
+            0
+        }
+
+        _ => DefWindowProcW(hwnd, msg, wparam, lparam),
+    }
+}
+#[test]
+fn pending_refresh_and_shutdown_skip_poll_delay() {
+    let mut signal = Signal::default();
+    assert!(signal.should_wait());
+    signal.refresh = true;
+    assert!(!signal.should_wait());
+    signal.refresh = false;
+    signal.stop = true;
+    assert!(!signal.should_wait());
+}
+
+#[test]
+fn disabling_during_fetch_prevents_republication() {
+    let config = Mutex::new(AppConfig {
+        lang: Lang::En,
+        theme: Theme::Glass,
+        disabled_mask: 0,
+    });
+    let state = Mutex::new(vec![]);
+    let snap = ProviderSnapshot {
+        id: "claude",
+        name: "Claude",
+        status: model::ProviderStatus::Error,
+        lines: vec![],
+        note: String::new(),
+        fetched_at_ms: 0,
+    };
+    poll_once(&state, &config, |_, cfg| {
+        assert!(cfg.is_provider_enabled("claude"));
+        config.lock().unwrap().toggle_provider("claude");
+        vec![snap.clone()]
+    });
+    assert!(state.lock().unwrap().is_empty());
+    config.lock().unwrap().toggle_provider("claude");
+    poll_once(&state, &config, |_, _| vec![snap]);
+    assert_eq!(state.lock().unwrap().len(), 1);
+}

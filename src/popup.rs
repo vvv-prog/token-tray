@@ -1,0 +1,2013 @@
+use crate::config::{AppConfig, Lang, Theme};
+use crate::model::{
+    fmt_pct, fmt_reset, fmt_reset_lang, localize_label, localize_note, localize_secondary,
+    localize_value_text, ProviderSnapshot, ProviderStatus, QuotaLine,
+};
+use crate::tray::to_wide;
+use std::ffi::c_void;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows_sys::Win32::Graphics::Dwm::{
+    DwmSetWindowAttribute, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE,
+    DWMWA_WINDOW_CORNER_PREFERENCE,
+};
+use windows_sys::Win32::Graphics::Gdi::{
+    BeginPaint, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateDIBSection, CreateFontW,
+    DeleteDC, DeleteObject, DrawTextW, EndPaint, FillRect, GdiFlush, GetStockObject,
+    InvalidateRect, RoundRect, SelectObject, SetBkMode, SetDCBrushColor, SetDCPenColor,
+    SetTextColor, SetViewportOrgEx, StretchDIBits, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DC_BRUSH,
+    DC_PEN, DIB_RGB_COLORS, DT_CENTER, DT_END_ELLIPSIS, DT_LEFT, DT_NOPREFIX, DT_RIGHT,
+    DT_SINGLELINE, DT_VCENTER, FW_BOLD, FW_NORMAL, HDC, PAINTSTRUCT, SRCCOPY, TRANSPARENT,
+};
+use windows_sys::Win32::Graphics::Gdi::{
+    GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+};
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GetClientRect, GetCursorPos, KillTimer,
+    LoadCursorW, RegisterClassW, SetCursor, SetForegroundWindow, SetLayeredWindowAttributes,
+    SetTimer, SetWindowPos, SetWindowTextW, ShowWindow, SystemParametersInfoW, HWND_TOPMOST,
+    IDC_ARROW, LWA_ALPHA, SPI_GETWORKAREA, SWP_NOACTIVATE, SW_HIDE, SW_SHOW, WA_INACTIVE,
+    WM_ACTIVATE, WM_CLOSE, WM_ERASEBKGND, WM_KEYDOWN, WM_MOUSEMOVE, WM_NCDESTROY, WM_PAINT,
+    WM_SETCURSOR, WM_TIMER, WNDCLASSW, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+};
+
+const POPUP_WIDTH: i32 = 384;
+const INSET: i32 = 12;
+const LEFT: i32 = INSET + 16;
+const RIGHT: i32 = POPUP_WIDTH - LEFT;
+const EMPTY_H: i32 = 46;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Density {
+    Normal,
+    Compact,
+    Dense,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct LayoutMetrics {
+    header_h: i32,
+    card_gap: i32,
+    card_header_h: i32,
+    card_bottom: i32,
+    row_gap: i32,
+    text_h: i32,
+    bar_h: i32,
+    title: i32,
+    heading: i32,
+    hero: i32,
+    label: i32,
+}
+
+impl Density {
+    fn for_snapshots(snaps: &[ProviderSnapshot]) -> Self {
+        let rows = snaps.iter().map(|snap| snap.lines.len()).sum::<usize>();
+        match (snaps.len(), rows) {
+            (4.., _) | (_, 6..) => Self::Dense,
+            (3, _) | (_, 4..=5) => Self::Compact,
+            _ => Self::Normal,
+        }
+    }
+
+    fn metrics(self, theme: Theme) -> LayoutMetrics {
+        let (header_h, card_gap, card_header_h, card_bottom, row_gap, text_h, bar_h) = match self {
+            Self::Normal => (54, 12, 38, 14, 12, 30, 5),
+            Self::Compact => (44, 8, 30, 10, 8, 24, 4),
+            Self::Dense => (38, 6, 26, 8, 6, 21, 4),
+        };
+        let (title, heading, hero, label) = match (theme, self) {
+            (Theme::Glass, Self::Normal) => (18, 15, 22, 13),
+            (Theme::Glass, Self::Compact) => (15, 14, 18, 12),
+            (Theme::Glass, Self::Dense) => (14, 13, 16, 12),
+            (Theme::PhantomComic, Self::Normal) => (21, 16, 21, 13),
+            (Theme::PhantomComic, Self::Compact) => (17, 14, 17, 12),
+            (Theme::PhantomComic, Self::Dense) => (16, 13, 16, 12),
+        };
+        LayoutMetrics {
+            header_h,
+            card_gap,
+            card_header_h,
+            card_bottom,
+            row_gap,
+            text_h,
+            bar_h,
+            title,
+            heading,
+            hero,
+            label,
+        }
+    }
+}
+
+impl LayoutMetrics {
+    fn for_row(self, row: &Row) -> Self {
+        if row.wrapped {
+            Self { text_h: 30, ..self }
+        } else {
+            self
+        }
+    }
+
+    fn row_height(self, line: &QuotaLine) -> i32 {
+        if line.value_text.is_some() {
+            self.text_h
+        } else {
+            self.text_h + 5 + self.bar_h
+        }
+    }
+
+    fn card_height(self, snap: &ProviderSnapshot, rows: &[Row]) -> i32 {
+        let body = if snap.lines.is_empty() {
+            self.text_h
+        } else {
+            snap.lines
+                .iter()
+                .zip(rows)
+                .map(|(line, row)| self.for_row(row).row_height(line))
+                .sum::<i32>()
+                + (snap.lines.len() as i32 - 1) * self.row_gap
+        };
+        self.card_header_h + body + self.card_bottom
+    }
+
+    // Scale the original 54px artwork and its text rectangles together.
+    fn plate_y(self, y: i32) -> i32 {
+        (y * self.header_h + 27) / 54
+    }
+
+    fn comic_bar(self, y: i32, line: &QuotaLine) -> RECT {
+        let bottom = y + self.row_height(line);
+        let height = if self.bar_h == 5 { 7 } else { self.bar_h };
+        rect(LEFT, bottom - height, RIGHT, height)
+    }
+}
+
+// The KeyboardAndMouse feature is not enabled in this crate.
+#[repr(C)]
+struct TrackMouse {
+    size: u32,
+    flags: u32,
+    hwnd: HWND,
+    hover_time: u32,
+}
+#[link(name = "user32")]
+extern "system" {
+    fn TrackMouseEvent(event: *mut TrackMouse) -> i32;
+}
+const WM_MOUSELEAVE: u32 = 0x02A3;
+const TME_LEAVE: u32 = 2;
+const TIMER: usize = 1;
+
+#[derive(Clone, Copy)]
+struct Tween {
+    start: Instant,
+    ms: u64,
+    from: f64,
+    to: f64,
+}
+
+impl Tween {
+    fn new(start: Instant, ms: u64, from: f64, to: f64) -> Self {
+        Self {
+            start,
+            ms,
+            from,
+            to,
+        }
+    }
+
+    fn progress(self, now: Instant) -> f64 {
+        if self.ms == 0 {
+            return 1.0;
+        }
+        (now.saturating_duration_since(self.start).as_secs_f64() * 1000.0 / self.ms as f64).min(1.0)
+    }
+
+    fn active(self, now: Instant) -> bool {
+        self.from != self.to && self.progress(now) < 1.0
+    }
+
+    fn value(self, now: Instant) -> f64 {
+        let t = self.progress(now);
+        self.from + (self.to - self.from) * (1.0 - (1.0 - t).powi(4))
+    }
+}
+
+struct Row {
+    wrapped: bool,
+    width: Tween,
+    rise: Tween,
+}
+
+struct Card {
+    entrance: Tween,
+    snap: ProviderSnapshot,
+    rows: Vec<Row>,
+    top: i32,
+    height: i32,
+    hover: Tween,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Phase {
+    Hidden,
+    Opening,
+    Open,
+    Closing,
+}
+
+struct View {
+    metrics: LayoutMetrics,
+    comic_buffer: std::cell::RefCell<Option<ComicBuffer>>,
+    config: AppConfig,
+    phase: Phase,
+    alpha: Tween,
+    offset: Tween,
+    cards: Vec<Card>,
+    x: i32,
+    y: i32,
+    height: i32,
+    tracking: bool,
+    ticking: bool,
+}
+
+impl View {
+    fn new(config: AppConfig) -> Self {
+        let zero = Tween::new(Instant::now(), 1, 0.0, 0.0);
+        Self {
+            metrics: Density::Normal.metrics(config.theme),
+            comic_buffer: std::cell::RefCell::new(None),
+            config,
+            phase: Phase::Hidden,
+            alpha: zero,
+            offset: zero,
+            cards: Vec::new(),
+            x: 0,
+            y: 0,
+            height: 0,
+            tracking: false,
+            ticking: false,
+        }
+    }
+
+    fn position(&self, now: Instant) -> (f64, f64) {
+        if self.phase == Phase::Closing {
+            let t = self.alpha.progress(now).powi(2);
+            (
+                self.alpha.from * (1.0 - t),
+                self.offset.from + (self.offset.to - self.offset.from) * t,
+            )
+        } else {
+            (self.alpha.value(now), self.offset.value(now))
+        }
+    }
+
+    fn update(&mut self, snaps: Vec<ProviderSnapshot>, work: RECT, now: Instant) {
+        let comic = self.config.theme == Theme::PhantomComic;
+        let m = Density::for_snapshots(&snaps).metrics(self.config.theme);
+        self.metrics = m;
+        let mut top = m.header_h;
+        let mut delay = 0;
+        let mut cards = Vec::new();
+        for snap in snaps {
+            let old = self.cards.iter().find(|c| c.snap.id == snap.id);
+            let arrival = now + Duration::from_millis(cards.len() as u64 * 35);
+            let entrance = old.map_or_else(
+                || Tween::new(arrival, 180, if comic { 1.0 } else { 0.0 }, 0.0),
+                |c| c.entrance,
+            );
+            let mut rows = Vec::new();
+            for line in &snap.lines {
+                let target = if line.value_text.is_some() {
+                    0.0
+                } else {
+                    line.remaining_pct.clamp(0.0, 100.0)
+                };
+                let previous = old.and_then(|c| {
+                    c.snap
+                        .lines
+                        .iter()
+                        .zip(&c.rows)
+                        .find(|(l, _)| {
+                            l.label == line.label
+                                && l.value_text.is_some() == line.value_text.is_some()
+                        })
+                        .map(|(_, row)| row)
+                });
+                let row = if let Some(prev) = previous {
+                    let width = if target == prev.width.to {
+                        prev.width
+                    } else {
+                        Tween::new(
+                            now,
+                            if comic { 280 } else { 260 },
+                            prev.width.value(now),
+                            target,
+                        )
+                    };
+                    Row {
+                        wrapped: false,
+                        width,
+                        rise: prev.rise,
+                    }
+                } else if comic {
+                    let start = if old.is_some() { now } else { arrival };
+                    Row {
+                        wrapped: false,
+                        width: Tween::new(start, 280, 0.0, target),
+                        rise: Tween::new(start, 0, 0.0, 0.0),
+                    }
+                } else {
+                    let start = now + Duration::from_millis(delay);
+                    delay += 45;
+                    Row {
+                        wrapped: false,
+                        width: Tween::new(start, 320, target * 0.12, target),
+                        rise: Tween::new(start, 320, 4.0, 0.0),
+                    }
+                };
+                rows.push(row);
+            }
+            let hover = old.map_or(Tween::new(now, 1, 0.0, 0.0), |c| c.hover);
+            cards.push(Card {
+                entrance,
+                snap,
+                rows,
+                top: 0,
+                height: 0,
+                hover,
+            });
+        }
+        measure_captions(&mut cards, self.config, m);
+        for card in &mut cards {
+            card.top = top;
+            card.height = m.card_height(&card.snap, &card.rows);
+            top += card.height + m.card_gap;
+        }
+        self.height = if cards.is_empty() {
+            m.header_h + EMPTY_H
+        } else {
+            top - m.card_gap
+        } + INSET;
+        self.cards = cards;
+        self.x = (work.right - POPUP_WIDTH - 10).max(work.left);
+        self.y = (work.bottom - self.height - 10).max(work.top);
+    }
+
+    fn card_at(&self, x: i32, y: i32) -> Option<usize> {
+        if !(INSET..POPUP_WIDTH - INSET).contains(&x) {
+            return None;
+        }
+        self.cards
+            .iter()
+            .position(|card| (card.top..card.top + card.height).contains(&y))
+    }
+
+    fn hover(&mut self, x: i32, y: i32, now: Instant) -> bool {
+        let hit = self.card_at(x, y);
+        let mut changed = false;
+        for (index, card) in self.cards.iter_mut().enumerate() {
+            let target = if hit == Some(index) { 1.0 } else { 0.0 };
+            if card.hover.to != target {
+                card.hover = Tween::new(now, 120, card.hover.value(now), target);
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    fn content_active(&self, now: Instant) -> bool {
+        self.cards.iter().any(|c| {
+            c.entrance.active(now)
+                || c.hover.active(now)
+                || c.rows
+                    .iter()
+                    .any(|r| r.width.active(now) || r.rise.active(now))
+        })
+    }
+}
+
+pub struct PopupWindow {
+    config: Arc<Mutex<AppConfig>>,
+    hwnd: HWND,
+    state: Arc<Mutex<Vec<ProviderSnapshot>>>,
+}
+
+impl PopupWindow {
+    pub fn ready(&self) -> bool {
+        !self.hwnd.is_null()
+    }
+
+    pub fn new(state: Arc<Mutex<Vec<ProviderSnapshot>>>, config: Arc<Mutex<AppConfig>>) -> Self {
+        let initial = *config.lock().unwrap_or_else(|e| e.into_inner());
+        let class_name = to_wide("TokenTrayPopupClass");
+        unsafe {
+            let hinst = GetModuleHandleW(std::ptr::null());
+            let wc = WNDCLASSW {
+                style: 0,
+                lpfnWndProc: Some(popup_wnd_proc),
+                cbClsExtra: 0,
+                cbWndExtra: 0,
+                hInstance: hinst,
+                hIcon: std::ptr::null_mut(),
+                hCursor: LoadCursorW(std::ptr::null_mut(), IDC_ARROW),
+                hbrBackground: std::ptr::null_mut(),
+                lpszMenuName: std::ptr::null(),
+                lpszClassName: class_name.as_ptr(),
+            };
+            RegisterClassW(&wc);
+
+            let hwnd = CreateWindowExW(
+                WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED,
+                class_name.as_ptr(),
+                to_wide(window_title(initial)).as_ptr(),
+                WS_POPUP,
+                0,
+                0,
+                POPUP_WIDTH,
+                140,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                hinst,
+                std::ptr::null(),
+            );
+
+            if hwnd.is_null() {
+                return Self {
+                    hwnd,
+                    state,
+                    config,
+                };
+            }
+            VIEWS.with(|views| {
+                views
+                    .borrow_mut()
+                    .insert(hwnd, Rc::new(RefCell::new(View::new(initial))))
+            });
+            SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA);
+            let dark: i32 = 1;
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_USE_IMMERSIVE_DARK_MODE as u32,
+                &dark as *const i32 as *const c_void,
+                std::mem::size_of::<i32>() as u32,
+            );
+            let corner: i32 = 2; // DWMWCP_ROUND
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_WINDOW_CORNER_PREFERENCE as u32,
+                &corner as *const i32 as *const c_void,
+                std::mem::size_of::<i32>() as u32,
+            );
+            let backdrop: i32 = 3; // DWMSBT_TRANSIENTWINDOW (Acrylic on Win11 22H2+)
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_SYSTEMBACKDROP_TYPE as u32,
+                &backdrop as *const i32 as *const c_void,
+                std::mem::size_of::<i32>() as u32,
+            );
+
+            Self {
+                hwnd,
+                state,
+                config,
+            }
+        }
+    }
+
+    pub fn apply_config(&self) {
+        let config = *self.config.lock().unwrap_or_else(|e| e.into_inner());
+        unsafe {
+            let Some(cell) = lookup(self.hwnd) else {
+                return;
+            };
+            let Ok(mut view) = cell.try_borrow_mut() else {
+                return;
+            };
+            view.config = config;
+            let replay = matches!(view.phase, Phase::Opening | Phase::Open);
+            drop(view);
+            SetWindowTextW(self.hwnd, to_wide(window_title(config)).as_ptr());
+            if replay {
+                self.present(Presentation::Replay);
+            }
+        }
+    }
+
+    pub fn toggle(&self) {
+        unsafe {
+            if visible(self.hwnd) {
+                close(self.hwnd);
+            } else {
+                self.present(Presentation::Activate);
+            }
+        }
+    }
+
+    pub fn refresh_if_visible(&self) {
+        unsafe {
+            if visible(self.hwnd) {
+                self.present(Presentation::Refresh);
+            }
+        }
+    }
+
+    unsafe fn present(&self, mode: Presentation) {
+        let snaps = self.state.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let mut work = RECT {
+            left: 0,
+            top: 0,
+            right: 1920,
+            bottom: 1040,
+        };
+        let mut pt = POINT { x: 0, y: 0 };
+        let monitor = if mode == Presentation::Activate && GetCursorPos(&mut pt) != 0 {
+            MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST)
+        } else {
+            MonitorFromWindow(self.hwnd, MONITOR_DEFAULTTONEAREST)
+        };
+        let mut info: MONITORINFO = std::mem::zeroed();
+        info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        if GetMonitorInfoW(monitor, &mut info) != 0 {
+            work = info.rcWork;
+        } else {
+            SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut work as *mut RECT as *mut c_void, 0);
+        }
+        let now = Instant::now();
+        let Some(cell) = lookup(self.hwnd) else {
+            return;
+        };
+        let Ok(mut view) = cell.try_borrow_mut() else {
+            return;
+        };
+        if mode == Presentation::Replay {
+            view.cards.clear();
+        }
+        if mode != Presentation::Refresh {
+            let (alpha, offset) = if mode == Presentation::Replay || view.phase == Phase::Hidden {
+                (0.0, 12.0)
+            } else {
+                view.position(now)
+            };
+            view.phase = Phase::Opening;
+            let (ms, opacity) = match view.config.theme {
+                Theme::Glass => (220, 234.0),
+                Theme::PhantomComic => (180, 238.0),
+            };
+            view.alpha = Tween::new(now, ms, alpha, opacity);
+            view.offset = Tween::new(now, ms, offset, 0.0);
+        }
+        view.update(snaps, work, now);
+        drop(view);
+        frame(self.hwnd, now, true);
+        if mode == Presentation::Activate {
+            ShowWindow(self.hwnd, SW_SHOW);
+            SetForegroundWindow(self.hwnd);
+        }
+    }
+}
+
+#[derive(PartialEq)]
+enum Presentation {
+    Activate,
+    Replay,
+    Refresh,
+}
+
+impl Drop for PopupWindow {
+    fn drop(&mut self) {
+        unsafe {
+            if lookup(self.hwnd).is_some() {
+                DestroyWindow(self.hwnd);
+            }
+        }
+    }
+}
+
+// Nested dispatch can destroy the window. Each handler holds its own strong reference.
+thread_local! {
+    static VIEWS: RefCell<HashMap<HWND, Rc<RefCell<View>>>> = RefCell::new(HashMap::new());
+}
+fn lookup(hwnd: HWND) -> Option<Rc<RefCell<View>>> {
+    VIEWS.with(|views| views.borrow().get(&hwnd).cloned())
+}
+fn visible(hwnd: HWND) -> bool {
+    lookup(hwnd).is_some_and(|cell| {
+        cell.try_borrow()
+            .is_ok_and(|view| matches!(view.phase, Phase::Opening | Phase::Open))
+    })
+}
+
+unsafe fn close(hwnd: HWND) {
+    let Some(cell) = lookup(hwnd) else {
+        return;
+    };
+    let Ok(mut view) = cell.try_borrow_mut() else {
+        return;
+    };
+    if !matches!(view.phase, Phase::Opening | Phase::Open) {
+        return;
+    }
+    let now = Instant::now();
+    let (alpha, offset) = view.position(now);
+    view.phase = Phase::Closing;
+    let ms = if view.config.theme == Theme::PhantomComic {
+        110
+    } else {
+        130
+    };
+    view.alpha = Tween::new(now, ms, alpha, 0.0);
+    view.offset = Tween::new(now, ms, offset, offset + 8.0);
+    drop(view);
+    frame(hwnd, now, false);
+}
+
+// Release the View borrow before window operations that can dispatch messages synchronously.
+unsafe fn frame(hwnd: HWND, now: Instant, layout: bool) {
+    let Some(cell) = lookup(hwnd) else {
+        return;
+    };
+    let Ok(mut view) = cell.try_borrow_mut() else {
+        return;
+    };
+    if view.phase == Phase::Hidden {
+        return;
+    }
+    let moving = view.phase != Phase::Open;
+    let (alpha, offset) = view.position(now);
+    let (x, y, height) = (view.x, view.y + offset.round() as i32, view.height);
+    if moving && view.alpha.progress(now) >= 1.0 {
+        if view.phase == Phase::Closing {
+            view.phase = Phase::Hidden;
+            view.cards.clear();
+            view.tracking = false;
+        } else {
+            view.phase = Phase::Open;
+        }
+    }
+    let hide = view.phase == Phase::Hidden;
+    let active = !hide && (view.phase != Phase::Open || view.content_active(now));
+    if active && !view.ticking {
+        view.ticking = SetTimer(hwnd, TIMER, 16, None) != 0;
+        if !view.ticking {
+            // If timer allocation fails, complete the transition synchronously.
+            view.alpha.ms = 0;
+            view.offset.ms = 0;
+            for card in &mut view.cards {
+                card.entrance.ms = 0;
+                card.hover.ms = 0;
+                for row in &mut card.rows {
+                    row.width.ms = 0;
+                    row.rise.ms = 0;
+                }
+            }
+            drop(view);
+            frame(hwnd, now, true);
+            return;
+        }
+    } else if !active && view.ticking {
+        KillTimer(hwnd, TIMER);
+        view.ticking = false;
+    }
+    drop(view);
+    if moving || layout {
+        SetLayeredWindowAttributes(hwnd, 0, alpha.round() as u8, LWA_ALPHA);
+        SetWindowPos(
+            hwnd,
+            HWND_TOPMOST,
+            x,
+            y,
+            POPUP_WIDTH,
+            height,
+            SWP_NOACTIVATE,
+        );
+    }
+    if hide {
+        ShowWindow(hwnd, SW_HIDE);
+    } else {
+        InvalidateRect(hwnd, std::ptr::null(), 0);
+    }
+}
+
+unsafe extern "system" fn popup_wnd_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    match msg {
+        WM_ERASEBKGND => 1,
+        WM_SETCURSOR => {
+            SetCursor(LoadCursorW(std::ptr::null_mut(), IDC_ARROW));
+            1
+        }
+
+        WM_ACTIVATE if (wparam & 0xffff) as u32 == WA_INACTIVE => {
+            close(hwnd);
+            0
+        }
+        WM_KEYDOWN if wparam == 0x1b => {
+            close(hwnd);
+            0
+        }
+        WM_TIMER if wparam == TIMER => {
+            frame(hwnd, Instant::now(), false);
+            0
+        }
+        WM_MOUSEMOVE | WM_MOUSELEAVE => {
+            let Some(cell) = lookup(hwnd) else {
+                return 0;
+            };
+            let Ok(mut view) = cell.try_borrow_mut() else {
+                return 0;
+            };
+            let (x, y) = if msg == WM_MOUSELEAVE {
+                view.tracking = false;
+                (-1, -1)
+            } else {
+                if !view.tracking {
+                    let mut event = TrackMouse {
+                        size: std::mem::size_of::<TrackMouse>() as u32,
+                        flags: TME_LEAVE,
+                        hwnd,
+                        hover_time: 0,
+                    };
+                    view.tracking = TrackMouseEvent(&mut event) != 0;
+                }
+                (lparam as i16 as i32, (lparam >> 16) as i16 as i32)
+            };
+            let now = Instant::now();
+            if view.hover(x, y, now) {
+                drop(view);
+                frame(hwnd, now, false);
+            }
+            0
+        }
+        WM_CLOSE => {
+            close(hwnd);
+            0
+        }
+        WM_NCDESTROY => {
+            VIEWS.with(|views| views.borrow_mut().remove(&hwnd));
+            DefWindowProcW(hwnd, msg, wparam, lparam)
+        }
+        WM_PAINT => {
+            let mut ps: PAINTSTRUCT = std::mem::zeroed();
+            let hdc = BeginPaint(hwnd, &mut ps);
+            let mut client = std::mem::zeroed();
+            if !hdc.is_null() && GetClientRect(hwnd, &mut client) != 0 {
+                if let Some(cell) = lookup(hwnd) {
+                    if let Ok(view) = cell.try_borrow_mut() {
+                        paint_card(hdc, &client, &view);
+                    }
+                }
+            }
+            EndPaint(hwnd, &ps);
+            0
+        }
+        _ => DefWindowProcW(hwnd, msg, wparam, lparam),
+    }
+}
+const fn rgb(r: u8, g: u8, b: u8) -> u32 {
+    (r as u32) | ((g as u32) << 8) | ((b as u32) << 16)
+}
+
+fn color_for_pct(pct: f64) -> u32 {
+    if pct >= 50.0 {
+        EMERALD
+    } else if pct >= 20.0 {
+        AMBER
+    } else {
+        CORAL
+    }
+}
+
+unsafe fn make_font(height: i32, weight: i32) -> *mut c_void {
+    let face = to_wide("Microsoft YaHei UI");
+    CreateFontW(
+        height,
+        0,
+        0,
+        0,
+        weight,
+        0,
+        0,
+        0,
+        1, // DEFAULT_CHARSET
+        0,
+        0,
+        5, // CLEARTYPE_QUALITY
+        0,
+        face.as_ptr(),
+    )
+}
+
+const TITLE: u32 = rgb(246, 249, 255);
+const BODY: u32 = rgb(186, 194, 207);
+const MUTED: u32 = rgb(146, 157, 175);
+const EMERALD: u32 = rgb(52, 211, 153);
+const AMBER: u32 = rgb(251, 191, 36);
+const CORAL: u32 = rgb(255, 116, 114);
+
+fn rect(left: i32, top: i32, right: i32, height: i32) -> RECT {
+    RECT {
+        left,
+        top,
+        right,
+        bottom: top + height,
+    }
+}
+
+unsafe fn draw_text(hdc: HDC, text: &str, mut bounds: RECT, color: u32, align: u32) {
+    SetTextColor(hdc, color);
+    let wide = to_wide(text);
+    DrawTextW(
+        hdc,
+        wide.as_ptr(),
+        (wide.len() - 1) as i32,
+        &mut bounds,
+        DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS | align,
+    );
+}
+
+// The stock DC pen is a one-pixel cosmetic pen. Match it to the fill for solid pills.
+unsafe fn rounded(hdc: HDC, bounds: RECT, diameter: i32, fill: u32) {
+    SetDCBrushColor(hdc, fill);
+    SetDCPenColor(hdc, fill);
+    RoundRect(
+        hdc,
+        bounds.left,
+        bounds.top,
+        bounds.right,
+        bounds.bottom,
+        diameter,
+        diameter,
+    );
+}
+
+unsafe fn paint_card(target: HDC, client: &RECT, view: &View) {
+    // A partial invalidation still needs the same layout origin as a full repaint.
+    let (w, h) = (client.right, client.bottom);
+    if w <= 0 || h <= 0 {
+        return;
+    }
+    if view.config.theme == Theme::PhantomComic {
+        return paint_comic(target, w, h, view);
+    }
+    let dc = CreateCompatibleDC(target);
+    if !dc.is_null() {
+        let bitmap = CreateCompatibleBitmap(target, w, h);
+        if !bitmap.is_null() {
+            let previous = SelectObject(dc, bitmap);
+            if !previous.is_null() {
+                draw_glass_content(dc, client, view);
+                let copied = BitBlt(target, 0, 0, w, h, dc, 0, 0, SRCCOPY);
+                SelectObject(dc, previous);
+                DeleteObject(bitmap);
+                DeleteDC(dc);
+                if copied == 0 {
+                    draw_glass_content(target, client, view);
+                }
+                return;
+            }
+            DeleteObject(bitmap);
+        }
+        DeleteDC(dc);
+    }
+    // Keep the flyout usable under GDI resource pressure.
+    draw_glass_content(target, client, view);
+}
+
+unsafe fn draw_glass_content(hdc: HDC, client: &RECT, view: &View) {
+    let brush = GetStockObject(DC_BRUSH);
+    let old_brush = SelectObject(hdc, brush);
+    let old_pen = SelectObject(hdc, GetStockObject(DC_PEN));
+
+    SetBkMode(hdc, TRANSPARENT as i32);
+    draw_glass(hdc, client, view);
+    SelectObject(hdc, old_pen);
+    SelectObject(hdc, old_brush);
+}
+
+unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
+    let cards = &view.cards;
+    let m = view.metrics;
+    let lang = view.config.lang;
+    SetDCBrushColor(hdc, rgb(14, 16, 21));
+    FillRect(hdc, client, GetStockObject(DC_BRUSH));
+
+    let title = make_font(-m.title, FW_BOLD as i32);
+    let heading = make_font(-m.heading, FW_BOLD as i32);
+    let hero = make_font(-m.hero, FW_BOLD as i32);
+    let label = make_font(-m.label, FW_NORMAL as i32);
+    let detail = make_font(-12, FW_NORMAL as i32);
+    let old_font = SelectObject(hdc, title);
+    if old_font.is_null() {
+        for font in [title, heading, hero, label, detail] {
+            if !font.is_null() {
+                DeleteObject(font);
+            }
+        }
+        return;
+    }
+    draw_text(
+        hdc,
+        window_title(view.config),
+        rect(LEFT - 6, 0, 165, m.header_h),
+        TITLE,
+        DT_LEFT,
+    );
+    SelectObject(hdc, detail);
+    draw_text(
+        hdc,
+        &summary(view),
+        rect(165, 0, RIGHT + 6, m.header_h),
+        MUTED,
+        DT_RIGHT,
+    );
+    if cards.is_empty() {
+        draw_text(
+            hdc,
+            no_data(lang),
+            rect(LEFT, m.header_h, RIGHT, EMPTY_H),
+            MUTED,
+            DT_CENTER,
+        );
+    }
+    let now = Instant::now();
+    for card in cards {
+        let snap = &card.snap;
+        let top = card.top;
+        let hot = card.hover.value(now);
+        let channel = |base: f64, delta: f64| (base + delta * hot).round() as u8;
+        let surface = rgb(channel(22., 6.), channel(26., 7.), channel(34., 9.));
+        rounded(
+            hdc,
+            rect(INSET, top, POPUP_WIDTH - INSET, card.height),
+            24,
+            surface,
+        );
+        let status = match snap.status {
+            ProviderStatus::Ok => EMERALD,
+            ProviderStatus::Stale => AMBER,
+            ProviderStatus::NeedsAuth | ProviderStatus::Error => CORAL,
+        };
+        let center = top + m.card_header_h / 2 + 2;
+        rounded(hdc, rect(LEFT, center - 3, LEFT + 6, 6), 6, status);
+        SelectObject(hdc, heading);
+        draw_text(
+            hdc,
+            snap.display_name(lang),
+            rect(LEFT + 14, top + 2, LEFT + 134, m.card_header_h),
+            TITLE,
+            DT_LEFT,
+        );
+        SelectObject(hdc, detail);
+        draw_text(
+            hdc,
+            &status_note(&snap.note, lang),
+            rect(LEFT + 138, top + 2, RIGHT, m.card_header_h),
+            MUTED,
+            DT_RIGHT,
+        );
+        let mut base = top + m.card_header_h;
+        if snap.lines.is_empty() {
+            draw_text(
+                hdc,
+                no_data(lang),
+                rect(LEFT, base, RIGHT, m.text_h),
+                MUTED,
+                DT_LEFT,
+            );
+        }
+        for (line, row) in snap.lines.iter().zip(&card.rows) {
+            let m = m.for_row(row);
+            let y = base + row.rise.value(now).round() as i32;
+            base += m.row_height(line) + m.row_gap;
+            draw_caption(hdc, line, view.config, m, y, label, detail);
+            if let Some(value) = &line.value_text {
+                let value = localize_value_text(value, lang);
+                SelectObject(hdc, hero);
+                draw_text(
+                    hdc,
+                    &value,
+                    rect(LEFT + 84, y, RIGHT - 14, m.text_h),
+                    TITLE,
+                    DT_RIGHT,
+                );
+                rounded(
+                    hdc,
+                    rect(RIGHT - 6, y + m.text_h / 2 - 3, RIGHT, 6),
+                    6,
+                    rgb(85, 212, 242),
+                );
+                continue;
+            }
+            SelectObject(hdc, hero);
+            draw_text(
+                hdc,
+                &fmt_pct(line.remaining_pct),
+                rect(RIGHT - 76, y, RIGHT, m.text_h),
+                TITLE,
+                DT_RIGHT,
+            );
+            let bar_y = y + m.row_height(line) - m.bar_h;
+            rounded(
+                hdc,
+                rect(LEFT, bar_y, RIGHT, m.bar_h),
+                m.bar_h,
+                rgb(46, 53, 66),
+            );
+            let pct = row.width.value(now);
+            if pct > 0.0 {
+                let width = ((RIGHT - LEFT) as f64 * pct / 100.0).round() as i32;
+                rounded(
+                    hdc,
+                    rect(LEFT, bar_y, LEFT + width.max(2), m.bar_h),
+                    m.bar_h,
+                    color_for_pct(line.remaining_pct),
+                );
+            }
+        }
+    }
+    SelectObject(hdc, old_font);
+    for font in [title, heading, hero, label, detail] {
+        DeleteObject(font);
+    }
+}
+
+fn window_title(config: AppConfig) -> &'static str {
+    match (config.lang, config.theme) {
+        (Lang::Zh, _) => "Token 额度",
+        (Lang::En, Theme::Glass) => "Token Quota",
+        (Lang::En, Theme::PhantomComic) => "TOKEN QUOTA",
+    }
+}
+
+fn summary(view: &View) -> String {
+    let n = view.cards.len();
+    let healthy = view
+        .cards
+        .iter()
+        .filter(|c| c.snap.status == ProviderStatus::Ok)
+        .count();
+    match (view.config.lang, n) {
+        (Lang::Zh, 0) => "暂无数据".into(),
+        (Lang::En, 0) => "No data".into(),
+        (Lang::Zh, _) if healthy == n => format!("{n} 项正常"),
+        (Lang::Zh, _) => format!("{healthy}/{n} 正常"),
+        (Lang::En, _) if healthy == n => format!("{n} active"),
+        (Lang::En, _) => format!("{healthy} of {n} active"),
+    }
+}
+
+fn no_data(lang: Lang) -> &'static str {
+    match lang {
+        Lang::Zh => "暂无额度信息",
+        Lang::En => "No usage data yet",
+    }
+}
+
+fn status_note(note: &str, lang: Lang) -> String {
+    let text = localize_note(note, lang);
+    // The bridge can wrap a dynamic CLI error in a cache notice.
+    if lang == Lang::En {
+        text.replace("缓存 (", "Cached (")
+            .replace("启动 agy 失败", "Failed to start agy")
+            .replace("解析 agy 输出失败", "Failed to parse agy output")
+    } else {
+        text
+    }
+}
+
+unsafe fn text_width(dc: HDC, text: &str) -> i32 {
+    use windows_sys::Win32::Graphics::Gdi::DT_CALCRECT;
+    let wide = to_wide(text);
+    let mut bounds = rect(0, 0, 0, 0);
+    DrawTextW(
+        dc,
+        wide.as_ptr(),
+        -1,
+        &mut bounds,
+        DT_SINGLELINE | DT_NOPREFIX | DT_CALCRECT,
+    );
+    bounds.right
+}
+
+fn caption_end(theme: Theme) -> i32 {
+    match theme {
+        Theme::Glass => RIGHT - 82,
+        Theme::PhantomComic => RIGHT - 78,
+    }
+}
+
+// Measure once per refresh, before fixing the card positions and DIB size.
+fn measure_captions(cards: &mut [Card], config: AppConfig, m: LayoutMetrics) {
+    if m.text_h >= 30 {
+        return;
+    }
+    unsafe {
+        let dc = CreateCompatibleDC(std::ptr::null_mut());
+        let weight = if config.theme == Theme::Glass {
+            FW_NORMAL
+        } else {
+            FW_BOLD
+        };
+        let label = make_font(-m.label, weight as i32);
+        let detail = make_font(-12, FW_NORMAL as i32);
+        for card in cards {
+            for (line, row) in card.snap.lines.iter().zip(&mut card.rows) {
+                if line.value_text.is_some() {
+                    continue;
+                }
+                if dc.is_null() || label.is_null() || detail.is_null() {
+                    row.wrapped = true;
+                    continue;
+                }
+                SelectObject(dc, label);
+                let split = LEFT + text_width(dc, &localize_label(&line.label, config.lang)) + 6;
+                SelectObject(dc, detail);
+                row.wrapped = split + text_width(dc, &metadata(line, config.lang))
+                    > caption_end(config.theme);
+            }
+        }
+        DeleteDC(dc);
+        DeleteObject(label);
+        DeleteObject(detail);
+    }
+}
+
+unsafe fn draw_caption(
+    dc: HDC,
+    line: &QuotaLine,
+    config: AppConfig,
+    m: LayoutMetrics,
+    y: i32,
+    label: *mut c_void,
+    detail: *mut c_void,
+) {
+    let (body, muted) = match config.theme {
+        Theme::Glass => (BODY, MUTED),
+        Theme::PhantomComic => (PAPER, COMIC_MUTED),
+    };
+    let end = caption_end(config.theme);
+    let name = localize_label(&line.label, config.lang);
+    SelectObject(dc, label);
+    if line.value_text.is_some() {
+        draw_text(dc, &name, rect(LEFT, y, LEFT + 84, m.text_h), body, DT_LEFT);
+        return;
+    }
+    let split = LEFT + text_width(dc, &name) + 6;
+    let meta = metadata(line, config.lang);
+    SelectObject(dc, detail);
+    let meta_width = text_width(dc, &meta);
+    if split + meta_width > end && m.text_h >= 30 {
+        draw_text(dc, &meta, rect(LEFT, y + 16, end, 16), muted, DT_LEFT);
+        SelectObject(dc, label);
+        draw_text(dc, &name, rect(LEFT, y, end, 16), body, DT_LEFT);
+    } else {
+        let split = split.min(end - meta_width.min(end - LEFT - 64));
+        draw_text(dc, &meta, rect(split, y, end, m.text_h), muted, DT_RIGHT);
+        SelectObject(dc, label);
+        draw_text(dc, &name, rect(LEFT, y, split, m.text_h), body, DT_LEFT);
+    }
+}
+
+fn metadata(line: &QuotaLine, lang: Lang) -> String {
+    let reset = match lang {
+        Lang::Zh => fmt_reset(line.resets_at_ms),
+        Lang::En => fmt_reset_lang(line.resets_at_ms, lang),
+    };
+    if let (Some(name), Some(pct)) = (&line.secondary_label, line.secondary_remaining_pct) {
+        let name = localize_secondary(name, lang);
+        let secondary = format!("{} {}", name.trim_end(), fmt_pct(pct));
+        if reset.is_empty() {
+            secondary
+        } else if lang == Lang::Zh {
+            format!("{secondary}   ·   {reset}")
+        } else {
+            format!("{secondary} · {reset}")
+        }
+    } else {
+        reset
+    }
+}
+
+const INK: u32 = rgb(12, 12, 15);
+const PAPER: u32 = rgb(250, 250, 250);
+const COMIC_MUTED: u32 = rgb(174, 175, 190);
+const RED: u32 = rgb(230, 0, 18);
+const CRIMSON: u32 = rgb(200, 0, 16);
+const YELLOW: u32 = rgb(255, 214, 0);
+const MINT: u32 = rgb(0, 230, 118);
+const CYAN: u32 = rgb(0, 216, 255);
+
+// COLORREF stores red in the low byte. A top-down BI_RGB DIB stores blue there.
+// The popup uses constant window alpha, so composite onto an opaque backdrop.
+fn bgra(color: u32) -> u32 {
+    0xff00_0000 | (color & 0xff00) | ((color & 255) << 16) | (color >> 16)
+}
+
+fn blend(dst: u32, src: u32, alpha: u32) -> u32 {
+    // Two packed 8-bit lanes, rounded to nearest with a 0..=256 weight.
+    let mix = |d: u32, s: u32| {
+        let mask = 0x00ff_00ff;
+        (((d & mask) * (256 - alpha) + (s & mask) * alpha + 0x0080_0080) >> 8) & mask
+    };
+    mix(dst, src) | (mix(dst >> 8, src >> 8) << 8)
+}
+
+// Area of a unit pixel to the left of an edge whose two x intercepts
+// (at the top and bottom of this scanline) are lo and hi, in either order.
+#[inline]
+fn coverage((lo, hi): (f32, f32), x: f32) -> f32 {
+    if lo >= x + 1.0 {
+        return 1.0;
+    }
+    if hi <= x {
+        return 0.0;
+    }
+    if lo >= x && hi <= x + 1.0 {
+        return (lo + hi) * 0.5 - x;
+    }
+    // Integrate clamp(edge_x - x, 0, 1) over the row: trapezoid + solid tail.
+    let a = (lo - x).max(0.0);
+    let b = (hi - x).min(1.0);
+    ((b - a) * (a + b) * 0.5 + (hi - x - 1.0).max(0.0)) / (hi - lo)
+}
+
+struct Canvas<'a> {
+    pixels: &'a mut [u32],
+    stride: usize,
+    origin: (i32, i32),
+}
+
+impl Canvas<'_> {
+    fn shape<const N: usize>(&mut self, color: u32, opacity: u32, points: [(i32, i32); N]) {
+        self.convex(color, opacity, points.map(|(x, y)| (x as f32, y)));
+    }
+
+    fn slash(&mut self, color: u32, bounds: RECT, skew: f32, fraction: f32) {
+        let l = bounds.left as f32;
+        let r = l + (bounds.right as f32 - l - skew) * fraction;
+        let (t, b) = (bounds.top, bounds.bottom);
+        if r > l {
+            self.convex(color, 256, [(l + skew, t), (r + skew, t), (r, b), (l, b)]);
+        }
+    }
+
+    // Integer vertex heights ensure that each pixel row intersects exactly two
+    // linear sides. Subtract their integrals, even when both cross one pixel.
+    fn convex<const N: usize>(&mut self, color: u32, opacity: u32, points: [(f32, i32); N]) {
+        let src = bgra(color);
+        let mut prev = points[N - 1];
+        let mut top = i32::MAX;
+        let mut bottom = i32::MIN;
+        let edges = points.map(|p| {
+            let (a, b) = if prev.1 < p.1 { (prev, p) } else { (p, prev) };
+            prev = p;
+            let y = a.1 + self.origin.1;
+            let end = b.1 + self.origin.1;
+            top = top.min(y);
+            bottom = bottom.max(end);
+            let slope = (b.0 - a.0) / (end - y).max(1) as f32;
+            (y, end, a.0 + self.origin.0 as f32, slope)
+        });
+        let w = self.stride;
+        let clip = |x: f32| (x as usize).min(w);
+        for y in top.max(0)..bottom.min((self.pixels.len() / w) as i32) {
+            let mut sides = [(0.0, 0.0); 2];
+            let mut count = 0;
+            for &(start, end, x, dx) in &edges {
+                if start <= y && y < end {
+                    let a = x + (y - start) as f32 * dx;
+                    let b = x + (y + 1 - start) as f32 * dx;
+                    sides[count] = (a.min(b), a.max(b));
+                    count += 1;
+                }
+            }
+            let [mut left, mut right] = sides;
+            if left.0 + left.1 > right.0 + right.1 {
+                std::mem::swap(&mut left, &mut right);
+            }
+            let row = &mut self.pixels[y as usize * w..][..w];
+            let start = clip(left.0);
+            let end = clip(right.1.ceil());
+            let solid = clip(left.1.ceil()).min(end);
+            let tail = clip(right.0).max(solid);
+            for range in [start..solid, tail..end] {
+                for x in range {
+                    let area = coverage(right, x as f32) - coverage(left, x as f32);
+                    row[x] = blend(
+                        row[x],
+                        src,
+                        (area.clamp(0.0, 1.0) * opacity as f32 + 0.5) as u32,
+                    );
+                }
+            }
+            let span = &mut row[solid..tail];
+            if opacity == 256 {
+                span.fill(src);
+            } else {
+                for pixel in span {
+                    *pixel = blend(*pixel, src, opacity);
+                }
+            }
+        }
+    }
+}
+
+fn comic_origin(card: &Card, now: Instant) -> (i32, i32) {
+    let t = card.entrance.value(now);
+    (
+        (t * POPUP_WIDTH as f64).round() as i32,
+        card.top + (t * 48.0).round() as i32,
+    )
+}
+
+fn comic_shapes(pixels: &mut [u32], width: i32, view: &View, now: Instant) {
+    let m = view.metrics;
+    let height = (pixels.len() / width as usize) as i32;
+    pixels.fill(bgra(INK));
+    let mut c = Canvas {
+        pixels,
+        stride: width as usize,
+        origin: (0, 0),
+    };
+    // Preblend the two non-overlapping bands against INK for fast solid spans.
+    for y in (-60..height + 160).step_by(182) {
+        c.shape(
+            rgb(21, 20, 26),
+            256,
+            [(0, y), (384, y - 144), (384, y - 102), (0, y + 76)],
+        );
+        c.shape(
+            rgb(31, 11, 15),
+            256,
+            [(0, y + 76), (384, y - 102), (384, y - 88), (0, y + 116)],
+        );
+    }
+
+    let plate = |points: [(i32, i32); 4]| points.map(|(x, y)| (x, m.plate_y(y)));
+    c.shape(
+        CRIMSON,
+        256,
+        plate([(26, 15), (233, 9), (217, 46), (14, 51)]),
+    );
+    c.shape(PAPER, 256, plate([(23, 10), (226, 5), (211, 42), (10, 47)]));
+    c.slash(
+        YELLOW,
+        rect(253, m.plate_y(12), 372, m.plate_y(40) - m.plate_y(12)),
+        10.0,
+        1.0,
+    );
+    if view.cards.is_empty() {
+        c.slash(
+            rgb(20, 21, 27),
+            rect(INSET, m.header_h, POPUP_WIDTH - INSET, EMPTY_H),
+            10.0,
+            1.0,
+        );
+    }
+    for card in &view.cards {
+        c.origin = comic_origin(card, now);
+        if c.origin.0 >= width {
+            continue;
+        }
+        let snap = &card.snap;
+        let h = card.height;
+        let hot = card.hover.value(now);
+        let lift = (hot * 13.0).round() as u8;
+        // A narrow offset print along the trailing corner and a one-pixel keyline.
+        c.shape(
+            CRIMSON,
+            220,
+            [
+                (275, h - 6),
+                (369, h - 18),
+                (368, h - 7),
+                (359, h + 3),
+                (271, h + 2),
+            ],
+        );
+        c.shape(
+            rgb(79 + lift, 77 + lift, 91 + lift),
+            256,
+            [
+                (22, 4),
+                (374, 1),
+                (367, h - 10),
+                (357, h),
+                (10, h - 2),
+                (15, 11),
+            ],
+        );
+        c.shape(
+            rgb(20 + lift, 21 + lift, 27 + lift),
+            256,
+            [
+                (22, 5),
+                (373, 2),
+                (366, h - 10),
+                (357, h - 1),
+                (11, h - 3),
+                (16, 11),
+            ],
+        );
+        c.shape(PAPER, 160, [(23, 3), (96, 3), (85, 4), (22, 4)]);
+        c.slash(
+            if hot > 0.3 { YELLOW } else { RED },
+            rect(17, 8 + (m.card_header_h - 26) / 3, 24, m.card_header_h - 17),
+            3.0,
+            1.0,
+        );
+        let status = match snap.status {
+            ProviderStatus::Ok => MINT,
+            ProviderStatus::Stale => YELLOW,
+            ProviderStatus::NeedsAuth | ProviderStatus::Error => RED,
+        };
+        c.slash(
+            status,
+            rect(346, m.card_header_h / 2 - 3, 356, 12),
+            4.0,
+            1.0,
+        );
+        let mut y = m.card_header_h;
+        for (line, row) in snap.lines.iter().zip(&card.rows) {
+            let m = m.for_row(row);
+            if line.value_text.is_some() {
+                c.slash(
+                    if hot > 0.3 { YELLOW } else { CYAN },
+                    rect(124, y, RIGHT - 2, m.text_h),
+                    11.0,
+                    1.0,
+                );
+            } else {
+                let bar = m.comic_bar(y, line);
+                c.slash(rgb(53, 54, 66), bar, 4.0, 1.0);
+                let color = if line.remaining_pct >= 50.0 {
+                    MINT
+                } else if line.remaining_pct >= 20.0 {
+                    YELLOW
+                } else {
+                    RED
+                };
+                c.slash(color, bar, 4.0, (row.width.value(now) / 100.0) as f32);
+            }
+            y += m.row_height(line) + m.row_gap;
+        }
+    }
+}
+
+// Reuse the selected DIB during animation. It belongs to the popup's UI thread.
+struct ComicBuffer {
+    dc: HDC,
+    bitmap: *mut c_void,
+    old: *mut c_void,
+    bits: *mut u32,
+    size: (i32, i32),
+}
+
+impl ComicBuffer {
+    unsafe fn new(target: HDC, info: &BITMAPINFO) -> Option<Self> {
+        let dc = CreateCompatibleDC(target);
+        if dc.is_null() {
+            return None;
+        }
+        let mut bits = std::ptr::null_mut();
+        let bitmap = CreateDIBSection(
+            target,
+            info,
+            DIB_RGB_COLORS,
+            &mut bits,
+            std::ptr::null_mut(),
+            0,
+        );
+        if bitmap.is_null() || bits.is_null() {
+            if !bitmap.is_null() {
+                DeleteObject(bitmap);
+            }
+            DeleteDC(dc);
+            return None;
+        }
+        let old = SelectObject(dc, bitmap);
+        if old.is_null() {
+            DeleteObject(bitmap);
+            DeleteDC(dc);
+            return None;
+        }
+        Some(Self {
+            dc,
+            bitmap,
+            old,
+            bits: bits.cast(),
+            size: (info.bmiHeader.biWidth, -info.bmiHeader.biHeight),
+        })
+    }
+}
+
+impl Drop for ComicBuffer {
+    fn drop(&mut self) {
+        unsafe {
+            SelectObject(self.dc, self.old);
+            DeleteObject(self.bitmap);
+            DeleteDC(self.dc);
+        }
+    }
+}
+
+unsafe fn paint_comic(target: HDC, w: i32, h: i32, view: &View) {
+    let mut info: BITMAPINFO = std::mem::zeroed();
+    info.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
+    info.bmiHeader.biWidth = w;
+    info.bmiHeader.biHeight = -h;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    let len = w as usize * h as usize;
+    let now = Instant::now();
+    let mut cache = view.comic_buffer.borrow_mut();
+    if cache.as_ref().map(|buffer| buffer.size) != Some((w, h)) {
+        *cache = ComicBuffer::new(target, &info);
+    }
+    if let Some(buffer) = cache.as_mut() {
+        // Finish pending GDI reads before writing directly into the DIB.
+        // Top-down 32-bpp rows have no padding. End the borrow before DrawTextW.
+        GdiFlush();
+        comic_shapes(
+            std::slice::from_raw_parts_mut(buffer.bits, len),
+            w,
+            view,
+            now,
+        );
+        draw_comic_text(buffer.dc, view, now);
+        if BitBlt(target, 0, 0, w, h, buffer.dc, 0, 0, SRCCOPY) != 0 {
+            return;
+        }
+        *cache = None;
+    }
+    // Preserve edge coverage even if the compatible DC or blit fails.
+    let mut pixels = vec![0; len];
+    comic_shapes(&mut pixels, w, view, now);
+    StretchDIBits(
+        target,
+        0,
+        0,
+        w,
+        h,
+        0,
+        0,
+        w,
+        h,
+        pixels.as_ptr().cast(),
+        &info,
+        DIB_RGB_COLORS,
+        SRCCOPY,
+    );
+    draw_comic_text(target, view, now);
+}
+
+unsafe fn draw_comic_text(dc: HDC, view: &View, now: Instant) {
+    SetBkMode(dc, TRANSPARENT as i32);
+    let m = view.metrics;
+    let lang = view.config.lang;
+    let title = make_font(-m.title, 900);
+    let heading = make_font(-m.heading, 900);
+    let hero = make_font(-m.hero, FW_BOLD as i32);
+    let label = make_font(-m.label, FW_BOLD as i32);
+    let detail = make_font(-12, FW_NORMAL as i32);
+    let old = SelectObject(dc, title);
+    if old.is_null() {
+        for font in [title, heading, hero, label, detail] {
+            if !font.is_null() {
+                DeleteObject(font);
+            }
+        }
+        return;
+    }
+    draw_text(
+        dc,
+        window_title(view.config),
+        rect(26, m.plate_y(9), 210, m.plate_y(43) - m.plate_y(9)),
+        INK,
+        DT_CENTER,
+    );
+    SelectObject(dc, heading);
+    draw_text(
+        dc,
+        &summary(view),
+        rect(264, m.plate_y(12), 361, m.plate_y(40) - m.plate_y(12)),
+        INK,
+        DT_CENTER,
+    );
+    if view.cards.is_empty() {
+        draw_text(
+            dc,
+            no_data(lang),
+            rect(LEFT, m.header_h, RIGHT, EMPTY_H),
+            PAPER,
+            DT_CENTER,
+        );
+    }
+    for card in &view.cards {
+        let snap = &card.snap;
+        let (x, y) = comic_origin(card, now);
+        let mut origin = POINT { x: 0, y: 0 };
+        SetViewportOrgEx(dc, x, y, &mut origin);
+        SelectObject(dc, heading);
+        draw_text(
+            dc,
+            snap.display_name(lang),
+            rect(LEFT, 6, 159, m.card_header_h - 6),
+            PAPER,
+            DT_LEFT,
+        );
+        SelectObject(dc, detail);
+        draw_text(
+            dc,
+            &status_note(&snap.note, lang),
+            rect(166, 6, 338, m.card_header_h - 6),
+            COMIC_MUTED,
+            DT_RIGHT,
+        );
+        let mut y = m.card_header_h;
+        if snap.lines.is_empty() {
+            draw_text(
+                dc,
+                no_data(lang),
+                rect(LEFT, y, RIGHT, m.text_h),
+                YELLOW,
+                DT_LEFT,
+            );
+        }
+        for (line, row) in snap.lines.iter().zip(&card.rows) {
+            let m = m.for_row(row);
+            draw_caption(dc, line, view.config, m, y, label, detail);
+            if let Some(value) = &line.value_text {
+                SelectObject(dc, hero);
+                draw_text(
+                    dc,
+                    &localize_value_text(value, lang),
+                    rect(139, y, RIGHT - 18, m.text_h),
+                    INK,
+                    DT_CENTER,
+                );
+            } else {
+                let pct = line.remaining_pct;
+                SelectObject(dc, hero);
+                draw_text(
+                    dc,
+                    &fmt_pct(pct),
+                    rect(RIGHT - 74, y, RIGHT - 2, m.text_h),
+                    if pct < 50.0 { YELLOW } else { PAPER },
+                    DT_RIGHT,
+                );
+            }
+            y += m.row_height(line) + m.row_gap;
+        }
+        SetViewportOrgEx(dc, origin.x, origin.y, std::ptr::null_mut());
+    }
+    SelectObject(dc, old);
+    for font in [title, heading, hero, label, detail] {
+        DeleteObject(font);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const GLASS: AppConfig = AppConfig {
+        theme: Theme::Glass,
+        lang: Lang::Zh,
+        disabled_mask: 0,
+    };
+
+    fn sample(pct: f64) -> Vec<ProviderSnapshot> {
+        let lines = ["自带模型", "第三方模型"]
+            .into_iter()
+            .map(|label| QuotaLine {
+                label: label.into(),
+                remaining_pct: pct,
+                secondary_label: None,
+                secondary_remaining_pct: None,
+                resets_at_ms: None,
+                value_text: None,
+            })
+            .collect();
+        vec![ProviderSnapshot {
+            id: "test",
+            name: "Test",
+            status: ProviderStatus::Ok,
+            lines,
+            note: String::new(),
+            fetched_at_ms: 0,
+        }]
+    }
+
+    #[test]
+    fn negative_monitor_and_small_work_area() {
+        let mut view = View::new(GLASS);
+        view.update(sample(50.0), rect(-1600, -900, -100, 890), Instant::now());
+        assert_eq!(
+            (view.x, view.y),
+            (-100 - POPUP_WIDTH - 10, -20 - view.height)
+        );
+        view.update(sample(50.0), rect(-100, 10, 0, 40), Instant::now());
+        assert_eq!((view.x, view.y), (-100, 10));
+    }
+
+    #[test]
+    fn adaptive_layout_and_hit_testing() {
+        use Density::{Compact, Dense, Normal};
+        let now = Instant::now();
+        let work = rect(0, 0, 1920, 1080);
+        let sample = sample(75.0).remove(0);
+        for theme in [Theme::Glass, Theme::PhantomComic] {
+            let mut view = View::new(AppConfig { theme, ..GLASS });
+            let normal = Normal.metrics(theme);
+            let compact = Compact.metrics(theme);
+            let dense = Dense.metrics(theme);
+            for (larger, smaller) in [(normal, compact), (compact, dense)] {
+                assert!(smaller.row_height(&sample.lines[0]) < larger.row_height(&sample.lines[0]));
+                assert!(smaller.title < larger.title && smaller.hero < larger.hero);
+                assert!(smaller.heading < larger.heading);
+            }
+            for (counts, expected) in [
+                (&[2, 1][..], Normal),
+                (&[1, 1, 1], Compact),
+                (&[2, 2], Compact),
+                (&[3, 2], Compact),
+                (&[2, 2, 2], Dense),
+                (&[6], Dense),
+                (&[1, 1, 1, 0], Dense),
+                (&[1], Normal),
+            ] {
+                let snaps: Vec<_> = counts
+                    .iter()
+                    .zip(["a", "b", "c", "d"])
+                    .map(|(&count, id)| {
+                        let mut snap = sample.clone();
+                        snap.id = id;
+                        snap.lines.resize(count, sample.lines[0].clone());
+                        snap
+                    })
+                    .collect();
+                view.update(snaps, work, now);
+                let normal_height = normal.header_h
+                    + INSET
+                    + view
+                        .cards
+                        .iter()
+                        .map(|c| normal.card_height(&c.snap, &c.rows))
+                        .sum::<i32>()
+                    + (view.cards.len() as i32 - 1) * normal.card_gap;
+                let m = view.metrics;
+                assert_eq!(m, expected.metrics(theme));
+                if expected == Normal {
+                    assert_eq!(view.height, normal_height);
+                } else {
+                    assert!(view.height < normal_height);
+                }
+                let mut top = m.header_h;
+                for (index, card) in view.cards.iter().enumerate() {
+                    let bottom = top + m.card_height(&card.snap, &card.rows);
+                    assert_eq!(view.card_at(LEFT, top - 1), None);
+                    assert_eq!(view.card_at(LEFT, top), Some(index));
+                    assert_eq!(view.card_at(LEFT, bottom - 1), Some(index));
+                    assert_eq!(view.card_at(LEFT, bottom), None);
+                    top = bottom + m.card_gap;
+                }
+                assert_eq!(view.height, top - m.card_gap + INSET);
+            }
+        }
+    }
+
+    #[test]
+    fn comic_diagonal_coverage_and_clipping() {
+        let mut pixels = [0xff00_0000; 4];
+        let mut c = Canvas {
+            pixels: &mut pixels,
+            stride: 2,
+            origin: (-1, -1),
+        };
+        c.shape(rgb(255, 0, 0), 256, [(0, 0), (4, 0), (0, 4)]);
+        assert_eq!(pixels, [0xffff_0000, 0xff80_0000, 0xff80_0000, 0xff00_0000]);
+        // A shallow edge crossing four columns integrates to a trapezoid.
+        assert_eq!(coverage((0.0, 4.0), 1.0), 0.625);
+    }
+
+    #[test]
+    fn comic_subpixel_bar_preserves_area() {
+        let mut pixels = [0xff00_0000; 5];
+        let mut c = Canvas {
+            pixels: &mut pixels,
+            stride: 5,
+            origin: (0, 0),
+        };
+        let bar = rect(0, 0, 5, 1);
+        c.slash(rgb(0, 0, 255), bar, 1.0, 0.0);
+        assert_eq!(c.pixels, &[0xff00_0000; 5]);
+        // A quarter-pixel fill sheared by one pixel covers 7/32 and 1/32.
+        c.slash(rgb(0, 0, 255), bar, 1.0, 0.0625);
+        assert_eq!(
+            pixels,
+            [
+                0xff00_0038,
+                0xff00_0008,
+                0xff00_0000,
+                0xff00_0000,
+                0xff00_0000
+            ]
+        );
+    }
+
+    #[test]
+    fn stagger_and_interrupted_refresh() {
+        let mut view = View::new(GLASS);
+        let work = rect(0, 0, 1920, 1080);
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        view.update(sample(100.0), work, start);
+        let rows = &view.cards[0].rows;
+        assert_eq!(rows[0].width.value(start), 12.0);
+        assert_eq!(rows[1].rise.value(at(45)), 4.0);
+        assert_eq!(rows[0].rise.value(at(160)), 0.25);
+        assert!(view.content_active(at(364)));
+        assert!(!view.content_active(at(365)));
+        view.update(sample(0.0), work, at(400));
+        assert_eq!(view.cards[0].rows[0].width.value(at(530)), 6.25);
+        view.update(sample(80.0), work, at(530));
+        assert_eq!(view.cards[0].rows[0].width.value(at(530)), 6.25);
+        assert_eq!(view.cards[0].rows[0].width.value(at(790)), 80.0);
+        assert!(!view.content_active(at(790)));
+    }
+
+    #[test]
+    fn comic_bilingual_render_and_timing() {
+        use windows_sys::Win32::Graphics::Gdi::{GetDC, GetPixel, ReleaseDC};
+        let mut snaps = sample(75.0);
+        snaps[0].note = "实时".into();
+        snaps[0].lines[0].secondary_label = Some("周".into());
+        snaps[0].lines[0].secondary_remaining_pct = Some(50.0);
+        snaps[0].lines[0].resets_at_ms = Some(0);
+        snaps[0].lines[1].label = "剩余积分".into();
+        snaps[0].lines[1].value_text = Some("59,764 积分".into());
+        let mut second = snaps[0].clone();
+        second.id = "second";
+        snaps.push(second);
+        let cfg = Arc::new(Mutex::new(GLASS));
+        let popup = PopupWindow::new(Arc::new(Mutex::new(snaps.clone())), cfg.clone());
+        unsafe {
+            assert!(!popup.hwnd.is_null());
+            let screen = GetDC(std::ptr::null_mut());
+            let dc = CreateCompatibleDC(screen);
+            let bitmap = CreateCompatibleBitmap(screen, POPUP_WIDTH, 400);
+            ReleaseDC(std::ptr::null_mut(), screen);
+            assert!(!dc.is_null() && !bitmap.is_null());
+            let old = SelectObject(dc, bitmap);
+            for lang in [Lang::En, Lang::Zh] {
+                // Exercise a wrapped caption, a credit tag and a subsequent card
+                // on the same dense surface in both languages and themes.
+                let mut dense = snaps.clone();
+                dense[0].lines[0].label = "Antigravity / Built-in models".into();
+                let mut third = dense[1].clone();
+                third.id = "third";
+                dense.push(third);
+                for theme in [Theme::Glass, Theme::PhantomComic] {
+                    let mut view = View::new(AppConfig {
+                        theme,
+                        lang,
+                        disabled_mask: 0,
+                    });
+                    view.update(
+                        dense.clone(),
+                        rect(0, 0, 1920, 1080),
+                        Instant::now() - Duration::from_secs(1),
+                    );
+                    assert_eq!(view.metrics, Density::Dense.metrics(theme));
+                    assert!(view.cards[0].rows[0].wrapped);
+                    assert!(view.height <= 400);
+                    paint_card(dc, &rect(0, 0, POPUP_WIDTH, view.height), &view);
+                    for card in &view.cards {
+                        let m = view.metrics.for_row(&card.rows[0]);
+                        let bar_bottom =
+                            card.top + m.card_header_h + m.row_height(&card.snap.lines[0]);
+                        let tag_center = bar_bottom + m.row_gap + view.metrics.text_h / 2;
+                        let (bar, x, tag) = match theme {
+                            Theme::Glass => (EMERALD, RIGHT - 3, rgb(85, 212, 242)),
+                            Theme::PhantomComic => (MINT, 149, CYAN),
+                        };
+                        assert_eq!(GetPixel(dc, 50, bar_bottom - 2), bar);
+                        assert_eq!(GetPixel(dc, x, tag_center), tag);
+                    }
+                }
+                *cfg.lock().unwrap_or_else(|e| e.into_inner()) = AppConfig {
+                    theme: Theme::PhantomComic,
+                    lang,
+                    disabled_mask: 0,
+                };
+                popup.apply_config();
+                let cell = lookup(popup.hwnd).unwrap();
+                let mut view = cell.borrow_mut();
+                assert!(view.phase == Phase::Hidden && !view.ticking);
+                assert_eq!(view.config, *cfg.lock().unwrap_or_else(|e| e.into_inner()));
+                let start = Instant::now() - Duration::from_secs(1);
+                view.update(snaps.clone(), rect(0, 0, 1920, 1080), start);
+                assert_eq!(
+                    view.cards[1].entrance.start,
+                    start + Duration::from_millis(35)
+                );
+                assert!(view.content_active(start + Duration::from_millis(314)));
+                assert!(!view.content_active(start + Duration::from_millis(315)));
+                let meta = metadata(&snaps[0].lines[0], lang);
+                assert_eq!(
+                    meta,
+                    if lang == Lang::En {
+                        "Weekly 50% · Resetting soon"
+                    } else {
+                        "周 50%   ·   即将重置"
+                    }
+                );
+                paint_card(dc, &rect(0, 0, POPUP_WIDTH, view.height), &view);
+                let m = view.metrics.for_row(&view.cards[0].rows[0]);
+                let row = m.header_h + m.card_header_h;
+                assert_eq!(GetPixel(dc, 50, row + m.text_h + 6), MINT);
+                let tag = row + m.row_height(&snaps[0].lines[0]) + m.row_gap;
+                assert_eq!(GetPixel(dc, 149, tag + view.metrics.text_h / 2), CYAN);
+                view.phase = Phase::Open;
+                drop(view);
+                cfg.lock().unwrap_or_else(|e| e.into_inner()).theme = Theme::Glass;
+                popup.apply_config();
+                let ptr = lookup(popup.hwnd).unwrap();
+                assert!(ptr.borrow().phase == Phase::Opening && ptr.borrow().ticking);
+                assert_eq!(ptr.borrow().alpha.to, 234.0);
+                close(popup.hwnd);
+                frame(
+                    popup.hwnd,
+                    Instant::now() + Duration::from_millis(140),
+                    false,
+                );
+            }
+            SelectObject(dc, old);
+            DeleteObject(bitmap);
+            DeleteDC(dc);
+        }
+    }
+
+    #[test]
+    fn nested_dispatch_and_cleanup() {
+        let popup = PopupWindow::new(
+            Arc::new(Mutex::new(sample(12.0))),
+            Arc::new(Mutex::new(GLASS)),
+        );
+        let hwnd = popup.hwnd;
+        let view = lookup(hwnd).unwrap();
+        {
+            let mut guard = view.borrow_mut();
+            guard.phase = Phase::Open;
+            unsafe {
+                popup_wnd_proc(hwnd, WM_TIMER, TIMER, 0);
+            }
+            assert!(guard.phase == Phase::Open);
+        }
+        unsafe {
+            popup_wnd_proc(hwnd, WM_CLOSE, 0, 0);
+        }
+        assert!(view.borrow().phase == Phase::Closing);
+        drop(popup);
+        assert!(lookup(hwnd).is_none());
+        assert_eq!(Rc::strong_count(&view), 1);
+    }
+
+    #[test]
+    fn hidden_window_timer_stops_after_rows_and_exit() {
+        let popup = PopupWindow::new(
+            Arc::new(Mutex::new(sample(95.0))),
+            Arc::new(Mutex::new(GLASS)),
+        );
+        unsafe {
+            let hwnd = popup.hwnd;
+            assert!(!hwnd.is_null());
+            let ptr = lookup(hwnd).unwrap();
+            ptr.borrow_mut().phase = Phase::Open;
+            ptr.borrow_mut().alpha = Tween::new(Instant::now(), 1, 234.0, 234.0);
+            popup.present(Presentation::Refresh);
+            assert!(ptr.borrow().ticking);
+            frame(hwnd, Instant::now() + Duration::from_millis(400), false);
+            assert!(!ptr.borrow().ticking);
+            close(hwnd);
+            assert!(ptr.borrow().ticking);
+            let start = ptr.borrow().alpha.start;
+            assert_eq!(
+                ptr.borrow().position(start + Duration::from_millis(65)),
+                (175.5, 2.0)
+            );
+            frame(hwnd, start + Duration::from_millis(130), false);
+            assert!(!ptr.borrow().ticking && ptr.borrow().phase == Phase::Hidden);
+        }
+    }
+}

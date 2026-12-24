@@ -1,0 +1,37 @@
+# Security policy / 安全政策
+
+## Reporting a vulnerability
+
+If you suspect TokenTray has exposed credentials, contacted an unexpected host or run an unintended executable, please report it privately.
+
+1. On GitHub, open **Security → Report a vulnerability** if available. See [GitHub’s private reporting guide](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability).
+2. If the button is missing, open an issue asking for a private reporting channel. **Leave out all vulnerability details** until you have a private channel.
+3. In the private report, include the release or commit, Windows version, affected provider, expected and observed behavior, and minimal steps using dummy data. Coordinate disclosure with the maintainer.
+
+Never attach real tokens, authorization headers, cookies, account IDs, credential files, session logs, databases or memory dumps. Check screenshots and paths for identifying information. If a secret has already been exposed, revoke or rotate it through the provider and invalidate affected sessions.
+
+## What to expect
+
+- Please identify the affected version even if it is an older build. Before the first release, include the commit hash. There is no guaranteed response time or backport schedule.
+- All providers are enabled by default. See the [privacy and settings guide](README.md#privacy-and-settings) to disable a provider **before first launch**. A running request can finish after you disable a provider.
+- Treat the Antigravity CLI and its search paths as trusted code. If you cannot verify the CLI, disable `antigravity`. The local bridge relaxes certificate checks on loopback. External quota queries use HTTPS.
+- Update checks use the public GitHub repository compiled into the executable. Only the update client follows redirects, limited to allowlisted GitHub HTTPS hosts. It sends no provider credentials. The executable and both checksum sources share the same release trust boundary. A compromised publisher could replace all three. Protect release tags and workflow permissions.
+- The release workflow generates `SHA256SUMS.txt`. Compare its entry with `Get-FileHash .\token-tray.exe -Algorithm SHA256`. A matching checksum alone cannot establish who published the file.
+
+## 安全漏洞报告
+
+如果怀疑 TokenTray 泄露凭据、连接了意外的主机或运行了非预期的程序，请私下报告。
+
+1. 若 GitHub 仓库已启用私密报告，请选择 **Security → Report a vulnerability**。
+2. 若没有该按钮，可在 Issue 中仅询问私密联系方式。**请勿公开漏洞细节或复现步骤。**
+3. 私下报告时请注明发布版本或提交哈希、Windows 版本、受影响的供应商、预期与实际行为，并尽量使用虚构数据提供最简复现步骤。请与维护者协调公开时间。
+
+即使私下报告，也请勿附上真实令牌、认证请求头、Cookie、账号 ID、凭据文件、会话日志、数据库或内存转储。请检查截图和路径中的个人信息。若凭据已经泄露，请及时在供应商端撤销或更换凭据，并注销受影响的会话。
+
+## 使用注意事项
+
+- 旧版本也可以报告问题。首次发布前，请提供提交哈希。目前没有固定的响应时限或旧版补丁计划。
+- 所有供应商默认启用。如需在首次运行前禁用部分供应商，请参阅[隐私与设置](README.zh-CN.md#隐私与设置)。关闭后，已发出的请求仍可能完成。
+- 请确认 Antigravity CLI 及其搜索路径可信。无法确认时，请禁用 `antigravity`。本地桥接仅对回环连接放宽证书校验，外部额度查询使用 HTTPS。
+- 更新检查使用编译时指定的 GitHub 公开仓库。仅更新请求会跟随重定向，目标限于允许列表中的 GitHub HTTPS 主机，不携带供应商凭据。安装包及两处校验信息均依赖同一发布方。若发布权限失守，三者可能同时被替换。请保护发布标签和工作流权限。
+- 发布工作流会生成 `SHA256SUMS.txt`。可运行 `Get-FileHash .\token-tray.exe -Algorithm SHA256` 核对文件哈希。校验值一致本身无法证明发布者身份。

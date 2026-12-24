@@ -1,0 +1,72 @@
+name: Windows release
+on:
+  push:
+    tags: ['v[0-9]*']
+
+permissions: {}
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+      - name: Verify version and fetch dependencies
+        env:
+          RUSTUP_TOOLCHAIN: stable-x86_64-pc-windows-gnu
+        run: |
+          if ($env:GITHUB_REPOSITORY -notmatch '^[a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+$' -or
+              $env:GITHUB_REPOSITORY -ieq 'OWNER/REPO') { throw 'Invalid publishing repository' }
+          $pkg = (cargo metadata --no-deps --format-version 1 --locked | ConvertFrom-Json).packages[0]
+          if ($LASTEXITCODE -or $env:GITHUB_REF_NAME -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$' -or
+              $env:GITHUB_REF_NAME -cne "v$($pkg.version)") { throw 'Expected a stable tag matching Cargo.toml' }
+          if ($pkg.repository -and $pkg.repository.TrimEnd('/') -ine "https://github.com/$env:GITHUB_REPOSITORY") {
+            throw 'Cargo.toml repository does not match the publishing repository'
+          }
+          cargo fetch --locked --target x86_64-pc-windows-gnu
+      - name: Check, test and build
+        env:
+          RUSTUP_TOOLCHAIN: stable-x86_64-pc-windows-gnu
+        run: |
+          $env:TOKENTRAY_RELEASE_REPOSITORY = "https://github.com/$env:GITHUB_REPOSITORY"
+          $flags = @('-D', 'warnings', "--remap-path-prefix=$env:USERPROFILE=/user")
+          if ($env:CARGO_HOME) { $flags += "--remap-path-prefix=$env:CARGO_HOME=/cargo" }
+          $flags += "--remap-path-prefix=$env:GITHUB_WORKSPACE=/src"
+          $env:CARGO_ENCODED_RUSTFLAGS = $flags -join [char]31
+          ./.github/notices.ps1
+          cargo check --offline --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --offline --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo build --release --offline --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./.github/verify-release.ps1
+          $hash = (Get-FileHash target/release/token-tray.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  token-tray.exe" | Set-Content -Encoding ascii target/release/SHA256SUMS.txt
+      - name: Upload to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$env:GITHUB_REF_NAME" --verify-tag --draft --generate-notes LICENSE target/release/token-tray.exe target/release/SHA256SUMS.txt THIRD-PARTY-NOTICES.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $releases = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" | ConvertFrom-Json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $draft = @($releases | Where-Object { $_.draft -and $_.tag_name -ceq $env:GITHUB_REF_NAME })
+          if ($draft.Count -ne 1) { throw 'Cannot verify the draft release' }
+          foreach ($file in @('LICENSE','THIRD-PARTY-NOTICES.txt','target/release/token-tray.exe','target/release/SHA256SUMS.txt')) {
+            $name = Split-Path $file -Leaf
+            $asset = @($draft[0].assets | Where-Object { $_.name -ceq $name -and $_.state -eq 'uploaded' })
+            $expected = (Get-FileHash $file -Algorithm SHA256).Hash
+            if ($asset.Count -ne 1 -or $asset[0].digest -ine "sha256:$expected") {
+              throw "Do not publish: failed to verify $name in the draft"
+            }
+          }

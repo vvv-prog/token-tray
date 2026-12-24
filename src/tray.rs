@@ -1,0 +1,506 @@
+use crate::config::{AppConfig, Lang, Theme};
+use crate::providers::{is_installed, ALL_PROVIDERS};
+use std::cell::Cell;
+use std::ffi::c_void;
+use windows_sys::Win32::Foundation::{HWND, POINT};
+use windows_sys::Win32::Graphics::Gdi::{
+    CreateBitmap, CreateDIBSection, DeleteObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
+    DIB_RGB_COLORS,
+};
+use windows_sys::Win32::System::Registry::{
+    RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
+    HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_SZ,
+};
+use windows_sys::Win32::UI::Shell::{
+    Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY,
+    NOTIFYICONDATAW,
+};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    AppendMenuW, CreateIconIndirect, CreatePopupMenu, DestroyIcon, DestroyMenu, GetCursorPos,
+    PostMessageW, SetForegroundWindow, TrackPopupMenu, HICON, ICONINFO, MF_CHECKED, MF_GRAYED,
+    MF_POPUP, MF_SEPARATOR, MF_STRING, MF_UNCHECKED, TPM_BOTTOMALIGN, TPM_RIGHTALIGN,
+    TPM_RIGHTBUTTON, WM_NULL,
+};
+
+pub const WM_TRAYICON: u32 = 0x8000 + 1;
+pub const WM_DATA_UPDATED: u32 = 0x8000 + 2;
+
+pub const ID_MENU_REFRESH: usize = 1001;
+pub const ID_MENU_AUTOSTART: usize = 1002;
+pub const ID_MENU_EXIT: usize = 1003;
+pub const ID_MENU_THEME_GLASS: usize = 1004;
+pub const ID_MENU_THEME_PHANTOM_COMIC: usize = 1005;
+pub const ID_MENU_LANG_ZH: usize = 1006;
+pub const ID_MENU_LANG_EN: usize = 1007;
+pub const ID_MENU_UPDATE: usize = 1008;
+pub const ID_MENU_PROVIDER_BASE: usize = 1100;
+
+const RUN_SUBKEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+const RUN_VALUE: &str = "TokenTray";
+
+pub fn to_wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+pub struct TrayIcon {
+    hwnd: HWND,
+    hicon: Cell<HICON>,
+    menu_open: Cell<bool>,
+}
+
+impl TrayIcon {
+    pub fn new(hwnd: HWND, tooltip: &str, pct: Option<f64>) -> Self {
+        let tray = Self {
+            hwnd,
+            hicon: Cell::new(std::ptr::null_mut()),
+            menu_open: Cell::new(false),
+        };
+        tray.update(tooltip, pct, true);
+        tray
+    }
+
+    pub fn update(&self, tooltip: &str, pct: Option<f64>, restore: bool) {
+        let icon = create_ring_icon(pct);
+        let mut nid = make_nid(
+            self.hwnd,
+            if icon.is_null() {
+                self.hicon.get()
+            } else {
+                icon
+            },
+            tooltip,
+        );
+        unsafe {
+            let (first, fallback) = if restore {
+                (NIM_ADD, NIM_MODIFY)
+            } else {
+                (NIM_MODIFY, NIM_ADD)
+            };
+            let success = Shell_NotifyIconW(first, &mut nid) != 0
+                || Shell_NotifyIconW(fallback, &mut nid) != 0;
+            if !icon.is_null() {
+                let unused = if success {
+                    self.hicon.replace(icon)
+                } else {
+                    icon
+                };
+                if !unused.is_null() {
+                    DestroyIcon(unused);
+                }
+            }
+        }
+    }
+
+    pub fn ready(&self) -> bool {
+        !self.hicon.get().is_null()
+    }
+
+    pub fn show_context_menu(&self, cfg: AppConfig, updating: bool, installing: bool) {
+        if self.menu_open.replace(true) {
+            return;
+        }
+        unsafe {
+            let menu = CreatePopupMenu();
+            if menu.is_null() {
+                self.menu_open.set(false);
+                return;
+            }
+            let (s_refresh, s_providers, s_not_inst, s_glass, s_comic, s_auto, s_exit) =
+                match cfg.lang {
+                    Lang::Zh => (
+                        "立即刷新",
+                        "模型供应商",
+                        "未检测到",
+                        "风格: 极简玻璃",
+                        "风格: Phantom 漫画风",
+                        "开机自启",
+                        "退出",
+                    ),
+                    Lang::En => (
+                        "Refresh",
+                        "Providers",
+                        "Not detected",
+                        "Theme: Glass",
+                        "Theme: Phantom Comic",
+                        "Launch at startup",
+                        "Quit",
+                    ),
+                };
+            let txt_refresh = to_wide(s_refresh);
+            let txt_providers = to_wide(s_providers);
+            let txt_glass = to_wide(s_glass);
+            let txt_comic = to_wide(s_comic);
+            let txt_zh = to_wide("中文");
+            let txt_en = to_wide("English");
+            let txt_auto = to_wide(s_auto);
+            let txt_exit = to_wide(s_exit);
+
+            let chk = |on: bool| {
+                if on {
+                    MF_STRING | MF_CHECKED
+                } else {
+                    MF_STRING | MF_UNCHECKED
+                }
+            };
+
+            let sub_providers = CreatePopupMenu();
+            if !sub_providers.is_null() {
+                for (idx, p) in ALL_PROVIDERS.iter().enumerate() {
+                    let enabled = cfg.is_provider_enabled(p.id);
+                    let installed = enabled && is_installed(p.id);
+                    let base_name = match cfg.lang {
+                        Lang::Zh => p.name_zh,
+                        Lang::En => p.name_en,
+                    };
+                    let label = if installed || !enabled {
+                        base_name.to_string()
+                    } else {
+                        format!("{base_name} ({s_not_inst})")
+                    };
+                    let w = to_wide(&label);
+                    let flags = if installed || !enabled {
+                        chk(enabled)
+                    } else {
+                        MF_STRING | MF_GRAYED
+                    };
+                    AppendMenuW(
+                        sub_providers,
+                        flags,
+                        ID_MENU_PROVIDER_BASE + idx,
+                        w.as_ptr(),
+                    );
+                }
+            }
+
+            let version = to_wide(concat!("TokenTray v", env!("CARGO_PKG_VERSION")));
+            AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, version.as_ptr());
+            AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
+            AppendMenuW(menu, MF_STRING, ID_MENU_REFRESH, txt_refresh.as_ptr());
+            let label = to_wide(match (cfg.lang, updating) {
+                (Lang::Zh, false) => "检查更新",
+                (Lang::En, false) => "Check for updates",
+                (Lang::Zh, true) => "正在处理更新…",
+                (Lang::En, true) => "Update in progress…",
+            });
+            AppendMenuW(
+                menu,
+                MF_STRING | if updating { MF_GRAYED } else { 0 },
+                ID_MENU_UPDATE,
+                label.as_ptr(),
+            );
+            if !sub_providers.is_null()
+                && AppendMenuW(
+                    menu,
+                    MF_POPUP,
+                    sub_providers as usize,
+                    txt_providers.as_ptr(),
+                ) == 0
+            {
+                DestroyMenu(sub_providers);
+            }
+            AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
+            AppendMenuW(
+                menu,
+                chk(cfg.theme == Theme::Glass),
+                ID_MENU_THEME_GLASS,
+                txt_glass.as_ptr(),
+            );
+            AppendMenuW(
+                menu,
+                chk(cfg.theme == Theme::PhantomComic),
+                ID_MENU_THEME_PHANTOM_COMIC,
+                txt_comic.as_ptr(),
+            );
+            AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
+            AppendMenuW(
+                menu,
+                chk(cfg.lang == Lang::Zh),
+                ID_MENU_LANG_ZH,
+                txt_zh.as_ptr(),
+            );
+            AppendMenuW(
+                menu,
+                chk(cfg.lang == Lang::En),
+                ID_MENU_LANG_EN,
+                txt_en.as_ptr(),
+            );
+            AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
+            AppendMenuW(
+                menu,
+                chk(is_autostart_enabled()),
+                ID_MENU_AUTOSTART,
+                txt_auto.as_ptr(),
+            );
+            AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
+            AppendMenuW(
+                menu,
+                MF_STRING | if installing { MF_GRAYED } else { 0 },
+                ID_MENU_EXIT,
+                txt_exit.as_ptr(),
+            );
+
+            let mut pt = POINT { x: 0, y: 0 };
+            GetCursorPos(&mut pt);
+            SetForegroundWindow(self.hwnd);
+            TrackPopupMenu(
+                menu,
+                TPM_RIGHTBUTTON | TPM_BOTTOMALIGN | TPM_RIGHTALIGN,
+                pt.x,
+                pt.y,
+                0,
+                self.hwnd,
+                std::ptr::null(),
+            );
+            PostMessageW(self.hwnd, WM_NULL, 0, 0);
+            DestroyMenu(menu);
+            self.menu_open.set(false);
+        }
+    }
+}
+
+impl Drop for TrayIcon {
+    fn drop(&mut self) {
+        unsafe {
+            let mut nid: NOTIFYICONDATAW = std::mem::zeroed();
+            nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
+            nid.hWnd = self.hwnd;
+            nid.uID = 1;
+            Shell_NotifyIconW(NIM_DELETE, &mut nid);
+            if !self.hicon.get().is_null() {
+                DestroyIcon(self.hicon.get());
+            }
+        }
+    }
+}
+
+fn make_nid(hwnd: HWND, hicon: HICON, tooltip: &str) -> NOTIFYICONDATAW {
+    let mut nid: NOTIFYICONDATAW = unsafe { std::mem::zeroed() };
+    nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
+    nid.hWnd = hwnd;
+    nid.uID = 1;
+    nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+    nid.uCallbackMessage = WM_TRAYICON;
+    nid.hIcon = hicon;
+
+    let wide: Vec<u16> = crate::model::truncate_utf16(tooltip, 127)
+        .encode_utf16()
+        .collect();
+    for (i, ch) in wide.into_iter().enumerate() {
+        nid.szTip[i] = ch;
+    }
+    nid
+}
+
+/// Render a glass badge into a top-down, premultiplied BGRA icon.
+fn create_ring_icon(pct: Option<f64>) -> HICON {
+    const SIZE: i32 = 32;
+    const GRID: i32 = 4;
+    const RADIUS: f32 = 10.75;
+    const HALF_WIDTH: f32 = 1.75;
+    use std::f32::consts::TAU;
+
+    fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+        std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)
+    }
+
+    // Vary the hue within each status band, keeping the thresholds distinct.
+    let (fraction, accent) = match pct.filter(|v| v.is_finite()) {
+        None => (0.65, [157., 177., 207.]),
+        Some(value) => {
+            let p = value.clamp(0.0, 100.0) as f32;
+            let color = if p >= 50.0 {
+                mix([58., 225., 139.], [32., 231., 186.], (p - 50.) / 50.)
+            } else if p >= 20.0 {
+                mix([255., 155., 55.], [255., 211., 83.], (p - 20.) / 30.)
+            } else {
+                mix([255., 78., 99.], [255., 119., 91.], p / 20.)
+            };
+            (p / 100., color)
+        }
+    };
+    let sweep = fraction * TAU;
+    let (sin, cos) = sweep.sin_cos();
+    let mut pixels = [0u8; (SIZE * SIZE * 4) as usize];
+
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let mut sum = [0.0; 4];
+            for sy in 0..GRID {
+                let dy = y as f32 + (sy as f32 + 0.5) / GRID as f32 - 16.;
+                let light = 0.5 - dy / 32.;
+                for sx in 0..GRID {
+                    let dx = x as f32 + (sx as f32 + 0.5) / GRID as f32 - 16.;
+                    // Concentric fourth-power squircles form the thin silver lip.
+                    let shell = dx.powi(4) + dy.powi(4);
+                    if shell > 15.75_f32.powi(4) {
+                        continue;
+                    }
+                    let rgb = if shell > 14.75_f32.powi(4) {
+                        mix([74., 85., 106.], [192., 207., 228.], light * light)
+                    } else {
+                        let glass = mix([10., 14., 24.], [42., 53., 73.], light);
+                        let radial = (dx.hypot(dy) - RADIUS).abs();
+                        // Outside the sweep, distance to the nearest endpoint
+                        // gives round caps and keeps the halo wrapped around them.
+                        let arc = if fraction == 0.0 {
+                            f32::INFINITY
+                        } else if dx.atan2(-dy).rem_euclid(TAU) <= sweep {
+                            radial
+                        } else {
+                            dx.hypot(dy + RADIUS)
+                                .min((dx - RADIUS * sin).hypot(dy + RADIUS * cos))
+                        };
+                        if arc <= HALF_WIDTH {
+                            mix(accent, [255.; 3], 0.18 * light * light)
+                        } else if (dx.abs() / 5.75).powf(0.6) + (dy.abs() / 6.5).powf(0.6) <= 1. {
+                            // Slightly elongated four-point spark with concave sides.
+                            let tint = if fraction == 0. {
+                                1.
+                            } else {
+                                0.28 * (1. - light)
+                            };
+                            mix([247., 251., 255.], accent, tint)
+                        } else {
+                            let base = if radial <= HALF_WIDTH {
+                                mix(glass, [117., 139., 170.], 0.42)
+                            } else {
+                                glass
+                            };
+                            let glow = (1. - (arc - HALF_WIDTH) / 3.5).max(0.);
+                            mix(base, accent, 0.32 * glow * glow)
+                        }
+                    };
+                    sum[0] += rgb[2];
+                    sum[1] += rgb[1];
+                    sum[2] += rgb[0];
+                    sum[3] += 255.;
+                }
+            }
+            // Uncovered samples contribute transparent black, so the average
+            // already includes coverage in all three color channels.
+            let idx = ((y * SIZE + x) * 4) as usize;
+            let bgra = sum.map(|v| (v / (GRID * GRID) as f32).round() as u8);
+            pixels[idx..idx + 4].copy_from_slice(&bgra);
+        }
+    }
+
+    unsafe {
+        let mut bi: BITMAPINFO = std::mem::zeroed();
+        bi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
+        bi.bmiHeader.biWidth = SIZE;
+        bi.bmiHeader.biHeight = -SIZE; // top-down
+        bi.bmiHeader.biPlanes = 1;
+        bi.bmiHeader.biBitCount = 32;
+        bi.bmiHeader.biCompression = BI_RGB;
+
+        let mut bits: *mut c_void = std::ptr::null_mut();
+        let color_bmp = CreateDIBSection(
+            std::ptr::null_mut(),
+            &bi,
+            DIB_RGB_COLORS,
+            &mut bits,
+            std::ptr::null_mut(),
+            0,
+        );
+        if color_bmp.is_null() || bits.is_null() {
+            if !color_bmp.is_null() {
+                DeleteObject(color_bmp);
+            }
+            return std::ptr::null_mut();
+        }
+        std::ptr::copy_nonoverlapping(pixels.as_ptr(), bits as *mut u8, pixels.len());
+
+        let mask_bmp = CreateBitmap(SIZE, SIZE, 1, 1, [0u8; 128].as_ptr().cast());
+        if mask_bmp.is_null() {
+            DeleteObject(color_bmp);
+            return std::ptr::null_mut();
+        }
+        let ii = ICONINFO {
+            fIcon: 1,
+            xHotspot: 0,
+            yHotspot: 0,
+            hbmMask: mask_bmp,
+            hbmColor: color_bmp,
+        };
+        let icon = CreateIconIndirect(&ii);
+        DeleteObject(color_bmp as _);
+        DeleteObject(mask_bmp as _);
+        icon
+    }
+}
+
+pub fn is_autostart_enabled() -> bool {
+    unsafe {
+        let mut hkey = std::ptr::null_mut();
+        let sub = to_wide(RUN_SUBKEY);
+        if RegOpenKeyExW(HKEY_CURRENT_USER, sub.as_ptr(), 0, KEY_READ, &mut hkey) != 0 {
+            return false;
+        }
+        let val = to_wide(RUN_VALUE);
+        let mut size: u32 = 0;
+        let rc = RegQueryValueExW(
+            hkey,
+            val.as_ptr(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            &mut size,
+        );
+        RegCloseKey(hkey);
+        rc == 0 && size > 0
+    }
+}
+
+pub fn toggle_autostart() {
+    let enabled = is_autostart_enabled();
+    unsafe {
+        let mut hkey = std::ptr::null_mut();
+        let sub = to_wide(RUN_SUBKEY);
+        if RegCreateKeyExW(
+            HKEY_CURRENT_USER,
+            sub.as_ptr(),
+            0,
+            std::ptr::null(),
+            0,
+            KEY_WRITE,
+            std::ptr::null(),
+            &mut hkey,
+            std::ptr::null_mut(),
+        ) != 0
+        {
+            return;
+        }
+        let val = to_wide(RUN_VALUE);
+        if enabled {
+            RegDeleteValueW(hkey, val.as_ptr());
+        } else if let Ok(exe) = std::env::current_exe() {
+            let cmd = format!("\"{}\"", exe.to_string_lossy());
+            let wide = to_wide(&cmd);
+            RegSetValueExW(
+                hkey,
+                val.as_ptr(),
+                0,
+                REG_SZ,
+                wide.as_ptr() as *const u8,
+                (wide.len() * 2) as u32,
+            );
+        }
+        RegCloseKey(hkey);
+    }
+}
+#[test]
+fn tooltip_avoids_split_surrogates() {
+    let tip = format!("{}😀", "a".repeat(126));
+    let nid = make_nid(std::ptr::null_mut(), std::ptr::null_mut(), &tip);
+    let units = nid.szTip;
+    assert_eq!(units[126..], [0, 0]);
+}
+
+#[test]
+fn ring_icons_are_owned() {
+    for pct in [None, Some(0.0), Some(100.0)] {
+        let icon = create_ring_icon(pct);
+        assert!(!icon.is_null());
+        assert_ne!(unsafe { DestroyIcon(icon) }, 0);
+    }
+}
