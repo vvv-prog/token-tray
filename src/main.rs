@@ -252,7 +252,9 @@ unsafe extern "system" fn main_wnd_proc(
     match msg {
         WM_TRAYICON => {
             let ev = (lparam & 0xFFFF) as u32;
-            if ev == WM_LBUTTONUP {
+            if ev == windows_sys::Win32::UI::Shell::NIN_BALLOONUSERCLICK {
+                ctx.popup.show_details();
+            } else if ev == WM_LBUTTONUP {
                 ctx.popup.toggle();
             } else if ev == WM_RBUTTONUP {
                 let cfg = *ctx.config.lock().unwrap_or_else(|e| e.into_inner());
@@ -266,7 +268,9 @@ unsafe extern "system" fn main_wnd_proc(
             let cfg = *ctx.config.lock().unwrap_or_else(|e| e.into_inner());
             let tip = build_tooltip(&snaps, cfg.lang);
             let pct = overall_min_remaining(&snaps);
-            ctx.tray.update(&tip, pct, restore);
+            let low = snaps.iter().any(|s| s.low_quota().is_some());
+            ctx.tray.update(&tip, pct, restore, low);
+            ctx.tray.warn_if_needed(&snaps, cfg.lang);
             ctx.popup.refresh_if_visible();
             0
         }

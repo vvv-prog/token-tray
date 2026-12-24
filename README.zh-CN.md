@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>轻量的 Windows 托盘工具，集中查看 AI 编程工具的剩余额度和重置时间。</strong><br>
-  支持 8 家供应商 · 单文件免安装 · v0.1.0 仅 636 KiB
+  支持 8 家供应商 · 单文件免安装 · v0.1.1 约 645 KiB
 </p>
 
 <p align="center">
@@ -20,10 +20,12 @@
 </p>
 
 <p align="center">
-  <img width="47%" alt="极简玻璃主题下的三家供应商额度" src="docs/screenshots/glass-zh-CN.png">
-  <img width="47%" alt="Phantom 漫画风主题下的相同额度" src="docs/screenshots/phantom-comic-zh-CN.png"><br>
-  <sub>左为极简玻璃，右为 Phantom 漫画风 · 两张截图均由 TokenTray 使用同一组虚构数据绘制</sub>
+  <img width="47%" alt="极简玻璃主题用杏色标出偏低的额度" src="docs/screenshots/glass-zh-CN.png">
+  <img width="47%" alt="Phantom 漫画风用斜切色块突出剩余的 9.8%" src="docs/screenshots/phantom-comic-zh-CN.png"><br>
+  <sub>左为极简玻璃，右为 Phantom 漫画风 · 两张截图均使用模拟数据，展示了周额度剩余 4% 和 5 小时额度剩余 9.8% 时的提示</sub>
 </p>
+
+已在使用 v0.1.0？右键托盘图标，选择 **检查更新**，确认后即可升级到 [v0.1.1](https://github.com/vvv-prog/token-tray/releases/tag/v0.1.1)。
 
 ## 为什么用 TokenTray
 
@@ -51,6 +53,12 @@
 极简玻璃采用半透明深色面板。Phantom 漫画风以 Rust 绘制红、黑、白三色斜切图形，采用亚像素抗锯齿。程序根据供应商数量和额度行数自动切换舒展、紧凑和高密度三档布局。首次启动时，若 Windows 用户界面语言为中文则默认显示中文，否则显示英文。实际透明效果取决于 Windows 桌面设置。
 
 </details>
+
+## 低额度提醒
+
+当任一额度的最新读数低于 **10%** 时，托盘图标的圆环右上方会出现一枚暖橙色圆点，悬停可查看偏低的项目。极简玻璃用杏色突出偏低的主额度，Phantom 漫画风用斜切色块标记。周额度与主额度同排时，周额度偏低会单独加下划线。5 小时额度和周额度分别判断，积分、无限额度和过期缓存不触发提醒。
+
+同一轮新增的提醒会合并为一条静音 Windows 通知，点击即可查看详情。程序运行期间，同一家供应商的额度持续偏低时不会重复通知。恢复到 10% 或以上后，再次跌破才会重新提醒。即使系统关闭通知，仍可在托盘和详情卡片中查看警告。
 
 ## 支持的供应商
 
@@ -126,7 +134,7 @@ TokenTray 只读取本机凭据，不修改凭据文件。在线查询通过 Win
 
 ## 从源码构建
 
-TokenTray 使用 Rust 和原生 Win32、GDI、DWM 编写。v0.1.0 的 x64 可执行文件为 636 KiB。
+TokenTray 使用 Rust 和原生 Win32、GDI、DWM 编写。v0.1.1 的 x64 可执行文件约为 645 KiB。
 
 使用 Windows x64 稳定版 Rust 工具链，已验证 `x86_64-pc-windows-gnu`。如果同一路径下的程序正在运行，请先退出再构建。
 
@@ -138,7 +146,7 @@ cargo test --offline --locked
 cargo build --release --offline --locked
 ```
 
-本地构建可能嵌入用户目录路径，建议使用带路径映射的发布工作流分发程序。输出文件为 `target\release\token-tray.exe`。推送与包版本一致的标签（如 `v0.1.0`）后，GitHub Actions 会创建 Release 草稿，附上程序、SHA-256 校验值、许可证及依赖声明。工作流会比对四个附件的 SHA-256。确认工作流成功并核对草稿后，再手动发布正式版。
+本地构建可能嵌入用户目录路径，建议使用带路径映射的发布工作流分发程序。输出文件为 `target\release\token-tray.exe`。推送与包版本一致的标签（如 `v0.1.1`）后，GitHub Actions 会创建 Release 草稿，附上程序、SHA-256 校验值、许可证及依赖声明。工作流会比对四个附件的 SHA-256。确认工作流成功并核对草稿后，再手动发布正式版。
 
 ## 贡献者
 

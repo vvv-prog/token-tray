@@ -37,7 +37,47 @@ pub struct ProviderSnapshot {
     pub fetched_at_ms: u64,
 }
 
+pub fn is_low(pct: f64) -> bool {
+    (0.0..10.0).contains(&pct)
+}
+
 impl ProviderSnapshot {
+    // Never infer a percentage from a credit balance, unlimited plan or cached reading.
+    pub fn low_quota(&self) -> Option<(&QuotaLine, bool, f64)> {
+        if self.status != ProviderStatus::Ok {
+            return None;
+        }
+        self.lines
+            .iter()
+            .filter(|l| l.value_text.is_none())
+            .flat_map(|l| {
+                [
+                    (l, false, l.remaining_pct),
+                    (l, true, l.secondary_remaining_pct.unwrap_or(100.0)),
+                ]
+            })
+            .filter(|(_, _, pct)| is_low(*pct))
+            .min_by(|a, b| a.2.total_cmp(&b.2))
+    }
+
+    fn warning(&self, lang: Lang) -> Option<String> {
+        let (line, weekly, pct) = self.low_quota()?;
+        let mut label = localize_label(&line.label, lang);
+        if weekly {
+            let week = localize_secondary("周", lang);
+            label = match label.split_once(" · ") {
+                Some((group, _)) => format!("{group} · {}", week.trim()),
+                None => week.trim().into(),
+            };
+        }
+        Some(format!(
+            "{} · {} {}",
+            self.display_name(lang),
+            label,
+            fmt_pct(pct)
+        ))
+    }
+
     pub fn display_name(&self, lang: Lang) -> &'static str {
         if self.id == "glm" && lang == Lang::En {
             "GLM (Z.ai)"
@@ -156,6 +196,13 @@ pub fn fmt_pct(pct: f64) -> String {
         "0%".to_string()
     } else if v < 1.0 {
         "<1%".to_string()
+    } else if is_low(v) {
+        let tenths = (v * 10.).round() as u32;
+        match tenths {
+            100 => "<10%".to_string(),
+            n if n % 10 == 0 => format!("{}%", n / 10),
+            n => format!("{}.{}%", n / 10, n % 10),
+        }
     } else if v > 99.0 && v < 100.0 {
         ">99%".to_string()
     } else {
@@ -345,6 +392,32 @@ pub fn overall_min_remaining(snapshots: &[ProviderSnapshot]) -> Option<f64> {
     }
 }
 
+// One alert per provider per low period. A failed poll does not rearm it.
+#[derive(Default)]
+pub struct LowAlerts(Vec<&'static str>);
+
+impl LowAlerts {
+    pub fn update(&mut self, snaps: &[ProviderSnapshot], lang: Lang) -> Option<String> {
+        let mut messages = Vec::new();
+        for snap in snaps {
+            if let Some(warning) = snap.warning(lang) {
+                if !self.0.contains(&snap.id) {
+                    self.0.push(snap.id);
+                    messages.push(warning);
+                }
+            } else if snap.status == ProviderStatus::Ok
+                && snap
+                    .lines
+                    .iter()
+                    .any(|l| l.value_text.is_none() && l.remaining_pct.is_finite())
+            {
+                self.0.retain(|id| *id != snap.id);
+            }
+        }
+        (!messages.is_empty()).then(|| messages.join("\n"))
+    }
+}
+
 /// Build a concise tooltip string that fits within Windows' 127-char NOTIFYICONDATAW.szTip limit.
 pub fn build_tooltip(snapshots: &[ProviderSnapshot], lang: Lang) -> String {
     if snapshots.is_empty() {
@@ -354,6 +427,12 @@ pub fn build_tooltip(snapshots: &[ProviderSnapshot], lang: Lang) -> String {
         };
     }
     let mut parts = Vec::new();
+    for snap in snapshots {
+        if let Some(warning) = snap.warning(lang) {
+            let low = if lang == Lang::Zh { "额度低" } else { "Low" };
+            parts.push(format!("{low} · {warning}"));
+        }
+    }
     for s in snapshots {
         if s.lines.is_empty() {
             let tag = match (s.status.clone(), lang) {
@@ -506,6 +585,85 @@ mod tests {
         );
         snap.lines[0].remaining_pct = 0.0;
         assert_eq!(overall_min_remaining(&[snap]), Some(0.0));
+    }
+
+    fn alert_sample(pct: f64, weekly: Option<f64>) -> ProviderSnapshot {
+        ProviderSnapshot {
+            id: "codex",
+            name: "Codex",
+            status: ProviderStatus::Ok,
+            note: String::new(),
+            fetched_at_ms: 0,
+            lines: vec![QuotaLine {
+                label: "5h 额度".into(),
+                remaining_pct: pct,
+                secondary_label: weekly.map(|_| "周".into()),
+                secondary_remaining_pct: weekly,
+                resets_at_ms: None,
+                value_text: None,
+            }],
+        }
+    }
+
+    #[test]
+    fn low_threshold_is_strict_and_never_rounds_up_to_ten() {
+        for pct in [0., 0.1, 9.49, 9.5, 9.999] {
+            assert!(is_low(pct));
+            assert_ne!(fmt_pct(pct), "10%");
+        }
+        for pct in [10., 100., -1., f64::NAN, f64::INFINITY] {
+            assert!(!is_low(pct));
+        }
+        assert_eq!(fmt_pct(9.8), "9.8%");
+        assert_eq!(fmt_pct(9.99), "<10%");
+        assert_eq!(fmt_pct(10.), "10%");
+    }
+
+    #[test]
+    fn alerts_ignore_credits_and_stale_data_and_rearm_after_recovery() {
+        let mut alerts = LowAlerts::default();
+        let mut data = [alert_sample(0., None)];
+        data[0].lines[0].value_text = Some("0 积分".into());
+        assert!(alerts.update(&data, Lang::Zh).is_none());
+        data[0] = alert_sample(82., Some(8.));
+        data[0].status = ProviderStatus::Stale;
+        assert!(alerts.update(&data, Lang::Zh).is_none());
+        data[0].status = ProviderStatus::Ok;
+        assert_eq!(alerts.update(&data, Lang::En).unwrap(), "Codex · Weekly 8%");
+        assert!(alerts.update(&data, Lang::Zh).is_none());
+        data[0].status = ProviderStatus::Error;
+        assert!(alerts.update(&data, Lang::Zh).is_none());
+        data[0] = alert_sample(0., Some(5.));
+        assert!(alerts.update(&data, Lang::Zh).is_none());
+        data[0] = alert_sample(10., Some(10.));
+        assert!(alerts.update(&data, Lang::Zh).is_none());
+        data[0] = alert_sample(0., Some(10.));
+        assert_eq!(
+            alerts.update(&data, Lang::Zh).unwrap(),
+            "Codex · 5h 额度 0%"
+        );
+    }
+
+    #[test]
+    fn warnings_prioritize_lowest_window_and_group_providers() {
+        let mut ag = alert_sample(90., Some(50.));
+        ag.name = "Antigravity";
+        ag.id = "antigravity";
+        ag.lines.push(QuotaLine {
+            label: "第三方模型 · 5h".into(),
+            remaining_pct: 8.,
+            secondary_remaining_pct: Some(3.),
+            ..ag.lines[0].clone()
+        });
+        let data = [ag, alert_sample(9., None)];
+        let mut alerts = LowAlerts::default();
+        assert_eq!(
+            alerts.update(&data, Lang::En).unwrap(),
+            "Antigravity · Third-party · Weekly 3%\nCodex · 5-Hour 9%"
+        );
+        let tip = build_tooltip(&data, Lang::Zh);
+        assert!(tip.starts_with("额度低 · Antigravity · 第三方模型 · 周 3%"));
+        assert!(tip.encode_utf16().count() <= 127);
     }
 
     #[test]

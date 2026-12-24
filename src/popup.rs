@@ -1,6 +1,6 @@
 use crate::config::{AppConfig, Lang, Theme};
 use crate::model::{
-    fmt_pct, fmt_reset, fmt_reset_lang, localize_label, localize_note, localize_secondary,
+    fmt_pct, fmt_reset, fmt_reset_lang, is_low, localize_label, localize_note, localize_secondary,
     localize_value_text, ProviderSnapshot, ProviderStatus, QuotaLine,
 };
 use crate::tray::to_wide;
@@ -497,12 +497,18 @@ impl PopupWindow {
         }
     }
 
+    pub fn show_details(&self) {
+        unsafe {
+            self.present(Presentation::Activate);
+        }
+    }
+
     pub fn toggle(&self) {
         unsafe {
             if visible(self.hwnd) {
                 close(self.hwnd);
             } else {
-                self.present(Presentation::Activate);
+                self.show_details();
             }
         }
     }
@@ -810,6 +816,7 @@ const BODY: u32 = rgb(186, 194, 207);
 const MUTED: u32 = rgb(146, 157, 175);
 const EMERALD: u32 = rgb(52, 211, 153);
 const AMBER: u32 = rgb(251, 191, 36);
+const APRICOT: u32 = rgb(255, 185, 136);
 const CORAL: u32 = rgb(255, 116, 114);
 
 fn rect(left: i32, top: i32, right: i32, height: i32) -> RECT {
@@ -951,6 +958,7 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
             surface,
         );
         let status = match snap.status {
+            ProviderStatus::Ok if snap.low_quota().is_some() => APRICOT,
             ProviderStatus::Ok => EMERALD,
             ProviderStatus::Stale => AMBER,
             ProviderStatus::NeedsAuth | ProviderStatus::Error => CORAL,
@@ -968,7 +976,7 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
         SelectObject(hdc, detail);
         draw_text(
             hdc,
-            &status_note(&snap.note, lang),
+            &card_note(snap, lang),
             rect(LEFT + 138, top + 2, RIGHT, m.card_header_h),
             MUTED,
             DT_RIGHT,
@@ -987,7 +995,15 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
             let m = m.for_row(row);
             let y = base + row.rise.value(now).round() as i32;
             base += m.row_height(line) + m.row_gap;
-            draw_caption(hdc, line, view.config, m, y, label, detail);
+            draw_caption(
+                hdc,
+                line,
+                view.config,
+                m,
+                y,
+                (label, detail),
+                snap.status == ProviderStatus::Ok,
+            );
             if let Some(value) = &line.value_text {
                 let value = localize_value_text(value, lang);
                 SelectObject(hdc, hero);
@@ -1011,7 +1027,11 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
                 hdc,
                 &fmt_pct(line.remaining_pct),
                 rect(RIGHT - 76, y, RIGHT, m.text_h),
-                TITLE,
+                if snap.status == ProviderStatus::Ok && is_low(line.remaining_pct) {
+                    APRICOT
+                } else {
+                    TITLE
+                },
                 DT_RIGHT,
             );
             let bar_y = y + m.row_height(line) - m.bar_h;
@@ -1028,7 +1048,11 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
                     hdc,
                     rect(LEFT, bar_y, LEFT + width.max(2), m.bar_h),
                     m.bar_h,
-                    color_for_pct(line.remaining_pct),
+                    if snap.status == ProviderStatus::Ok && is_low(line.remaining_pct) {
+                        APRICOT
+                    } else {
+                        color_for_pct(line.remaining_pct)
+                    },
                 );
             }
         }
@@ -1048,6 +1072,17 @@ fn window_title(config: AppConfig) -> &'static str {
 }
 
 fn summary(view: &View) -> String {
+    let low = view
+        .cards
+        .iter()
+        .filter(|c| c.snap.low_quota().is_some())
+        .count();
+    if low > 0 {
+        return match view.config.lang {
+            Lang::Zh => format!("{low} 项偏低"),
+            Lang::En => format!("{low} low"),
+        };
+    }
     let n = view.cards.len();
     let healthy = view
         .cards
@@ -1071,7 +1106,8 @@ fn no_data(lang: Lang) -> &'static str {
     }
 }
 
-fn status_note(note: &str, lang: Lang) -> String {
+fn card_note(snap: &ProviderSnapshot, lang: Lang) -> String {
+    let note = &snap.note;
     let text = localize_note(note, lang);
     // The bridge can wrap a dynamic CLI error in a cache notice.
     if lang == Lang::En {
@@ -1146,8 +1182,8 @@ unsafe fn draw_caption(
     config: AppConfig,
     m: LayoutMetrics,
     y: i32,
-    label: *mut c_void,
-    detail: *mut c_void,
+    (label, detail): (*mut c_void, *mut c_void),
+    fresh: bool,
 ) {
     let (body, muted) = match config.theme {
         Theme::Glass => (BODY, MUTED),
@@ -1164,16 +1200,40 @@ unsafe fn draw_caption(
     let meta = metadata(line, config.lang);
     SelectObject(dc, detail);
     let meta_width = text_width(dc, &meta);
-    if split + meta_width > end && m.text_h >= 30 {
-        draw_text(dc, &meta, rect(LEFT, y + 16, end, 16), muted, DT_LEFT);
-        SelectObject(dc, label);
-        draw_text(dc, &name, rect(LEFT, y, end, 16), body, DT_LEFT);
+    let wrapped = split + meta_width > end && m.text_h >= 30;
+    let split = split.min(end - meta_width.min(end - LEFT - 64));
+    let (x, top, height) = if wrapped {
+        (LEFT, y + 16, 16)
     } else {
-        let split = split.min(end - meta_width.min(end - LEFT - 64));
-        draw_text(dc, &meta, rect(split, y, end, m.text_h), muted, DT_RIGHT);
-        SelectObject(dc, label);
-        draw_text(dc, &name, rect(LEFT, y, split, m.text_h), body, DT_LEFT);
+        ((end - meta_width).max(split), y, m.text_h)
+    };
+    // Accent only the affected window. Reset time belongs to the whole row.
+    if fresh && line.secondary_remaining_pct.is_some_and(is_low) && line.secondary_label.is_some() {
+        let window = meta.split('·').next().unwrap_or_default().trim_end();
+        let right = (x + text_width(dc, window)).min(end);
+        let accent = if config.theme == Theme::Glass {
+            APRICOT
+        } else {
+            YELLOW
+        };
+        draw_text(dc, window, rect(x, top, right, height), accent, DT_LEFT);
+        let rest = &meta[window.len()..];
+        if right < end && !rest.is_empty() {
+            draw_text(dc, rest, rect(right, top, end, height), muted, DT_LEFT);
+        }
+        let baseline = top + height / 2 + 8;
+        SetDCBrushColor(dc, accent);
+        FillRect(dc, &rect(x, baseline, right, 1), GetStockObject(DC_BRUSH));
+    } else {
+        draw_text(dc, &meta, rect(x, top, end, height), muted, DT_LEFT);
     }
+    SelectObject(dc, label);
+    let bounds = if wrapped {
+        rect(LEFT, y, end, 16)
+    } else {
+        rect(LEFT, y, split, m.text_h)
+    };
+    draw_text(dc, &name, bounds, body, DT_LEFT);
 }
 
 fn metadata(line: &QuotaLine, lang: Lang) -> String {
@@ -1425,6 +1485,7 @@ fn comic_shapes(pixels: &mut [u32], width: i32, view: &View, now: Instant) {
             1.0,
         );
         let status = match snap.status {
+            ProviderStatus::Ok if snap.low_quota().is_some() => YELLOW,
             ProviderStatus::Ok => MINT,
             ProviderStatus::Stale => YELLOW,
             ProviderStatus::NeedsAuth | ProviderStatus::Error => RED,
@@ -1446,6 +1507,11 @@ fn comic_shapes(pixels: &mut [u32], width: i32, view: &View, now: Instant) {
                     1.0,
                 );
             } else {
+                if snap.status == ProviderStatus::Ok && is_low(line.remaining_pct) {
+                    let h = m.hero + 5;
+                    let plate = rect(RIGHT - 72, y + (m.text_h - h) / 2, RIGHT + 3, h);
+                    c.slash(rgb(255, 170, 135), plate, 7.0, 1.0);
+                }
                 let bar = m.comic_bar(y, line);
                 c.slash(rgb(53, 54, 66), bar, 4.0, 1.0);
                 let color = if line.remaining_pct >= 50.0 {
@@ -1628,7 +1694,7 @@ unsafe fn draw_comic_text(dc: HDC, view: &View, now: Instant) {
         SelectObject(dc, detail);
         draw_text(
             dc,
-            &status_note(&snap.note, lang),
+            &card_note(snap, lang),
             rect(166, 6, 338, m.card_header_h - 6),
             COMIC_MUTED,
             DT_RIGHT,
@@ -1645,7 +1711,15 @@ unsafe fn draw_comic_text(dc: HDC, view: &View, now: Instant) {
         }
         for (line, row) in snap.lines.iter().zip(&card.rows) {
             let m = m.for_row(row);
-            draw_caption(dc, line, view.config, m, y, label, detail);
+            draw_caption(
+                dc,
+                line,
+                view.config,
+                m,
+                y,
+                (label, detail),
+                snap.status == ProviderStatus::Ok,
+            );
             if let Some(value) = &line.value_text {
                 SelectObject(dc, hero);
                 draw_text(
@@ -1657,13 +1731,20 @@ unsafe fn draw_comic_text(dc: HDC, view: &View, now: Instant) {
                 );
             } else {
                 let pct = line.remaining_pct;
+                let low = snap.status == ProviderStatus::Ok && is_low(pct);
                 SelectObject(dc, hero);
                 draw_text(
                     dc,
                     &fmt_pct(pct),
                     rect(RIGHT - 74, y, RIGHT - 2, m.text_h),
-                    if pct < 50.0 { YELLOW } else { PAPER },
-                    DT_RIGHT,
+                    if low {
+                        INK
+                    } else if pct < 50.0 {
+                        YELLOW
+                    } else {
+                        PAPER
+                    },
+                    if low { DT_CENTER } else { DT_RIGHT },
                 );
             }
             y += m.row_height(line) + m.row_gap;
@@ -1873,6 +1954,7 @@ mod tests {
                 // Exercise a wrapped caption, a credit tag and a subsequent card
                 // on the same dense surface in both languages and themes.
                 let mut dense = snaps.clone();
+                dense[0].lines[0].secondary_remaining_pct = Some(4.0);
                 dense[0].lines[0].label = "Antigravity / Built-in models".into();
                 let mut third = dense[1].clone();
                 third.id = "third";
@@ -1889,6 +1971,18 @@ mod tests {
                         Instant::now() - Duration::from_secs(1),
                     );
                     assert_eq!(view.metrics, Density::Dense.metrics(theme));
+                    assert_eq!(
+                        summary(&view),
+                        if lang == Lang::En {
+                            "1 low"
+                        } else {
+                            "1 项偏低"
+                        }
+                    );
+                    assert_eq!(
+                        card_note(&view.cards[0].snap, lang),
+                        localize_note("实时", lang)
+                    );
                     assert!(view.cards[0].rows[0].wrapped);
                     assert!(view.height <= 400);
                     paint_card(dc, &rect(0, 0, POPUP_WIDTH, view.height), &view);

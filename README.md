@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>A lightweight Windows tray app for tracking AI coding quotas and reset times.</strong><br>
-  8 providers · One portable EXE · 636 KiB in v0.1.0
+  8 providers · One portable EXE · about 645 KiB in v0.1.1
 </p>
 
 <p align="center">
@@ -20,10 +20,12 @@
 </p>
 
 <p align="center">
-  <img width="47%" alt="Glass theme with three providers" src="docs/screenshots/glass-en.png">
-  <img width="47%" alt="The same quotas in Phantom Comic" src="docs/screenshots/phantom-comic-en.png"><br>
-  <sub>Glass (left) and Phantom Comic (right) · Same sample data, rendered by TokenTray</sub>
+  <img width="47%" alt="Glass highlights low quotas in apricot" src="docs/screenshots/glass-en.png">
+  <img width="47%" alt="Phantom Comic highlights 9.8% on a slanted badge" src="docs/screenshots/phantom-comic-en.png"><br>
+  <sub>Glass (left) and Phantom Comic (right) · Sample data showing 4% left for the week and 9.8% left in a five-hour window</sub>
 </p>
+
+Already running v0.1.0? Right-click the tray icon, choose **Check for updates** and confirm the upgrade to [v0.1.1](https://github.com/vvv-prog/token-tray/releases/tag/v0.1.1).
 
 ## Why TokenTray?
 
@@ -51,6 +53,12 @@ Switching between Claude Code, Codex and Cursor? Click the tray icon to see whic
 Glass uses a translucent dark panel. Phantom Comic uses slanted red, black and white shapes drawn in Rust with subpixel antialiasing. The layout switches between Normal, Compact and Dense based on both provider and row counts. The initial language is Chinese for a Chinese Windows display language and English otherwise. Transparency depends on Windows desktop settings.
 
 </details>
+
+## Low quota alerts
+
+When a current reading drops **below 10%**, a small amber dot appears on the tray ring. Hover to see the lowest reading for each affected provider. Glass highlights a low primary reading in apricot. Phantom Comic uses a slanted badge. When a weekly limit shares a row with the primary limit, an underline marks a low weekly reading. Five-hour and weekly limits are checked separately. Credit balances, unlimited plans and stale data do not trigger alerts.
+
+TokenTray groups new alerts from each refresh into one silent Windows notification. Click it to open the details panel. During a session, a provider triggers another notification only after its readings recover to at least 10% and drop again. The tray and panel warnings remain visible even if Windows suppresses notifications.
 
 ## Providers
 
@@ -126,7 +134,7 @@ Settings live outside the program folder. No credentials need to be copied. To r
 
 ## Build
 
-TokenTray uses Rust and native Win32, GDI and DWM. The v0.1.0 x64 executable is 636 KiB.
+TokenTray uses Rust and native Win32, GDI and DWM. The v0.1.1 x64 executable is about 645 KiB.
 
 Use stable Rust on Windows x64 (tested with `x86_64-pc-windows-gnu`). Exit an existing copy before rebuilding to the same path.
 
@@ -138,7 +146,7 @@ cargo test --offline --locked
 cargo build --release --offline --locked
 ```
 
-Local builds can contain user paths. Use the release workflow for distribution. The executable is written to `target\release\token-tray.exe`. Pushing a tag matching the package version (e.g. `v0.1.0`) builds a draft GitHub Release with the executable, SHA-256 checksum, license and dependency notices. The workflow checks the uploaded SHA-256 digests of all four assets. Review the draft and publish it manually only after the workflow succeeds.
+Local builds can contain user paths. Use the release workflow for distribution. The executable is written to `target\release\token-tray.exe`. Pushing a tag matching the package version (e.g. `v0.1.1`) builds a draft GitHub Release with the executable, SHA-256 checksum, license and dependency notices. The workflow checks the uploaded SHA-256 digests of all four assets. Review the draft and publish it manually only after the workflow succeeds.
 
 ## Contributors
 

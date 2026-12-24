@@ -1,6 +1,7 @@
 use crate::config::{AppConfig, Lang, Theme};
+use crate::model::{LowAlerts, ProviderSnapshot};
 use crate::providers::{is_installed, ALL_PROVIDERS};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
 use windows_sys::Win32::Foundation::{HWND, POINT};
 use windows_sys::Win32::Graphics::Gdi::{
@@ -12,8 +13,8 @@ use windows_sys::Win32::System::Registry::{
     HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_SZ,
 };
 use windows_sys::Win32::UI::Shell::{
-    Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY,
-    NOTIFYICONDATAW,
+    Shell_NotifyIconW, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_INFO, NIIF_NOSOUND,
+    NIIF_RESPECT_QUIET_TIME, NIM_ADD, NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreateIconIndirect, CreatePopupMenu, DestroyIcon, DestroyMenu, GetCursorPos,
@@ -46,6 +47,7 @@ pub struct TrayIcon {
     hwnd: HWND,
     hicon: Cell<HICON>,
     menu_open: Cell<bool>,
+    alerts: RefCell<LowAlerts>,
 }
 
 impl TrayIcon {
@@ -54,13 +56,38 @@ impl TrayIcon {
             hwnd,
             hicon: Cell::new(std::ptr::null_mut()),
             menu_open: Cell::new(false),
+            alerts: RefCell::default(),
         };
-        tray.update(tooltip, pct, true);
+        tray.update(tooltip, pct, true, false);
         tray
     }
 
-    pub fn update(&self, tooltip: &str, pct: Option<f64>, restore: bool) {
-        let icon = create_ring_icon(pct);
+    pub fn warn_if_needed(&self, snaps: &[ProviderSnapshot], lang: Lang) {
+        let notice = self.alerts.borrow_mut().update(snaps, lang);
+        let Some(body) = notice else { return };
+        let title = match lang {
+            Lang::Zh => "TokenTray · 额度提醒",
+            Lang::En => "TokenTray · Low quota",
+        };
+        let mut nid = make_nid(self.hwnd, self.hicon.get(), "");
+        nid.uFlags = NIF_INFO;
+        nid.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
+        for (i, ch) in title.encode_utf16().enumerate() {
+            nid.szInfoTitle[i] = ch;
+        }
+        for (i, ch) in crate::model::truncate_utf16(&body, 255)
+            .encode_utf16()
+            .enumerate()
+        {
+            nid.szInfo[i] = ch;
+        }
+        unsafe {
+            Shell_NotifyIconW(NIM_MODIFY, &mut nid);
+        }
+    }
+
+    pub fn update(&self, tooltip: &str, pct: Option<f64>, restore: bool, low: bool) {
+        let icon = create_ring_icon(pct, low);
         let mut nid = make_nid(
             self.hwnd,
             if icon.is_null() {
@@ -292,7 +319,7 @@ fn make_nid(hwnd: HWND, hicon: HICON, tooltip: &str) -> NOTIFYICONDATAW {
 }
 
 /// Render a glass badge into a top-down, premultiplied BGRA icon.
-fn create_ring_icon(pct: Option<f64>) -> HICON {
+fn create_ring_icon(pct: Option<f64>, low: bool) -> HICON {
     const SIZE: i32 = 32;
     const GRID: i32 = 4;
     const RADIUS: f32 = 10.75;
@@ -318,6 +345,7 @@ fn create_ring_icon(pct: Option<f64>) -> HICON {
             (p / 100., color)
         }
     };
+    let accent = if low { [255., 170., 119.] } else { accent };
     let sweep = fraction * TAU;
     let (sin, cos) = sweep.sin_cos();
     let mut pixels = [0u8; (SIZE * SIZE * 4) as usize];
@@ -350,7 +378,15 @@ fn create_ring_icon(pct: Option<f64>) -> HICON {
                             dx.hypot(dy + RADIUS)
                                 .min((dx - RADIUS * sin).hypot(dy + RADIUS * cos))
                         };
-                        if arc <= HALF_WIDTH {
+                        // Small sunset dot at two o'clock, preserving the original star and sweep.
+                        let dot = (dx - 7.6).hypot(dy + 7.6);
+                        if low && dot < 4.8 {
+                            if dot < 3.35 {
+                                accent
+                            } else {
+                                glass
+                            }
+                        } else if arc <= HALF_WIDTH {
                             mix(accent, [255.; 3], 0.18 * light * light)
                         } else if (dx.abs() / 5.75).powf(0.6) + (dy.abs() / 6.5).powf(0.6) <= 1. {
                             // Slightly elongated four-point spark with concave sides.
@@ -498,8 +534,13 @@ fn tooltip_avoids_split_surrogates() {
 
 #[test]
 fn ring_icons_are_owned() {
-    for pct in [None, Some(0.0), Some(100.0)] {
-        let icon = create_ring_icon(pct);
+    for (pct, low) in [
+        (None, false),
+        (Some(0.0), false),
+        (Some(100.0), false),
+        (Some(82.0), true),
+    ] {
+        let icon = create_ring_icon(pct, low);
         assert!(!icon.is_null());
         assert_ne!(unsafe { DestroyIcon(icon) }, 0);
     }
