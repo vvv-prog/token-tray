@@ -27,10 +27,11 @@ impl Job {
     pub fn description(&self) -> String {
         if self.release {
             return format!(
-                "{}  {} → {} · 官方发布包校验安装",
+                "{}  {} → {} · {}",
                 self.name,
                 self.before,
-                self.target.as_deref().unwrap_or_default()
+                self.target.as_deref().unwrap_or_default(),
+                crate::lang::pair("官方发布包校验安装", "Verify and install official release")
             );
         }
         format!("{} {}", self.program.display(), self.args.join(" "))

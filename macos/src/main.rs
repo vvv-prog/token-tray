@@ -1,7 +1,9 @@
 mod clim;
 mod data;
 mod jobs;
+mod lang;
 mod manager;
+mod marks;
 mod releases;
 mod settings;
 mod tray;
@@ -40,6 +42,9 @@ const TOOLS: &[(&str, &str)] = &[
 ];
 fn ns(s: &str) -> Retained<NSString> {
     NSString::from_str(s)
+}
+fn ui(s: &str) -> Retained<NSString> {
+    ns(&lang::text(s))
 }
 fn used_mode() -> bool {
     NSUserDefaults::standardUserDefaults().boolForKey(&ns("Used"))
@@ -102,6 +107,11 @@ define_class!(
             tag if tag>=TOOL_TAG => toggle((tag-TOOL_TAG) as usize),
             _ => ()
         }
+    }
+    #[unsafe(method(selectLanguage:))]
+    fn select_language(&self,item:&NSMenuItem){
+        lang::select(item.tag());
+        update(|_|{});
     }
     #[unsafe(method(togglePanel:))]
     fn show(&self,_:&AnyObject){tray::show(self.mtm())}
@@ -315,7 +325,7 @@ fn rect(x: f64, y: f64, w: f64, h: f64) -> NSRect {
 }
 #[allow(clippy::too_many_arguments)]
 fn label(view: &NSView, s: &str, x: f64, y: f64, w: f64, size: f64, bold: bool, color: &NSColor) {
-    let l = NSTextField::labelWithString(&ns(s), view.mtm());
+    let l = NSTextField::labelWithString(&ui(s), view.mtm());
     l.setFrame(rect(x, y, w, 20.));
     let font = if bold {
         NSFont::boldSystemFontOfSize(size)
@@ -341,37 +351,9 @@ fn bar(view: &NSView, y: f64, width: f64, color: &NSColor) {
 const WIDTH: f64 = 380.;
 const META: f64 = 254.;
 const TRACK: f64 = 62.;
-fn identity(name: &str) -> &'static str {
-    match name {
-        "Codex" => "terminal",
-        "Grok" => "bolt.fill",
-        "Antigravity" => "paperplane",
-        "cursor-agent" => "cursorarrow",
-        "gemini-api" => "sparkles",
-        "claude" => "sun.max",
-        "gemini" => "diamond",
-        "opencode" => "chevron.left.forwardslash.chevron.right",
-        "kimi" => "moon",
-        "aider" => "hammer",
-        "qwen" => "hexagon",
-        "copilot" => "airplane",
-        "cline" => "command",
-        "goose" => "leaf",
-        "ego-browser" => "globe",
-        _ => "square",
-    }
-}
-fn heading(view: &NSView, name: &str, top: f64, primary: bool) {
-    let symbol = identity(name);
-    let tint = NSColor::secondaryLabelColor();
-    let icon = NSImageView::initWithFrame(
-        NSImageView::alloc(view.mtm()),
-        rect(18., top - 18., 18., 18.),
-    );
-    let image = NSImage::imageWithSystemSymbolName_accessibilityDescription(&ns(symbol), None);
-    icon.setImage(image.as_deref());
-    icon.setContentTintColor(Some(&tint));
-    view.addSubview(&icon);
+fn heading(view: &NSView, index: usize, top: f64, primary: bool) {
+    let name = TOOLS[index].1;
+    marks::add(view, index, 18., top - 18.);
     label(
         view,
         name,
@@ -383,9 +365,9 @@ fn heading(view: &NSView, name: &str, top: f64, primary: bool) {
         &NSColor::labelColor(),
     );
 }
-fn compact(m: Main, name: &str, status: &str) -> Retained<NSView> {
+fn compact(m: Main, index: usize, status: &str) -> Retained<NSView> {
     let view = NSView::initWithFrame(NSView::alloc(m), rect(0., 0., WIDTH, 30.));
-    heading(&view, name, 24., false);
+    heading(&view, index, 24., false);
     label(
         &view,
         status,
@@ -398,12 +380,12 @@ fn compact(m: Main, name: &str, status: &str) -> Retained<NSView> {
     );
     view
 }
-fn panel(m: Main, r: &Report, t: i64, used: bool) -> Retained<NSView> {
+fn panel(m: Main, index: usize, r: &Report, t: i64, used: bool) -> Retained<NSView> {
     let h = 35. + r.lines.len() as f64 * 28. + if r.note.is_empty() { 0. } else { 24. };
     let view = NSView::initWithFrame(NSView::alloc(m), rect(0., 0., WIDTH, h));
     let main = NSColor::labelColor();
     let muted = NSColor::secondaryLabelColor();
-    heading(&view, &r.name, h - 8., true);
+    heading(&view, index, h - 8., true);
     if r.at > 0 {
         let src = if r.name == "Codex" {
             "本地"
@@ -412,7 +394,7 @@ fn panel(m: Main, r: &Report, t: i64, used: bool) -> Retained<NSView> {
         };
         label(
             &view,
-            &format!("{src}   {}", stamp(r.at)),
+            &format!("{}  {}", lang::text(src), stamp(r.at)),
             META,
             h - 30.,
             WIDTH - META - 4.,
@@ -477,7 +459,11 @@ impl State {
     fn render(&self, m: Main) {
         let t = now();
         let used = used_mode();
-        let mode = if used { "已用" } else { "剩余" };
+        let mode = if used {
+            lang::pair("已用", "used")
+        } else {
+            lang::pair("剩余", "remaining")
+        };
         let mut lowest: Option<(&str, &Line)> = None;
         for r in self.reports.iter().flatten() {
             for l in &r.lines {
@@ -490,7 +476,11 @@ impl State {
         let (text, tip, icon) = match lowest {
             Some((name, l)) => (
                 format!(" {}", pct(l.left, used)),
-                format!("{name} · {}  {mode} {}", l.label, pct(l.left, used)),
+                format!(
+                    "{name} · {}  {mode} {}",
+                    lang::text(&l.label),
+                    pct(l.left, used)
+                ),
                 if l.left < 10. {
                     "exclamationmark.triangle.fill"
                 } else {
@@ -500,7 +490,7 @@ impl State {
             None => (" —".into(), "TokenTray · 暂无近期额度".into(), "chart.pie"),
         };
         button.setTitle(&ns(&text));
-        button.setToolTip(Some(&ns(&tip)));
+        button.setToolTip(Some(&ui(&tip)));
         button.setImage(
             NSImage::imageWithSystemSymbolName_accessibilityDescription(
                 &ns(icon),
@@ -520,7 +510,7 @@ impl State {
         let sep = || menu.addItem(&NSMenuItem::separatorItem(m));
         let add = |menu: &NSMenu, title: &str, tag: isize, enabled: bool| {
             let it = NSMenuItem::new(m);
-            it.setTitle(&ns(title));
+            it.setTitle(&ui(title));
             it.setEnabled(enabled);
             it.setTag(tag);
             // Handler lives as long as the app. click: only receives NSMenuItems.
@@ -591,6 +581,25 @@ impl State {
             clim::receipt()["timestamp"].is_i64(),
         );
         sep();
+        let languages = NSMenu::new(m);
+        languages.setAutoenablesItems(false);
+        for (id, title) in ["跟随系统", "English", "简体中文"].iter().enumerate() {
+            let item = add(&languages, title, -1, true);
+            item.setTag(id as isize);
+            item.setState((lang::choice() == id as isize) as isize);
+            // This submenu has its own action. Its indices are not tray commands.
+            unsafe {
+                item.setTarget(Some(&self.target));
+                item.setAction(Some(sel!(selectLanguage:)));
+            }
+        }
+        add(
+            menu,
+            lang::pair("语言 / Language", "Language / 语言"),
+            -1,
+            true,
+        )
+        .setSubmenu(Some(&languages));
         add(menu, "显示已用额度", 0, true).setState(used as isize);
         let sources = NSMenu::new(m);
         sources.setAutoenablesItems(false);
@@ -622,6 +631,7 @@ fn main() {
         eprintln!("TokenTray: pending installation is busy or conflicts with changed files. Backups preserved in ~/.local/bin/.tokentray-pending-v1");
         std::process::exit(3);
     }
+    autoreleasepool(|_| lang::init());
     if let Some(code) = autoreleasepool(|_| clim::entry()) {
         std::process::exit(code)
     }
@@ -690,14 +700,12 @@ fn main() {
         });
         if std::env::args().any(|s| s == "--smoke") {
             app.finishLaunching();
-            for (_, name) in TOOLS {
-                let symbol = identity(name);
-                assert!(
-                    NSImage::imageWithSystemSymbolName_accessibilityDescription(&ns(symbol), None)
-                        .is_some(),
-                    "{symbol}"
-                );
+            println!("locale {} / {}", lang::choice(), lang::text("剩余额度"));
+            for (i, (id, _)) in TOOLS.iter().enumerate() {
+                let image = marks::icon(i, m).expect(id);
+                assert!(image.isTemplate() && image.isValid(), "{id}");
             }
+            println!("{} brand marks OK", TOOLS.len());
             update(|s| {
                 s.found = scan();
                 if visible(0) {

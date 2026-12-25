@@ -97,13 +97,13 @@ fn document(m: &Manager, all: bool) -> Value {
 }
 fn output(m: &Manager, args: &[String]) -> i32 {
     if let Some(e) = m.error {
-        eprintln!("{e}");
+        eprintln!("{}", crate::lang::text(e));
         return 1;
     }
     let has = |flag: &str| args.iter().any(|a| a == flag);
     let doc = document(m, has("--all"));
     if has("--save") && write("status.json", &doc).is_err() {
-        eprintln!("无法保存 status.json");
+        eprintln!("{}", crate::lang::text("无法保存 status.json"));
         return 1;
     }
     if has("--json") {
@@ -117,10 +117,10 @@ fn output(m: &Manager, args: &[String]) -> i32 {
                 text("local"),
                 text("latest"),
                 text("policy"),
-                text("detail"),
+                crate::lang::text(text("detail")),
                 r["active"]
                     .as_str()
-                    .map(|v| format!("· 运行中 {v}"))
+                    .map(|v| format!("· {} {v}", crate::lang::pair("运行中", "running")))
                     .unwrap_or_default()
             );
         }
@@ -242,14 +242,19 @@ pub fn scheduled(force: bool) -> i32 {
         return 0;
     }
     if jobs::legacy() {
-        eprintln!("旧管理器仍在使用，已跳过");
+        eprintln!("{}", crate::lang::text("旧管理器仍在使用，已跳过"));
         return 3;
     }
     let Some(_guard) = jobs::lock() else {
         if crate::releases::has_pending() {
-            eprintln!("存在待恢复安装，无法取得锁或文件已被其他程序修改。保留原文件与备份。");
+            eprintln!(
+                "{}",
+                crate::lang::text(
+                    "存在待恢复安装，无法取得锁或文件已被其他程序修改。保留原文件与备份。"
+                )
+            );
         } else {
-            eprintln!("更新锁正忙，本次未执行。");
+            eprintln!("{}", crate::lang::text("更新锁正忙，本次未执行。"));
         }
         return 3;
     };
@@ -259,7 +264,7 @@ pub fn scheduled(force: bool) -> i32 {
     cancel_request();
     let mut actions = Vec::new();
     let (m, msg) = jobs::locked(None, |s| {
-        println!("{s}");
+        println!("{}", crate::lang::text(&s));
         actions.push(s)
     });
     let (retry, message) = report(&m, &msg);
@@ -273,11 +278,11 @@ pub fn scheduled(force: bool) -> i32 {
     doc["message"] = json!(message);
     doc["next"] = json!(next);
     doc["actions"] = json!(actions);
-    println!("{message}");
+    println!("{}", crate::lang::text(&message));
     if (m.error.is_none() && write("status.json", &doc).is_err())
         || write("tokentray-auto.json", &doc).is_err()
     {
-        eprintln!("无法保存自动更新记录");
+        eprintln!("{}", crate::lang::text("无法保存自动更新记录"));
         return 1;
     }
     // Only local, fixed messages. No remote text is evaluated as AppleScript.
@@ -288,10 +293,13 @@ pub fn scheduled(force: bool) -> i32 {
                 "-e",
                 "on run args",
                 "-e",
-                r#"display notification (item 1 of args) with title "TokenTray · CLI 更新""#,
+                crate::lang::pair(
+                    r#"display notification (item 1 of args) with title "TokenTray · CLI 更新""#,
+                    r#"display notification (item 1 of args) with title "TokenTray · CLI updates""#,
+                ),
                 "-e",
                 "end run",
-                &message,
+                &crate::lang::text(&message),
             ])
             .status();
     }
@@ -304,12 +312,15 @@ fn update(args: &[String]) -> i32 {
     if args.iter().any(|v| v.starts_with('-') && v != "--all")
         || (args.len() > 1 && args.iter().any(|v| v == "--all"))
     {
-        eprintln!("不支持此参数组合。不会绕过版本锁定。");
+        eprintln!(
+            "{}",
+            crate::lang::text("不支持此参数组合。不会绕过版本锁定。")
+        );
         return 2;
     }
     let m = manager::check(true);
     if let Some(e) = m.error {
-        eprintln!("{e}");
+        eprintln!("{}", crate::lang::text(e));
         return 1;
     }
     let mut jobs = jobs::batch(&m);
@@ -319,17 +330,23 @@ fn update(args: &[String]) -> i32 {
             if !jobs.iter().any(|j| j.name == n)
                 && !m.rows.iter().any(|r| r.name == n && r.status == "已是最新")
             {
-                eprintln!("{n} 未确认新版或不能自动更新");
+                eprintln!(
+                    "{n} {}",
+                    crate::lang::pair(
+                        "未确认新版或不能自动更新",
+                        "No verified update or unsupported channel"
+                    )
+                );
                 return 2;
             }
         }
     }
     if jobs.is_empty() {
-        println!("没有已确认的可更新项");
+        println!("{}", crate::lang::text("没有已确认的可更新项"));
         return i32::from(m.rows.iter().any(|r| state(r) == "failed"));
     }
-    let (_, msg) = jobs::run(Some(jobs), |s| println!("{s}"));
-    println!("{msg}");
+    let (_, msg) = jobs::run(Some(jobs), |s| println!("{}", crate::lang::text(&s)));
+    println!("{}", crate::lang::text(&msg));
     i32::from(!msg.starts_with("已完成"))
 }
 pub fn entry() -> Option<i32> {

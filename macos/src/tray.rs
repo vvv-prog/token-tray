@@ -133,7 +133,7 @@ impl State {
     ) -> Retained<NSButton> {
         let b = unsafe {
             NSButton::buttonWithTitle_target_action(
-                &ns(title),
+                &ui(title),
                 Some(&self.target),
                 Some(sel!(press:)),
                 v.mtm(),
@@ -170,10 +170,10 @@ impl State {
                     continue;
                 }
                 let view = match self.reports.get(*i).and_then(Option::as_ref) {
-                    Some(r) => panel(m, r, now(), used_mode()),
+                    Some(r) => panel(m, *i, r, now(), used_mode()),
                     None => compact(
                         m,
-                        TOOLS[*i].1,
+                        *i,
                         if *i >= PROVIDERS {
                             "已安装"
                         } else {
@@ -210,7 +210,7 @@ impl State {
         );
         self.tab(v, "CLI 管理", 2, 114., h - 38., t.cli);
         self.button(v, "•••", 3, rect(335., h - 38., 35., 30.), false, true)
-            .setToolTip(Some(&ns("显示设置、自动更新与退出")));
+            .setToolTip(Some(&ui("显示设置、自动更新与退出")));
         line(v, h - 44.);
         if t.cli {
             self.tools_page(v)
@@ -360,7 +360,11 @@ impl State {
             let job = if ready { jobs::plan(id, row) } else { None };
             let (subtitle, action, enabled) = if let Some(r) = row {
                 let status = if let Some(active) = &r.active {
-                    format!("{} · 运行 {} · 待重启", r.local, active)
+                    if lang::english() {
+                        format!("{} · Restart to apply", r.local)
+                    } else {
+                        format!("{} · 运行 {} · 待重启", r.local, active)
+                    }
                 } else if r.status == "已是最新" {
                     format!(
                         "{}  ·  {}",
@@ -374,7 +378,7 @@ impl State {
                         }
                     )
                 } else {
-                    format!("{}   {}", r.local, r.status)
+                    format!("{}   {}", r.local, lang::text(&r.status))
                 };
                 let action = if job.is_some() {
                     if r.update {
@@ -414,20 +418,25 @@ impl State {
             } else {
                 ("正在读取版本…".into(), "检查中", false)
             };
+            marks::add(v, idx, 17., y + 27.);
             let title = self.button(
                 v,
                 name(idx),
                 500 + idx as isize,
-                rect(17., y + 24., 231., 24.),
+                rect(41., y + 24., 207., 24.),
                 false,
                 true,
             );
             title.setAlignment(NSTextAlignment::Left);
             title.setFont(Some(&NSFont::boldSystemFontOfSize(14.)));
             if let Some(r) = row {
-                title.setToolTip(Some(&ns(&format!("{}  {}", r.path.display(), r.policy))))
+                title.setToolTip(Some(&ns(&format!(
+                    "{}  {}",
+                    r.path.display(),
+                    lang::text(&r.policy)
+                ))))
             }
-            label(v, &subtitle, 17., y + 1., 232., 12., false, &muted);
+            label(v, &subtitle, 42., y + 1., 207., 12., false, &muted);
             self.button(
                 v,
                 action,
@@ -493,11 +502,15 @@ pub fn show(m: Main) {
 fn ask(title: &str, body: &str, confirm: bool) -> bool {
     let m = Main::new().unwrap();
     let a = NSAlert::new(m);
-    a.setMessageText(&ns(title));
-    a.setInformativeText(&ns(body));
-    a.addButtonWithTitle(&ns(if confirm { "取消" } else { "好" }));
+    a.setMessageText(&ui(title));
+    if body.contains('/') || body.contains('\n') {
+        a.setInformativeText(&ns(body));
+    } else {
+        a.setInformativeText(&ui(body));
+    }
+    a.addButtonWithTitle(&ui(if confirm { "取消" } else { "好" }));
     if confirm {
-        a.addButtonWithTitle(&ns("继续"));
+        a.addButtonWithTitle(&ui("继续"));
     }
     a.runModal() == 1001
 }
@@ -549,9 +562,9 @@ pub fn press(b: &NSButton) {
                         format!(
                             "{} {}\n{}\n{}",
                             r.local,
-                            r.status,
+                            lang::text(&r.status),
                             r.path.display(),
-                            r.policy
+                            lang::text(&r.policy)
                         )
                     }),
                 )
@@ -736,6 +749,32 @@ pub fn smoke(m: Main, online: bool) {
     let menu = NSMenu::new(m);
     state(|s| s.populate(m, &menu));
     assert_eq!(menu.itemAtIndex(0).unwrap().tag(), 7);
+    let languages = menu
+        .itemWithTitle(&ns(lang::pair("语言 / Language", "Language / 语言")))
+        .unwrap()
+        .submenu()
+        .unwrap();
+    assert_eq!(languages.numberOfItems(), 3);
+    assert_eq!(languages.itemAtIndex(lang::choice()).unwrap().state(), 1);
+    if std::env::args().any(|s| s == "--test-language-switch") {
+        let original = lang::choice();
+        for choice in [1, 2, 0, original] {
+            languages.performActionForItemAtIndex(choice);
+            assert_eq!(lang::choice(), choice);
+            let check = NSMenu::new(m);
+            state(|s| s.populate(m, &check));
+            let expected = match choice {
+                1 => "Automatically update installed CLIs",
+                2 => "自动更新已安装的 CLI",
+                _ => lang::pair(
+                    "自动更新已安装的 CLI",
+                    "Automatically update installed CLIs",
+                ),
+            };
+            assert_eq!(check.itemAtIndex(0).unwrap().title().to_string(), expected);
+            println!("Language {choice}: {expected}");
+        }
+    }
     let policies = menu.itemAtIndex(1).unwrap().submenu().unwrap();
     println!("auto={} policies={}", automatic(), policies.numberOfItems());
     for idx in 0..policies.numberOfItems() {
