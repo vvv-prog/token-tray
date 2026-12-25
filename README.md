@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>A lightweight Windows tray app for tracking AI coding quotas and reset times.</strong><br>
-  8 providers · One portable EXE · ~660 KiB in v0.1.3
+  8 providers · One portable EXE · 649.5 KiB in v0.1.3
 </p>
 
 <p align="center">
@@ -152,7 +152,7 @@ Settings live outside the program folder. No credentials need to be copied. To r
 
 ## Build
 
-TokenTray uses Rust and native Win32, GDI and DWM. The v0.1.3 x64 executable is about 660 KiB.
+TokenTray uses Rust and native Win32, GDI and DWM. The v0.1.3 x64 executable is 649.5 KiB.
 
 Use stable Rust on Windows x64 (tested with `x86_64-pc-windows-gnu`). Exit an existing copy before rebuilding to the same path.
 

@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>轻量的 Windows 托盘工具，集中查看 AI 编程工具的已用额度、剩余额度和重置时间。</strong><br>
-  支持 8 家供应商 · 单文件免安装 · v0.1.3 约 660 KiB
+  支持 8 家供应商 · 单文件免安装 · v0.1.3 649.5 KiB
 </p>
 
 <p align="center">
@@ -152,7 +152,7 @@ TokenTray 只读取本机凭据，不修改凭据文件。在线查询通过 Win
 
 ## 从源码构建
 
-TokenTray 使用 Rust 和原生 Win32、GDI、DWM 编写。v0.1.3 的 x64 可执行文件约为 660 KiB。
+TokenTray 使用 Rust 和原生 Win32、GDI、DWM 编写。v0.1.3 的 x64 可执行文件为 649.5 KiB。
 
 使用 Windows x64 稳定版 Rust 工具链，已验证 `x86_64-pc-windows-gnu`。如果同一路径下的程序正在运行，请先退出再构建。
 
