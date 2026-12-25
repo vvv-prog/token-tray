@@ -20,6 +20,11 @@
 </p>
 
 <p align="center">
+  <strong><a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.0">macOS 0.4.0 预览版 · Apple Silicon</a></strong> · <a href="macos/README.md">安装说明与源码</a><br>
+  <sub>中文界面 · 临时签名，未经 Apple 公证</sub>
+</p>
+
+<p align="center">
   <img width="47%" alt="极简玻璃显示剩余额度和低额度提醒" src="docs/screenshots/glass-zh-CN.png">
   <img width="47%" alt="浅色玻璃显示已安装工具和可用更新" src="docs/screenshots/cli-light-zh-CN.png"><br>
   <sub>同一个托盘图标，两个页面 · 模拟数据，150% 缩放</sub>

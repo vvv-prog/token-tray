@@ -20,6 +20,11 @@
 </p>
 
 <p align="center">
+  <strong><a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.0">macOS 0.4.0 preview · Apple Silicon</a></strong> · <a href="macos/README.md">Setup and source</a><br>
+  <sub>Chinese interface · Ad hoc signed, not notarized</sub>
+</p>
+
+<p align="center">
   <img width="47%" alt="Remaining quotas and low quota alerts in Glass" src="docs/screenshots/glass-en.png">
   <img width="47%" alt="Installed tools and available updates in Light Glass" src="docs/screenshots/cli-light-en.png"><br>
   <sub>Two tabs in one tray app · Sample data at 150% scaling</sub>
