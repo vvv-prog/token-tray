@@ -1,0 +1,753 @@
+use super::*;
+use objc2_foundation::{NSArray, NSRectEdge};
+// The popover root receives page gestures not handled by a child control.
+define_class!(
+    #[unsafe(super=NSView)]
+    #[thread_kind=MainThreadOnly]
+    struct PanelRoot;
+    impl PanelRoot {
+        #[unsafe(method(acceptsFirstResponder))]
+        fn accepts(&self)->bool{true}
+        #[unsafe(method(keyDown:))]
+        fn key(&self,e:&NSEvent){
+            match e.keyCode(){
+                48=>switch(!state(|s|s.tray.cli)),
+                123=>turn(false),
+                124=>turn(true),
+                96 if state(|s|s.tray.cli)=>start_check(true),
+                53=>state(|s|s.tray.pop.clone()).close(),
+                _=>unsafe{let _:()=msg_send![super(self),keyDown:e];}
+            }
+        }
+        #[unsafe(method(scrollWheel:))]
+        fn scroll(&self,e:&NSEvent){
+            let delta=e.scrollingDeltaY();
+            if delta.abs()<0.4||e.momentumPhase().0!=0{return}
+            thread_local!{static LAST:std::cell::Cell<f64>=const{std::cell::Cell::new(0.)};}
+            LAST.with(|last|{
+                if e.timestamp()-last.get()>0.32{
+                    last.set(e.timestamp());turn(delta<0.);
+                }
+            });
+        }
+    }
+);
+fn switch(cli: bool) {
+    update(|s| s.tray.cli = cli);
+    if cli
+        && state(|s| {
+            (s.manager.checked == 0
+                || clim::receipt()["timestamp"].as_i64().unwrap_or(0) > s.manager.checked)
+                && !s.manager.running
+        })
+    {
+        start_check(true)
+    }
+}
+fn turn(next: bool) {
+    if !state(|s| s.tray.cli) {
+        return;
+    }
+    update(|s| {
+        let count = if s.tray.catalog {
+            jobs::catalog().len()
+        } else {
+            s.manager.rows.len()
+        };
+        let max = count.saturating_sub(1) / PAGE;
+        s.tray.page = if next {
+            (s.tray.page + 1).min(max)
+        } else {
+            s.tray.page.min(max).saturating_sub(1)
+        };
+    });
+}
+
+const PAGE: usize = 5;
+const HEIGHT: f64 = 432.;
+pub struct Tray {
+    pub pop: Retained<NSPopover>,
+    root: Retained<NSView>,
+    pub cli: bool,
+    catalog: bool,
+    pub page: usize,
+    pub message: String,
+}
+fn state<R>(f: impl FnOnce(&State) -> R) -> R {
+    APP.with(|a| f(&a.get().unwrap().borrow()))
+}
+fn name(i: usize) -> &'static str {
+    match TOOLS[i].0 {
+        "codex" => "OpenAI Codex CLI",
+        "agy" => "Antigravity CLI",
+        "grok" => "Grok Build CLI",
+        "cursor-agent" => "Cursor Agent CLI",
+        "gemini-api" => "Gemini API CLI",
+        "claude" => "Claude Code",
+        "gemini" => "Gemini CLI",
+        "qwen" => "Qwen Code",
+        "copilot" => "GitHub Copilot CLI",
+        "opencode" => "OpenCode",
+        "kimi" => "Kimi CLI",
+        "aider" => "Aider",
+        "cline" => "Cline CLI",
+        "goose" => "Goose CLI",
+        _ => "ego-browser",
+    }
+}
+fn line(v: &NSView, y: f64) {
+    let b = NSBox::initWithFrame(NSBox::alloc(v.mtm()), rect(15., y, 350., 1.));
+    b.setBoxType(NSBoxType::Separator);
+    v.addSubview(&b);
+}
+impl Tray {
+    pub fn new(m: Main) -> Self {
+        let pop = NSPopover::new(m);
+        pop.setBehavior(NSPopoverBehavior::Transient);
+        pop.setAnimates(false);
+        let root: Retained<PanelRoot> =
+            unsafe { msg_send![PanelRoot::alloc(m),initWithFrame:rect(0.,0.,WIDTH,HEIGHT)] };
+        let root: Retained<NSView> = root.into_super();
+        let controller = NSViewController::new(m);
+        controller.setView(&root);
+        pop.setContentViewController(Some(&controller));
+        Self {
+            pop,
+            root,
+            cli: false,
+            catalog: false,
+            page: 0,
+            message: String::new(),
+        }
+    }
+}
+impl State {
+    fn button(
+        &self,
+        v: &NSView,
+        title: &str,
+        tag: isize,
+        frame: NSRect,
+        bordered: bool,
+        enabled: bool,
+    ) -> Retained<NSButton> {
+        let b = unsafe {
+            NSButton::buttonWithTitle_target_action(
+                &ns(title),
+                Some(&self.target),
+                Some(sel!(press:)),
+                v.mtm(),
+            )
+        };
+        b.setTag(tag);
+        b.setBordered(bordered);
+        b.setFrame(frame);
+        b.setEnabled(enabled);
+        b.setFont(Some(&NSFont::systemFontOfSize(13.)));
+        v.addSubview(&b);
+        b
+    }
+    fn tab(&self, v: &NSView, title: &str, tag: isize, x: f64, y: f64, selected: bool) {
+        let b = self.button(v, title, tag, rect(x, y, 103., 30.), false, true);
+        if selected {
+            b.setFont(Some(&NSFont::boldSystemFontOfSize(14.)));
+            let mark = NSBox::initWithFrame(NSBox::alloc(v.mtm()), rect(x + 20., y, 63., 2.));
+            mark.setBoxType(NSBoxType::Custom);
+            mark.setBorderWidth(0.);
+            mark.setTitlePosition(NSTitlePosition::NoTitle);
+            mark.setFillColor(&NSColor::secondaryLabelColor());
+            v.addSubview(&mark);
+        } else {
+            b.setContentTintColor(Some(&NSColor::secondaryLabelColor()))
+        }
+    }
+    pub fn paint(&self, m: Main) {
+        let t = &self.tray;
+        let mut quota = vec![];
+        if !t.cli {
+            for (i, path) in &self.found {
+                if !visible(*i) {
+                    continue;
+                }
+                let view = match self.reports.get(*i).and_then(Option::as_ref) {
+                    Some(r) => panel(m, r, now(), used_mode()),
+                    None => compact(
+                        m,
+                        TOOLS[*i].1,
+                        if *i >= PROVIDERS {
+                            "已安装"
+                        } else {
+                            "正在读取…"
+                        },
+                    ),
+                };
+                view.setToolTip(Some(&ns(&path.to_string_lossy())));
+                quota.push(view);
+            }
+        }
+        let h = if t.cli {
+            HEIGHT
+        } else {
+            (98. + quota
+                .iter()
+                .map(|v| v.frame().size.height + 4.)
+                .sum::<f64>())
+            .max(168.)
+        };
+        let view = NSView::initWithFrame(NSView::alloc(m), rect(0., 0., WIDTH, h));
+        let v = &*view;
+        self.tab(
+            v,
+            if used_mode() {
+                "已用额度"
+            } else {
+                "剩余额度"
+            },
+            1,
+            6.,
+            h - 38.,
+            !t.cli,
+        );
+        self.tab(v, "CLI 管理", 2, 114., h - 38., t.cli);
+        self.button(v, "•••", 3, rect(335., h - 38., 35., 30.), false, true)
+            .setToolTip(Some(&ns("显示设置、自动更新与退出")));
+        line(v, h - 44.);
+        if t.cli {
+            self.tools_page(v)
+        } else {
+            let mut y = h - 46.;
+            if quota.is_empty() {
+                label(
+                    v,
+                    "暂无可显示的工具，请检查显示设置",
+                    24.,
+                    72.,
+                    330.,
+                    13.,
+                    false,
+                    &NSColor::secondaryLabelColor(),
+                );
+            }
+            for sub in quota {
+                y -= sub.frame().size.height;
+                sub.setFrameOrigin(NSPoint::new(0., y));
+                v.addSubview(&sub);
+                y -= 4.;
+                line(v, y + 1.);
+            }
+            self.button(
+                v,
+                if self.active.is_some() {
+                    "正在刷新…"
+                } else {
+                    "刷新额度"
+                },
+                4,
+                rect(12., 10., 356., 30.),
+                true,
+                self.active.is_none(),
+            );
+        }
+        let size = NSSize::new(WIDTH, h);
+        t.root.setFrameSize(size);
+        t.root.setSubviews(&NSArray::from_slice(&[v]));
+        t.pop.setContentSize(size);
+    }
+    fn tools_page(&self, v: &NSView) {
+        let mgr = &self.manager;
+        let t = &self.tray;
+        let catalog = jobs::catalog();
+        let installed = if mgr.checked == 0 {
+            TOOLS.len() - catalog.len()
+        } else {
+            mgr.rows.len()
+        };
+        let total = if t.catalog { catalog.len() } else { installed };
+        let pages = total.div_ceil(PAGE).max(1);
+        let page = t.page.min(pages - 1);
+        let ready = !mgr.running && mgr.error.is_none() && mgr.checked > 0;
+        let count = mgr.rows.iter().filter(|r| r.update).count();
+        let muted = NSColor::secondaryLabelColor();
+        label(
+            v,
+            &if mgr.running {
+                "正在检查…".into()
+            } else if mgr.error.is_some() {
+                "检查失败".into()
+            } else {
+                format!("{count} 项可更新")
+            },
+            245.,
+            HEIGHT - 36.,
+            92.,
+            11.,
+            false,
+            &muted,
+        );
+        self.tab(
+            v,
+            &format!("已安装 {installed}"),
+            5,
+            6.,
+            HEIGHT - 82.,
+            !t.catalog,
+        );
+        self.tab(
+            v,
+            &format!("工具库 {}", catalog.len()),
+            6,
+            114.,
+            HEIGHT - 82.,
+            t.catalog,
+        );
+        self.button(
+            v,
+            "‹",
+            7,
+            rect(242., HEIGHT - 81., 30., 30.),
+            false,
+            page > 0,
+        );
+        self.button(
+            v,
+            "›",
+            8,
+            rect(338., HEIGHT - 81., 30., 30.),
+            false,
+            page + 1 < pages,
+        );
+        label(
+            v,
+            &format!("{} / {pages}", page + 1),
+            291.,
+            HEIGHT - 79.,
+            50.,
+            12.,
+            false,
+            &muted,
+        );
+        let ids: Vec<_> = if t.catalog {
+            catalog
+        } else if mgr.checked == 0 {
+            TOOLS
+                .iter()
+                .map(|t| t.0)
+                .filter(|n| find(n).is_some())
+                .collect()
+        } else {
+            mgr.rows.iter().map(|r| r.name).collect()
+        };
+        if ids.is_empty() {
+            label(
+                v,
+                if t.catalog {
+                    "已安装全部工具"
+                } else {
+                    "暂无已安装工具"
+                },
+                22.,
+                225.,
+                330.,
+                13.,
+                false,
+                &muted,
+            );
+        }
+        for (pos, id) in ids.iter().skip(page * PAGE).take(PAGE).enumerate() {
+            let idx = TOOLS.iter().position(|t| &t.0 == id).unwrap();
+            let y = HEIGHT - 143. - pos as f64 * 56.;
+            let row = mgr.rows.iter().find(|r| &r.name == id);
+            let job = if ready { jobs::plan(id, row) } else { None };
+            let (subtitle, action, enabled) = if let Some(r) = row {
+                let status = if let Some(active) = &r.active {
+                    format!("{} · 运行 {} · 待重启", r.local, active)
+                } else if r.status == "已是最新" {
+                    format!(
+                        "{}  ·  {}",
+                        r.local,
+                        if automatic() && r.policy == "自动" {
+                            "自动更新"
+                        } else if r.policy == "自动" {
+                            "自动更新已关"
+                        } else {
+                            &r.policy
+                        }
+                    )
+                } else {
+                    format!("{}   {}", r.local, r.status)
+                };
+                let action = if job.is_some() {
+                    if r.update {
+                        "更新"
+                    } else {
+                        "运行更新器"
+                    }
+                } else if r.status == "检查失败" {
+                    "重试"
+                } else if r.status == "已是最新" {
+                    "已是最新"
+                } else if r.update {
+                    "更新说明"
+                } else {
+                    "详情"
+                };
+                (status, action, ready && action != "已是最新")
+            } else if t.catalog {
+                (
+                    format!(
+                        "{}   ·   未安装",
+                        if matches!(*id, "kimi" | "aider") {
+                            "uv"
+                        } else if job.is_some() {
+                            "npm"
+                        } else {
+                            "官方渠道"
+                        }
+                    ),
+                    if job.is_some() {
+                        "安装"
+                    } else {
+                        "安装说明"
+                    },
+                    ready,
+                )
+            } else {
+                ("正在读取版本…".into(), "检查中", false)
+            };
+            let title = self.button(
+                v,
+                name(idx),
+                500 + idx as isize,
+                rect(17., y + 24., 231., 24.),
+                false,
+                true,
+            );
+            title.setAlignment(NSTextAlignment::Left);
+            title.setFont(Some(&NSFont::boldSystemFontOfSize(14.)));
+            if let Some(r) = row {
+                title.setToolTip(Some(&ns(&format!("{}  {}", r.path.display(), r.policy))))
+            }
+            label(v, &subtitle, 17., y + 1., 232., 12., false, &muted);
+            self.button(
+                v,
+                action,
+                100 + idx as isize,
+                rect(251., y + 12., 115., 30.),
+                enabled,
+                enabled,
+            );
+            line(v, y - 2.);
+        }
+        let info = mgr.error.map(String::from).unwrap_or_else(|| {
+            if !t.message.is_empty() {
+                t.message.clone()
+            } else if mgr.checked > 0 {
+                format!("上次检查  {}", stamp(mgr.checked))
+            } else {
+                "正在检查工具版本…".into()
+            }
+        });
+        label(v, &info, 17., 43., 350., 11., false, &muted);
+        let bulk = if ready && !t.catalog {
+            jobs::batch(mgr).len()
+        } else {
+            0
+        };
+        self.button(
+            v,
+            if t.catalog {
+                "重新扫描"
+            } else {
+                "检查更新"
+            },
+            9,
+            rect(12., 10., if bulk >= 2 { 174. } else { 356. }, 30.),
+            true,
+            !mgr.running,
+        );
+        if bulk >= 2 {
+            self.button(
+                v,
+                &format!("全部更新 ({bulk})"),
+                10,
+                rect(194., 10., 174., 30.),
+                true,
+                true,
+            );
+        }
+    }
+}
+pub fn show(m: Main) {
+    let (pop, button) = state(|s| (s.tray.pop.clone(), s.item.button(m).unwrap()));
+    if pop.isShown() {
+        pop.close();
+        return;
+    }
+    state(|s| s.paint(m));
+    pop.showRelativeToRect_ofView_preferredEdge(button.bounds(), &button, NSRectEdge::MinY);
+    let root = state(|s| s.tray.root.clone());
+    if let Some(w) = root.window() {
+        w.makeFirstResponder(Some(&root));
+    }
+}
+fn ask(title: &str, body: &str, confirm: bool) -> bool {
+    let m = Main::new().unwrap();
+    let a = NSAlert::new(m);
+    a.setMessageText(&ns(title));
+    a.setInformativeText(&ns(body));
+    a.addButtonWithTitle(&ns(if confirm { "取消" } else { "好" }));
+    if confirm {
+        a.addButtonWithTitle(&ns("继续"));
+    }
+    a.runModal() == 1001
+}
+fn open_site(id: &str) {
+    let url = jobs::homepage(id);
+    if id == "ego-browser" {
+        ask("ego-browser", "由 ego lite 应用管理。", false);
+        return;
+    }
+    let _ = std::process::Command::new("/usr/bin/open")
+        .arg(url)
+        .status();
+}
+pub fn press(b: &NSButton) {
+    let tag = b.tag();
+    match tag {
+        1 | 2 => switch(tag == 2),
+        3 => {
+            let m = b.mtm();
+            let menu = NSMenu::new(m);
+            state(|s| s.populate(m, &menu));
+            menu.popUpMenuPositioningItem_atLocation_inView(None, NSPoint::new(0., 0.), Some(b));
+        }
+        4 => refresh(),
+        5 | 6 => update(|s| {
+            s.tray.catalog = tag == 6;
+            s.tray.page = 0
+        }),
+        7 | 8 => turn(tag == 8),
+        9 => start_check(true),
+        10 => launch(Some(state(|s| jobs::batch(&s.manager)))),
+        500.. => {
+            let i = (tag - 500) as usize;
+            if find(TOOLS[i].0).is_some() {
+                reveal(i)
+            } else {
+                open_site(TOOLS[i].0)
+            }
+        }
+        100.. => {
+            let i = (tag - 100) as usize;
+            let id = TOOLS[i].0;
+            let (job, retry, details) = state(|s| {
+                let r = s.manager.rows.iter().find(|r| r.name == id);
+                (
+                    jobs::plan(id, r),
+                    r.is_some_and(|r| r.status == "检查失败"),
+                    r.filter(|r| !r.update).map(|r| {
+                        format!(
+                            "{} {}\n{}\n{}",
+                            r.local,
+                            r.status,
+                            r.path.display(),
+                            r.policy
+                        )
+                    }),
+                )
+            });
+            if let Some(j) = job {
+                launch(Some(vec![j]))
+            } else if retry {
+                start_check(true)
+            } else if let Some(d) = details {
+                ask(name(i), &d, false);
+            } else {
+                open_site(id)
+            }
+        }
+        _ => (),
+    }
+}
+fn launch(batch: Option<Vec<jobs::Job>>) {
+    if state(|s| s.manager.running) {
+        return;
+    }
+    if let Some(jobs) = &batch {
+        if jobs.is_empty() {
+            return;
+        }
+        let detail = jobs
+            .iter()
+            .map(|j| j.description())
+            .collect::<Vec<_>>()
+            .join("\n");
+        if !ask("确认执行以下 CLI 操作？", &detail, true) {
+            return;
+        }
+    }
+    update(|s| {
+        s.manager.running = true;
+        s.tray.message = "正在核对版本和安装路径…".into()
+    });
+    std::thread::spawn(move || {
+        let (report, msg) = jobs::run(batch, |text| {
+            dispatch2::DispatchQueue::main().exec_async(move || update(|s| s.tray.message = text))
+        });
+        dispatch2::DispatchQueue::main().exec_async(move || {
+            update(|s| {
+                s.manager = report;
+                s.tray.message = msg;
+                s.tray.catalog = false;
+                s.tray.page = 0;
+            });
+            refresh();
+        });
+    });
+}
+pub fn toggle_auto() {
+    let on = !automatic();
+    if on && jobs::legacy() {
+        ask(
+            "原 CLI Manager 仍在使用",
+            "请先退出旧应用并停用它的启动项。",
+            false,
+        );
+        return;
+    }
+    if on
+        && !ask(
+            "开启自动更新？",
+            "每 6 小时检查一次，仅升级已安装且已确认有新版本的工具。",
+            true,
+        )
+    {
+        return;
+    }
+    NSUserDefaults::standardUserDefaults().setBool_forKey(on, &ns("AutomaticCLIUpdates"));
+    if on {
+        schedule(true)
+    } else {
+        update(|_| {})
+    }
+}
+pub fn policy(tag: usize) {
+    let id = TOOLS[tag / 5].0;
+    let action = tag % 5;
+    let mut args = vec![
+        match action {
+            3 => "pin",
+            4 => "unpin",
+            _ => "policy",
+        }
+        .to_string(),
+        id.into(),
+    ];
+    if action < 3 {
+        args.push(["auto", "notify", "manual"][action].into())
+    }
+    update(|s| {
+        s.manager.running = true;
+        s.tray.message = "保存更新策略…".into()
+    });
+    std::thread::spawn(move || {
+        let ok = settings::command(&args) == Some(0);
+        dispatch2::DispatchQueue::main().exec_async(move || {
+            update(|s| {
+                s.manager.running = false;
+                s.tray.message = if ok {
+                    "更新策略已保存"
+                } else {
+                    "无法保存，请检查配置"
+                }
+                .into()
+            });
+            if ok {
+                start_check(true)
+            }
+        });
+    });
+}
+pub fn smoke(m: Main, online: bool) {
+    fn pump() {
+        unsafe {
+            let loop_: *mut AnyObject = msg_send![objc2::class!(NSRunLoop), currentRunLoop];
+            let until: *mut AnyObject =
+                msg_send![objc2::class!(NSDate),dateWithTimeIntervalSinceNow:0.05f64];
+            let _: () = msg_send![loop_,runUntilDate:until];
+        }
+    }
+    for _ in 0..5 {
+        pump()
+    }
+    let button = state(|s| s.item.button(m).unwrap());
+    eprintln!(
+        "status {:?} window {}",
+        button.bounds(),
+        button.window().is_some()
+    );
+    unsafe { button.performClick(None) };
+    for _ in 0..5 {
+        pump()
+    }
+
+    let click = |tag: isize| {
+        let b = state(|s| {
+            let content = s.tray.root.subviews().objectAtIndex(0);
+            let views = content.subviews();
+            (0..views.count())
+                .filter_map(|idx| views.objectAtIndex(idx).downcast::<NSButton>().ok())
+                .find(|b| b.tag() == tag)
+                .unwrap()
+        });
+        assert!(b.isEnabled());
+        unsafe { b.performClick(None) };
+    };
+    assert!(state(|s| s.tray.pop.isShown()));
+    if online {
+        click(2);
+        let start = std::time::Instant::now();
+        while state(|s| s.manager.running) {
+            assert!(start.elapsed().as_secs() < 120);
+            pump();
+        }
+        state(|s| {
+            assert!(s.manager.online && !s.manager.rows.is_empty());
+            for r in &s.manager.rows {
+                println!("{} {} {}", r.name, r.local, r.status)
+            }
+        });
+        assert!(state(|s| s.tray.pop.isShown()));
+        if state(|s| s.manager.rows.len() > PAGE) {
+            click(8);
+            click(7);
+        }
+        click(6);
+        assert!(state(|s| s.tray.catalog));
+        if jobs::catalog().len() > PAGE {
+            click(8);
+            click(7);
+        }
+        click(5);
+        click(1);
+        assert!(!state(|s| s.tray.cli));
+    }
+    let menu = NSMenu::new(m);
+    state(|s| s.populate(m, &menu));
+    assert_eq!(menu.itemAtIndex(0).unwrap().tag(), 7);
+    let policies = menu.itemAtIndex(1).unwrap().submenu().unwrap();
+    println!("auto={} policies={}", automatic(), policies.numberOfItems());
+    for idx in 0..policies.numberOfItems() {
+        let sub = policies.itemAtIndex(idx).unwrap().submenu().unwrap();
+        assert_eq!(sub.numberOfItems(), 4);
+        assert_eq!(
+            (0..3)
+                .filter(|i| sub.itemAtIndex(*i).unwrap().state() != 0)
+                .count(),
+            1
+        );
+    }
+    assert!(menu.itemAtIndex(1).unwrap().submenu().is_some());
+    assert_eq!(menu.itemAtIndex(0).unwrap().state() != 0, automatic());
+    state(|s| s.tray.pop.close());
+}

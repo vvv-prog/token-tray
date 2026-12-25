@@ -1,0 +1,657 @@
+mod clim;
+mod data;
+mod jobs;
+mod manager;
+mod releases;
+mod settings;
+mod tray;
+use data::*;
+use objc2::{
+    define_class, msg_send,
+    rc::{autoreleasepool, Retained},
+    runtime::AnyObject,
+    sel, MainThreadOnly,
+};
+use objc2_app_kit::*;
+use objc2_foundation::{
+    MainThreadMarker as Main, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
+    NSUserDefaults,
+};
+use std::cell::OnceCell;
+use std::cell::RefCell;
+
+// Keep v0.1.0 preference names for users who already made a choice.
+const TOOLS: &[(&str, &str)] = &[
+    ("codex", "Codex"),
+    ("grok", "Grok"),
+    ("agy", "Antigravity"),
+    ("claude", "claude"),
+    ("cursor-agent", "cursor-agent"),
+    ("gemini", "gemini"),
+    ("gemini-api", "gemini-api"),
+    ("opencode", "opencode"),
+    ("kimi", "kimi"),
+    ("aider", "aider"),
+    ("qwen", "qwen"),
+    ("copilot", "copilot"),
+    ("cline", "cline"),
+    ("goose", "goose"),
+    ("ego-browser", "ego-browser"),
+];
+fn ns(s: &str) -> Retained<NSString> {
+    NSString::from_str(s)
+}
+fn used_mode() -> bool {
+    NSUserDefaults::standardUserDefaults().boolForKey(&ns("Used"))
+}
+fn visible(i: usize) -> bool {
+    let prefs = NSUserDefaults::standardUserDefaults();
+    let key = ns(TOOLS[i].1);
+    prefs.objectForKey(&key).is_none() || prefs.boolForKey(&key)
+}
+fn scan() -> Vec<(usize, std::path::PathBuf)> {
+    TOOLS
+        .iter()
+        .enumerate()
+        .filter_map(|(i, (cmd, _))| {
+            find(cmd)
+                .or_else(|| (i == 0 && sessions().is_dir()).then(sessions))
+                .map(|p| (i, p))
+        })
+        .collect()
+}
+const PROVIDERS: usize = 3;
+const TOOL_TAG: isize = 10;
+struct State {
+    item: Retained<NSStatusItem>,
+    target: Retained<Handler>,
+    found: Vec<(usize, std::path::PathBuf)>,
+    reports: [Option<Report>; PROVIDERS],
+    pending: std::collections::VecDeque<usize>,
+    active: Option<usize>,
+    manager: manager::Manager,
+    tray: tray::Tray,
+}
+thread_local! {static APP:OnceCell<RefCell<State>>=const{OnceCell::new()};}
+fn update(f: impl FnOnce(&mut State)) {
+    APP.with(|a| {
+        let mut s = a.get().unwrap().borrow_mut();
+        f(&mut s);
+        s.render(Main::new().unwrap())
+    })
+}
+define_class!(
+ #[unsafe(super=NSObject)]
+ #[thread_kind=MainThreadOnly]
+ struct Handler;
+ unsafe impl NSObjectProtocol for Handler {}
+ impl Handler {
+    #[unsafe(method(click:))]
+    fn clicked(&self, item:&NSMenuItem) {
+        match item.tag() {
+            0 => {
+                NSUserDefaults::standardUserDefaults().setBool_forKey(!used_mode(),&ns("Used"));
+                update(|_|{});
+            }
+            3 => refresh(),
+            4 => NSApplication::sharedApplication(self.mtm()).terminate(None),
+            7=>tray::toggle_auto(),
+            8=>{let _=std::process::Command::new("/usr/bin/open").arg("-R").arg(home().join("Library/Application Support/CLIManager/tokentray-auto.json")).spawn();},
+            200..=299=>tray::policy((item.tag()-200) as usize),
+            tag if tag>=100=>reveal((tag-100) as usize),
+            tag if tag>=TOOL_TAG => toggle((tag-TOOL_TAG) as usize),
+            _ => ()
+        }
+    }
+    #[unsafe(method(togglePanel:))]
+    fn show(&self,_:&AnyObject){tray::show(self.mtm())}
+    #[unsafe(method(press:))]
+    fn press(&self,b:&NSButton){tray::press(b)}
+    #[unsafe(method(tick:))]
+    fn tick(&self,_:&AnyObject){refresh()}
+ }
+);
+fn automatic() -> bool {
+    NSUserDefaults::standardUserDefaults().boolForKey(&ns("AutomaticCLIUpdates"))
+}
+fn schedule(force: bool) {
+    if !automatic() || std::env::args().any(|s| s == "--smoke") || (!force && !clim::due()) {
+        return;
+    }
+    let start = APP.with(|a| {
+        let mut s = a.get().unwrap().borrow_mut();
+        if s.manager.running || s.active.is_some() {
+            return false;
+        }
+        s.manager.running = true;
+        s.tray.message = "正在核对已安装工具…".into();
+        if s.tray.pop.isShown() {
+            s.paint(Main::new().unwrap())
+        }
+        true
+    });
+    if !start {
+        return;
+    }
+    std::thread::spawn(move || {
+        let code = autoreleasepool(|_| clim::scheduled(force));
+        dispatch2::DispatchQueue::main().exec_async(move || {
+            let mut need_scan = false;
+            update(|s| {
+                s.manager.running = false;
+                s.tray.message = if code == 3 {
+                    "管理器正忙，已推迟".into()
+                } else {
+                    clim::summary()
+                };
+                s.manager.checked = 0;
+                s.manager.rows.clear();
+                need_scan = s.tray.cli && s.tray.pop.isShown();
+            });
+            if need_scan {
+                start_check(false)
+            }
+        });
+    });
+}
+fn start_check(trigger_auto: bool) {
+    let run = APP.with(|a| {
+        let mut state = a.get().unwrap().borrow_mut();
+        if state.manager.running {
+            return false;
+        }
+        state.manager.running = true;
+        state.tray.message = "正在检查工具版本…".into();
+        state.tray.page = 0;
+        if state.tray.pop.isShown() {
+            state.paint(Main::new().unwrap());
+        }
+        true
+    });
+    if run {
+        std::thread::spawn(move || {
+            let result = manager::check(true);
+            dispatch2::DispatchQueue::main().exec_async(move || {
+                let pending = trigger_auto
+                    && automatic()
+                    && jobs::batch(&result)
+                        .iter()
+                        .any(|j| manager::allowed(j.name, true));
+                update(|s| {
+                    s.manager = result;
+                    s.tray.message.clear()
+                });
+                if pending {
+                    schedule(true)
+                }
+            });
+        });
+    }
+}
+fn reveal(idx: usize) {
+    if let Some(path) = find(TOOLS[idx].0) {
+        std::thread::spawn(move || {
+            let _ = std::process::Command::new("/usr/bin/open")
+                .arg("-R")
+                .arg(path)
+                .status();
+        });
+    }
+}
+fn toggle(i: usize) {
+    let show = !visible(i);
+    NSUserDefaults::standardUserDefaults().setBool_forKey(show, &ns(TOOLS[i].1));
+    if i >= PROVIDERS {
+        update(|_| {});
+        return;
+    }
+    update(|s| {
+        s.pending.retain(|&id| id != i);
+        s.reports[i] = None;
+        if show && s.active != Some(i) {
+            s.pending.push_back(i)
+        }
+    });
+    next_query();
+}
+fn refresh() {
+    update(|s| {
+        if s.active.is_some() {
+            return;
+        }
+        s.found = scan();
+        s.pending.clear();
+        for i in 0..PROVIDERS {
+            if s.found.iter().any(|(id, _)| *id == i) && visible(i) {
+                s.pending.push_back(i);
+            } else {
+                s.reports[i] = None
+            }
+        }
+    });
+    next_query();
+}
+// One short-lived worker at a time. A hidden source cannot reappear on completion.
+fn next_query() {
+    let next = APP.with(|a| {
+        let mut s = a.get().unwrap().borrow_mut();
+        if s.active.is_some() {
+            return None;
+        }
+        s.active = s.pending.pop_front();
+        s.active
+    });
+    if let Some(i) = next {
+        std::thread::spawn(move || {
+            let r = if i == 0 { local() } else { query(TOOLS[i].0) };
+            dispatch2::DispatchQueue::main().exec_async(move || {
+                update(|s| {
+                    s.active = None;
+                    s.reports[i] = visible(i).then_some(r);
+                });
+                next_query();
+            });
+        });
+    } else {
+        schedule(false)
+    }
+}
+fn rect(x: f64, y: f64, w: f64, h: f64) -> NSRect {
+    NSRect::new(NSPoint::new(x, y), NSSize::new(w, h))
+}
+#[allow(clippy::too_many_arguments)]
+fn label(view: &NSView, s: &str, x: f64, y: f64, w: f64, size: f64, bold: bool, color: &NSColor) {
+    let l = NSTextField::labelWithString(&ns(s), view.mtm());
+    l.setFrame(rect(x, y, w, 20.));
+    let font = if bold {
+        NSFont::boldSystemFontOfSize(size)
+    } else {
+        NSFont::systemFontOfSize(size)
+    };
+    l.setFont(Some(&font));
+    l.setTextColor(Some(color));
+    view.addSubview(&l);
+}
+fn bar(view: &NSView, y: f64, width: f64, color: &NSColor) {
+    if width <= 0. {
+        return;
+    }
+    let b = NSBox::initWithFrame(NSBox::alloc(view.mtm()), rect(130., y, width.max(2.), 5.));
+    b.setBoxType(NSBoxType::Custom);
+    b.setTitlePosition(NSTitlePosition::NoTitle);
+    b.setBorderWidth(0.);
+    b.setCornerRadius(2.5);
+    b.setFillColor(color);
+    view.addSubview(&b);
+}
+const WIDTH: f64 = 380.;
+const META: f64 = 254.;
+const TRACK: f64 = 62.;
+fn identity(name: &str) -> &'static str {
+    match name {
+        "Codex" => "terminal",
+        "Grok" => "bolt.fill",
+        "Antigravity" => "paperplane",
+        "cursor-agent" => "cursorarrow",
+        "gemini-api" => "sparkles",
+        "claude" => "sun.max",
+        "gemini" => "diamond",
+        "opencode" => "chevron.left.forwardslash.chevron.right",
+        "kimi" => "moon",
+        "aider" => "hammer",
+        "qwen" => "hexagon",
+        "copilot" => "airplane",
+        "cline" => "command",
+        "goose" => "leaf",
+        "ego-browser" => "globe",
+        _ => "square",
+    }
+}
+fn heading(view: &NSView, name: &str, top: f64, primary: bool) {
+    let symbol = identity(name);
+    let tint = NSColor::secondaryLabelColor();
+    let icon = NSImageView::initWithFrame(
+        NSImageView::alloc(view.mtm()),
+        rect(18., top - 18., 18., 18.),
+    );
+    let image = NSImage::imageWithSystemSymbolName_accessibilityDescription(&ns(symbol), None);
+    icon.setImage(image.as_deref());
+    icon.setContentTintColor(Some(&tint));
+    view.addSubview(&icon);
+    label(
+        view,
+        name,
+        43.,
+        top - 20.,
+        156.,
+        if primary { 14. } else { 13. },
+        primary,
+        &NSColor::labelColor(),
+    );
+}
+fn compact(m: Main, name: &str, status: &str) -> Retained<NSView> {
+    let view = NSView::initWithFrame(NSView::alloc(m), rect(0., 0., WIDTH, 30.));
+    heading(&view, name, 24., false);
+    label(
+        &view,
+        status,
+        META,
+        2.,
+        WIDTH - META - 4.,
+        11.,
+        false,
+        &NSColor::secondaryLabelColor(),
+    );
+    view
+}
+fn panel(m: Main, r: &Report, t: i64, used: bool) -> Retained<NSView> {
+    let h = 35. + r.lines.len() as f64 * 28. + if r.note.is_empty() { 0. } else { 24. };
+    let view = NSView::initWithFrame(NSView::alloc(m), rect(0., 0., WIDTH, h));
+    let main = NSColor::labelColor();
+    let muted = NSColor::secondaryLabelColor();
+    heading(&view, &r.name, h - 8., true);
+    if r.at > 0 {
+        let src = if r.name == "Codex" {
+            "本地"
+        } else {
+            "查询"
+        };
+        label(
+            &view,
+            &format!("{src}   {}", stamp(r.at)),
+            META,
+            h - 30.,
+            WIDTH - META - 4.,
+            11.,
+            false,
+            &muted,
+        );
+    }
+    let mut y = h - 56.;
+    for l in &r.lines {
+        let fresh = r.fresh(l, t);
+        let color = if !fresh {
+            NSColor::secondaryLabelColor()
+        } else if l.left < 10. {
+            NSColor::colorWithSRGBRed_green_blue_alpha(0.75, 0.60, 0.35, 1.)
+        } else {
+            NSColor::colorWithSRGBRed_green_blue_alpha(0.55, 0.62, 0.69, 1.)
+        };
+        label(&view, &l.label, 18., y, 112., 12., false, &main);
+        label(
+            &view,
+            &pct(l.left, used),
+            200.,
+            y,
+            55.,
+            12.,
+            fresh && l.left < 10.,
+            if fresh { &main } else { &muted },
+        );
+        let reset = if !fresh {
+            "记录已过期".into()
+        } else {
+            l.reset
+                .map(|v| format!("重置   {}", stamp(v)))
+                .unwrap_or_else(|| "重置时间未知".into())
+        };
+        label(
+            &view,
+            &reset,
+            META,
+            y - 1.,
+            WIDTH - META - 4.,
+            11.,
+            false,
+            &muted,
+        );
+        bar(&view, y + 10., TRACK, &NSColor::separatorColor());
+        bar(
+            &view,
+            y + 10.,
+            TRACK / 100. * if used { 100. - l.left } else { l.left },
+            &color,
+        );
+        y -= 28.;
+    }
+    if !r.note.is_empty() {
+        label(&view, &r.note, 18., 5., 310., 12., false, &muted)
+    }
+    view
+}
+impl State {
+    fn render(&self, m: Main) {
+        let t = now();
+        let used = used_mode();
+        let mode = if used { "已用" } else { "剩余" };
+        let mut lowest: Option<(&str, &Line)> = None;
+        for r in self.reports.iter().flatten() {
+            for l in &r.lines {
+                if r.fresh(l, t) && lowest.is_none_or(|(_, x)| l.left < x.left) {
+                    lowest = Some((&r.name, l))
+                }
+            }
+        }
+        let button = self.item.button(m).unwrap();
+        let (text, tip, icon) = match lowest {
+            Some((name, l)) => (
+                format!(" {}", pct(l.left, used)),
+                format!("{name} · {}  {mode} {}", l.label, pct(l.left, used)),
+                if l.left < 10. {
+                    "exclamationmark.triangle.fill"
+                } else {
+                    "chart.pie.fill"
+                },
+            ),
+            None => (" —".into(), "TokenTray · 暂无近期额度".into(), "chart.pie"),
+        };
+        button.setTitle(&ns(&text));
+        button.setToolTip(Some(&ns(&tip)));
+        button.setImage(
+            NSImage::imageWithSystemSymbolName_accessibilityDescription(
+                &ns(icon),
+                Some(&ns("TokenTray")),
+            )
+            .as_deref(),
+        );
+        button.setImagePosition(NSCellImagePosition::ImageLeft);
+        if self.tray.pop.isShown() {
+            self.paint(m)
+        }
+    }
+    fn populate(&self, m: Main, menu: &NSMenu) {
+        menu.removeAllItems();
+        let used = used_mode();
+        menu.setAutoenablesItems(false);
+        let sep = || menu.addItem(&NSMenuItem::separatorItem(m));
+        let add = |menu: &NSMenu, title: &str, tag: isize, enabled: bool| {
+            let it = NSMenuItem::new(m);
+            it.setTitle(&ns(title));
+            it.setEnabled(enabled);
+            it.setTag(tag);
+            // Handler lives as long as the app. click: only receives NSMenuItems.
+            if tag >= 0 {
+                unsafe {
+                    it.setTarget(Some(&self.target));
+                    it.setAction(Some(sel!(click:)));
+                }
+            }
+            menu.addItem(&it);
+            it
+        };
+        add(menu, "自动更新已安装的 CLI", 7, !self.manager.running).setState(automatic() as isize);
+        let policies = NSMenu::new(m);
+        policies.setAutoenablesItems(false);
+        let cfg = manager::read(&home().join("Library/Application Support/CLIManager/config.json"))
+            .unwrap_or_default();
+        for (i, _) in &self.found {
+            let (id, name) = TOOLS[*i];
+            if id == "cursor-agent"
+                && find(id)
+                    .and_then(|p| p.canonicalize().ok())
+                    .is_some_and(|p| Some(p) == find("grok").and_then(|p| p.canonicalize().ok()))
+            {
+                continue;
+            }
+            let tool = NSMenu::new(m);
+            tool.setAutoenablesItems(false);
+            let settings = &cfg["tools"][id];
+            let policy = settings["policy"]
+                .as_str()
+                .or(cfg["default_policy"].as_str())
+                .unwrap_or("auto");
+            for (j, (value, title)) in [
+                ("auto", "自动更新"),
+                ("notify", "仅通知"),
+                ("manual", "手动"),
+            ]
+            .iter()
+            .enumerate()
+            {
+                add(
+                    &tool,
+                    title,
+                    200 + (*i * 5 + j) as isize,
+                    !self.manager.running,
+                )
+                .setState((*value == policy) as isize);
+            }
+            let pinned = settings["pin"].is_string();
+            add(
+                &tool,
+                if pinned {
+                    "解除锁定"
+                } else {
+                    "锁定当前版本"
+                },
+                200 + (*i * 5 + if pinned { 4 } else { 3 }) as isize,
+                !self.manager.running,
+            );
+            add(&policies, name, -1, true).setSubmenu(Some(&tool));
+        }
+        add(menu, "更新策略", -1, true).setSubmenu(Some(&policies));
+        add(
+            menu,
+            &clim::summary(),
+            8,
+            clim::receipt()["timestamp"].is_i64(),
+        );
+        sep();
+        add(menu, "显示已用额度", 0, true).setState(used as isize);
+        let sources = NSMenu::new(m);
+        sources.setAutoenablesItems(false);
+        for (i, path) in &self.found {
+            let i = *i;
+            let kind = match i {
+                0 => "本地记录",
+                1 | 2 => "联网查询",
+                _ => "仅显示安装状态",
+            };
+            let it = add(
+                &sources,
+                &format!("{} · {kind}", TOOLS[i].1),
+                TOOL_TAG + i as isize,
+                true,
+            );
+            it.setState(visible(i) as isize);
+            it.setToolTip(Some(&ns(&path.to_string_lossy())));
+        }
+        add(&sources, "每 5 分钟重新扫描，隐藏后停止刷新", -1, false);
+        add(menu, "显示 CLI", -1, !self.found.is_empty()).setSubmenu(Some(&sources));
+        sep();
+        add(menu, "退出 TokenTray", 4, true);
+    }
+}
+fn main() {
+    if let Some(code) = autoreleasepool(|_| clim::entry()) {
+        std::process::exit(code)
+    }
+    if let Some(flag) = std::env::args()
+        .nth(1)
+        .filter(|s| s == "--snapshot" || s == "--all")
+    {
+        println!("{:?}", local());
+        if flag == "--all" {
+            for tool in ["grok", "agy"] {
+                println!("{:?}", query(tool))
+            }
+        }
+        return;
+    }
+    if let Some(flag) = std::env::args()
+        .nth(1)
+        .filter(|s| s == "--list" || s == "--check")
+    {
+        let result = manager::check(flag == "--check");
+        if let Some(e) = result.error {
+            eprintln!("{e}");
+            std::process::exit(1)
+        }
+        for row in result.rows {
+            println!(
+                "{}\t{}\t{}\t{}\t{}",
+                row.name,
+                row.local,
+                row.status,
+                row.policy,
+                row.path.display()
+            );
+        }
+        return;
+    }
+    let m = Main::new().unwrap();
+    let app = autoreleasepool(|_| {
+        let app = NSApplication::sharedApplication(m);
+        app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+        let item = NSStatusBar::systemStatusBar().statusItemWithLength(-1.);
+        let target: Retained<Handler> = unsafe { msg_send![Handler::alloc(m), init] };
+        let status = item.button(m).unwrap();
+        unsafe {
+            status.setTarget(Some(&target));
+            status.setAction(Some(sel!(togglePanel:)));
+        }
+        // NSTimer retains the target and calls tick: on the main run loop.
+        unsafe {
+            let timer: *mut AnyObject = msg_send![objc2::class!(NSTimer),scheduledTimerWithTimeInterval:300.0f64,target:&*target,selector:sel!(tick:),userInfo:std::ptr::null::<AnyObject>(),repeats:true];
+            let _: () = msg_send![timer,setTolerance:15.0f64];
+        }
+        APP.with(|a| {
+            a.set(RefCell::new(State {
+                item,
+                target,
+                found: vec![],
+                reports: Default::default(),
+                pending: Default::default(),
+                active: None,
+                manager: Default::default(),
+                tray: tray::Tray::new(m),
+            }))
+            .ok()
+            .unwrap()
+        });
+        if std::env::args().any(|s| s == "--smoke") {
+            app.finishLaunching();
+            for (_, name) in TOOLS {
+                let symbol = identity(name);
+                assert!(
+                    NSImage::imageWithSystemSymbolName_accessibilityDescription(&ns(symbol), None)
+                        .is_some(),
+                    "{symbol}"
+                );
+            }
+            update(|s| {
+                s.found = scan();
+                if visible(0) {
+                    s.reports[0] = Some(local())
+                }
+            });
+            tray::smoke(m, std::env::args().any(|s| s == "--check-manager"));
+            println!("AppKit menu OK");
+            std::process::exit(0);
+        }
+        refresh();
+
+        app
+    });
+    app.run();
+}
