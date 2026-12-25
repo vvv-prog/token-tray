@@ -1,28 +1,40 @@
 <h1 align="center">TokenTray</h1>
 
 <p align="center">
-  <strong>在 Windows 托盘查看 AI 编程额度、重置时间，管理并更新常用 CLI。</strong><br>
-  8 家额度供应商 · 14 款 CLI · 3 套主题 · 单文件免安装
-</p>
-
-<p align="center">
-  <a href="https://github.com/vvv-prog/token-tray/releases/latest"><img alt="最新正式版" src="https://img.shields.io/github/v/release/vvv-prog/token-tray?style=flat-square&amp;color=2463b4&amp;cacheSeconds=300"></a>
-  <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="总下载次数" src="https://img.shields.io/github/downloads/vvv-prog/token-tray/total?label=downloads&amp;style=flat-square&amp;color=2da44e"></a>
-  <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square">
+  <strong>在 Windows 托盘和 Mac 菜单栏查看 AI 编程额度、重置时间和 CLI 更新。</strong><br>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0"><img alt="Windows v0.2.0" src="https://img.shields.io/badge/Windows-v0.2.0-2563a0?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.1"><img alt="macOS v0.4.1 Preview" src="https://img.shields.io/badge/macOS-v0.4.1%20Preview-566c7f?style=flat-square"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
 </p>
 
-<p align="center">
-  <strong><a href="https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe">↓ 下载 token-tray.exe（Windows x64）</a></strong><br>
-  <a href="https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt">SHA-256</a> ·
-  <a href="https://github.com/vvv-prog/token-tray/releases">所有版本</a> ·
-  <a href="README.md">English</a>
-</p>
+[English](README.md) · [所有版本](https://github.com/vvv-prog/token-tray/releases) · [Mac 安装与构建指南](macos/README.md)
+
+## 下载与版本
+
+| 平台 | 当前版本 | 下载 | 额度与 CLI |
+|---|---|---|---|
+| Windows x64 | [v0.2.0 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 家额度来源，14 款 CLI |
+| macOS · Apple Silicon | [v0.4.1 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.1) | [下载 ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.1/TokenTray-0.4.1-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.1/SHA256SUMS.txt) | 3 家额度来源，检测 15 个命令名 |
+
+Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 请使用上表中的预览版链接。两个版本都使用 Rust 和原生界面，CLI 自动更新默认关闭，可用操作取决于安装渠道。
+
+## macOS 菜单栏
+
+解压后将 TokenTray.app 移到「应用程序」并打开，点击菜单栏图标。当前为简体中文界面，部署目标为 macOS 13。此包使用临时签名，未经 Apple 公证，系统可能阻止打开。也可以[从源码构建](macos/README.md#build-and-verify)。
 
 <p align="center">
-  <strong><a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.0">macOS 0.4.0 预览版 · Apple Silicon</a></strong> · <a href="macos/README.md">安装说明与源码</a><br>
-  <sub>中文界面 · 临时签名，未经 Apple 公证</sub>
+  <img width="45%" alt="Mac 菜单栏中显示模拟的额度和重置时间" src="macos/quotas.png">
+  <img width="45%" alt="Mac CLI 管理页中显示已安装的工具与工具库" src="macos/cli.png"><br>
+  <sub>Mac 原生界面 · 额度为示例数据，版本状态仅供演示</sub>
 </p>
+
+- **剩余额度** 从本地会话读取 Codex 用量和积分。检测到 Grok 或 Antigravity 后，会调用已登录的 CLI 联网查询。可在「••• → 显示 CLI」逐项关闭。[首次启动前关闭联网查询](macos/README.md#what-runs-on-your-mac)
+- **CLI 管理** 首次打开会检查版本。可切换已安装列表与工具库，按工具选择自动、仅通知、手动或锁定版本。命令名可能指向同一个程序。
+- **v0.4.1** 增加中断恢复、按到期时间重试，以及对升级期间上游再次发版的单独提示。退出应用后如需继续检查，请[另行启用后台任务](macos/README.md#optional-background-checks)。
+
+## Windows 系统托盘
+
+以下安装、主题、额度来源和更新说明适用于 Windows。Mac 用户请参阅[独立指南](macos/README.md)。
 
 <p align="center">
   <img width="47%" alt="极简玻璃显示剩余额度和低额度提醒" src="docs/screenshots/glass-zh-CN.png">
@@ -32,7 +44,7 @@
 
 已安装旧版？右键托盘图标，选择 **检查更新**，确认后即可升级至 [v0.2.0](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0)。原有额度设置会保留，CLI 每日自动更新默认关闭。
 
-## 为什么用 TokenTray
+### 为什么用 TokenTray
 
 在 Claude Code、Codex 和 Cursor 之间切换时，点一下托盘图标，就能看哪个工具还有额度、多久后重置，省去逐个打开用量页面的麻烦。
 
@@ -41,7 +53,7 @@
 - **沿用本机登录**　自动识别支持的 CLI 和 IDE 凭据，定期刷新额度。右键即可关闭不需要的供应商。
 - **管理 CLI**　查看已安装版本，单独或批量更新工具。也可选择每日自动检查并更新。
 
-## 首次使用
+### 首次使用
 
 1. 将 [token-tray.exe](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) 保存到固定的可写目录，例如 `%LOCALAPPDATA%\Programs\TokenTray`。无需安装或解压。
 2. 双击运行，在任务栏通知区域找到 TokenTray。若没看到，请展开隐藏的图标。
@@ -60,7 +72,7 @@
 
 </details>
 
-## CLI 管理
+### CLI 管理
 
 点击顶部的 **CLI 管理** 查看已安装工具。可更新的工具排在前面，未安装的工具在 **工具库** 中。按 `Tab` 切换页面，用滚轮或左右方向键翻页。切换页面时窗口大小保持一致。
 
@@ -88,7 +100,7 @@
 
 </details>
 
-## 切换额度显示方式
+### 切换额度显示方式
 
 右键托盘图标，选择 **剩余额度**（默认）或 **已用额度**。卡片、进度条、托盘圆环、悬停提示和通知会同步切换。选择会自动保存，重启后继续生效。
 
@@ -112,13 +124,13 @@
 
 弹窗会按打开时所在显示器的缩放比例调整布局。托盘图标也会适配 Windows 的显示缩放。
 
-## 低额度提醒
+### 低额度提醒
 
 当任一额度的最新读数低于 **10%** 时，托盘图标的圆环右上方会出现一枚暖橙色圆点，悬停可查看偏低的项目。极简玻璃用杏色突出偏低的主额度，Phantom 漫画风用斜切色块标记。周额度与主额度同排时，周额度偏低会单独加下划线。5 小时额度和周额度分别判断，积分、无限额度和过期缓存不触发提醒。
 
 同一轮新增的提醒会合并为一条静音 Windows 通知，点击即可查看详情。程序运行期间，同一家供应商的额度持续偏低时不会重复通知。恢复到 10% 或以上后，再次跌破才会重新提醒。即使系统关闭通知，仍可在托盘和详情卡片中查看警告。
 
-## 支持的供应商
+### 支持的供应商
 
 实际显示的项目取决于套餐和接口返回值。缓存或本地记录可能有延迟。
 
@@ -156,7 +168,7 @@
 
 </details>
 
-## 隐私与设置
+### 隐私与设置
 
 TokenTray 只读取本机凭据，不修改凭据文件。在线查询通过 WinHTTP 向相应供应商发送认证信息，必要时包含账号标识。额度查询不会跟随 HTTP 重定向。WorkBuddy 仅读取本地数据。部分服务使用内部接口，可能随时变化。外部 Antigravity CLI 自行管理网络和文件访问。
 
@@ -164,7 +176,7 @@ TokenTray 只读取本机凭据，不修改凭据文件。在线查询通过 Win
 
 如发现安全问题，请按[安全政策](SECURITY.md#安全漏洞报告)私下报告，避免在公开 Issue 中披露敏感信息。
 
-## TokenTray 升级与回退
+### TokenTray 升级与回退
 
 右键选择 **检查更新**。若发现更高的正式版本，确认一次即可下载、校验、原位替换并自动重启。TokenTray 自身只在你主动检查时查询新版。
 
@@ -190,7 +202,7 @@ TokenTray 只读取本机凭据，不修改凭据文件。在线查询通过 Win
 
 </details>
 
-## 从源码构建
+### 从源码构建
 
 TokenTray 使用 Rust 和原生 Win32、GDI、DWM 编写。Windows x64 版为单个可执行文件，体积小于 1 MiB。
 
@@ -218,4 +230,4 @@ cargo build --release --offline --locked
 
 供应商检测和额度查询参考了 [Codenotch](https://github.com/vinzdg/codenotch)，极简玻璃主题的布局与动效参考了 [Oil UI](https://github.com/oil-oil/oil-ui)。TokenTray 是独立项目。各产品名称归相应权利人所有，提及这些名称不代表获得官方背书。
 
-TokenTray 采用 [MIT + NO CLAUDE License](LICENSE)（`MITNC-1.0`），以源码可用的方式发布。第 2 条将 Anthropic 及该条定义的其他主体排除在授权范围之外。独立用户仍可使用 Claude Code 额度监控功能。再分发时须保留规定的声明和排除条款。第三方依赖沿用各自的许可证，详见[依赖许可声明](THIRD-PARTY-NOTICES.txt)。两份许可文件均嵌入 EXE。升级依赖后，请使用 PowerShell 7 运行 `./.github/notices.ps1 -Write`，核对并提交更新后的声明。
+TokenTray 采用 [MIT + NO CLAUDE License](LICENSE)（`MITNC-1.0`），以源码可用的方式发布。第 2 条将 Anthropic 及该条定义的其他主体排除在授权范围之外。独立用户仍可使用 Claude Code 额度监控功能。再分发时须保留规定的声明和排除条款。第三方依赖沿用各自的许可证，详见 [Windows 声明](THIRD-PARTY-NOTICES.txt) 和 [Mac 声明](macos/THIRD-PARTY-NOTICES.txt)。两份许可文件均嵌入 EXE。升级依赖后，请使用 PowerShell 7 运行 `./.github/notices.ps1 -Write`，核对并提交更新后的声明。

@@ -1,28 +1,40 @@
 <h1 align="center">TokenTray</h1>
 
 <p align="center">
-  <strong>Track AI coding quotas, see reset times and update your CLIs from the Windows system tray.</strong><br>
-  8 quota providers · 14 CLIs · 3 themes · One portable EXE
-</p>
-
-<p align="center">
-  <a href="https://github.com/vvv-prog/token-tray/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/vvv-prog/token-tray?style=flat-square&amp;color=2463b4&amp;cacheSeconds=300"></a>
-  <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/vvv-prog/token-tray/total?label=downloads&amp;style=flat-square&amp;color=2da44e"></a>
-  <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square">
+  <strong>Track AI coding quotas, reset times and CLI updates in the Windows system tray or Mac menu bar.</strong><br>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0"><img alt="Windows v0.2.0" src="https://img.shields.io/badge/Windows-v0.2.0-2563a0?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.1"><img alt="macOS v0.4.1 Preview" src="https://img.shields.io/badge/macOS-v0.4.1%20Preview-566c7f?style=flat-square"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
 </p>
 
-<p align="center">
-  <strong><a href="https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe">↓ Download token-tray.exe for Windows x64</a></strong><br>
-  <a href="https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt">SHA-256</a> ·
-  <a href="https://github.com/vvv-prog/token-tray/releases">All releases</a> ·
-  <a href="README.zh-CN.md">简体中文</a>
-</p>
+[简体中文](README.zh-CN.md) · [All releases](https://github.com/vvv-prog/token-tray/releases) · [Mac setup and build guide](macos/README.md)
+
+## Downloads
+
+| Platform | Current version | Download | Coverage |
+|---|---|---|---|
+| Windows x64 | [v0.2.0 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 quota providers, 14 CLIs |
+| macOS · Apple Silicon | [v0.4.1 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.1) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.1/TokenTray-0.4.1-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.1/SHA256SUMS.txt) | 3 quota providers, 15 command names |
+
+Windows and macOS ship separately. GitHub’s **Latest** points to Windows stable. Use the Mac preview link above for Apple Silicon. Both apps use Rust and native controls. Automatic CLI updates are opt-in and depend on the installation channel.
+
+## macOS menu bar
+
+Extract the ZIP, move TokenTray.app to Applications and open it. Click the menu bar icon. The interface is in Simplified Chinese and the deployment target is macOS 13. This preview has an ad hoc signature and no Apple notarization. macOS may block it. You can also [build from source](macos/README.md#build-and-verify).
 
 <p align="center">
-  <strong><a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.0">macOS 0.4.0 preview · Apple Silicon</a></strong> · <a href="macos/README.md">Setup and source</a><br>
-  <sub>Chinese interface · Ad hoc signed, not notarized</sub>
+  <img width="45%" alt="Sample quota windows and reset times in the Mac menu bar" src="macos/quotas.png">
+  <img width="45%" alt="Installed tools and the CLI catalog on macOS" src="macos/cli.png"><br>
+  <sub>Native Mac views · Sample quotas and illustrative version status</sub>
 </p>
+
+- **Quotas** read local Codex session records and credits. Detected Grok and Antigravity CLIs can use existing sign-ins for online quota checks from first launch. [Disable queries before opening](macos/README.md#what-runs-on-your-mac) or use **••• → 显示 CLI**.
+- **CLI 管理** checks versions on first visit. Browse installed tools and the catalog, then choose automatic updates, notifications, manual updates or a version hold. Multiple command names may share one program.
+- **v0.4.1** adds interrupted-install recovery, deadline-based retries and separate reporting when a newer upstream release appears during installation. [Background checks after quitting](macos/README.md#optional-background-checks) require separate setup.
+
+## Windows system tray
+
+The setup, themes, providers and updater described below apply to Windows. For macOS, see the [Mac guide](macos/README.md).
 
 <p align="center">
   <img width="47%" alt="Remaining quotas and low quota alerts in Glass" src="docs/screenshots/glass-en.png">
@@ -32,7 +44,7 @@
 
 Already using TokenTray? Right-click the tray icon and choose **Check for updates** to upgrade to [v0.2.0](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0). Your quota settings carry over. Daily CLI updates are off by default.
 
-## Why TokenTray?
+### Why TokenTray?
 
 Switching between Claude Code, Codex and Cursor? Click the tray icon to see which tool still has quota and when it resets, without opening each usage page.
 
@@ -41,7 +53,7 @@ Switching between Claude Code, Codex and Cursor? Click the tray icon to see whic
 - **Use your existing sign-ins.** TokenTray detects supported CLI and IDE credentials and refreshes usage automatically. Right-click to turn off providers you don’t use.
 - **Keep CLIs up to date.** Check installed versions, update individual tools or a batch, or opt in to daily updates.
 
-## First run
+### First run
 
 1. Save [token-tray.exe](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) in a writable folder such as `%LOCALAPPDATA%\Programs\TokenTray`. No setup or extraction is needed.
 2. Double-click the file. Look for TokenTray in the system tray, including the hidden icons menu.
@@ -60,7 +72,7 @@ Glass uses a translucent dark panel. Light Glass uses warm whites and muted gree
 
 </details>
 
-## CLI manager
+### CLI manager
 
 Open **CLI** to see installed tools, with available updates first. **Catalog** lists tools you can add. Switch tabs with `Tab` and turn pages with the mouse wheel or arrow keys. Both tabs share the same window size.
 
@@ -88,7 +100,7 @@ Open **CLI** to see installed tools, with available updates first. **Catalog** l
 
 </details>
 
-## Switch between remaining and used quota
+### Switch between remaining and used quota
 
 Right-click the tray icon and select **Remaining** (default) or **Used**. The panel, progress bars, tray ring, tooltip and notifications follow your choice. TokenTray remembers it across restarts.
 
@@ -112,13 +124,13 @@ For example, 9.8% remaining becomes 90.2% used. Colors and alerts still reflect 
 
 The panel scales for the display where you open it. The tray icon also adapts to Windows display scaling.
 
-## Low quota alerts
+### Low quota alerts
 
 When a current reading drops **below 10%**, a small amber dot appears on the tray ring. Hover to see the lowest reading for each affected provider. Glass highlights a low primary reading in apricot. Phantom Comic uses a slanted badge. When a weekly limit shares a row with the primary limit, an underline marks a low weekly reading. Five-hour and weekly limits are checked separately. Credit balances, unlimited plans and stale data do not trigger alerts.
 
 TokenTray groups new alerts from each refresh into one silent Windows notification. Click it to open the details panel. During a session, a provider triggers another notification only after its readings recover to at least 10% and drop again. The tray and panel warnings remain visible even if Windows suppresses notifications.
 
-## Providers
+### Providers
 
 Available counters depend on your plan and the response. Cached or local data may be out of date.
 
@@ -156,7 +168,7 @@ Available counters depend on your plan and the response. Cached or local data ma
 
 </details>
 
-## Privacy and settings
+### Privacy and settings
 
 TokenTray reads credentials without editing them. Online checks send authentication data, including account identifiers where required, to provider services via WinHTTP. Quota requests never follow redirects. WorkBuddy is local only. Some interfaces are internal and may change. The external Antigravity CLI manages its own network and file access.
 
@@ -164,7 +176,7 @@ Theme, language, quota display mode and disabled providers are saved in `%APPDAT
 
 Please follow the [security policy](SECURITY.md#reporting-a-vulnerability) to report vulnerabilities privately.
 
-## TokenTray updates and rollback
+### TokenTray updates and rollback
 
 Right-click **Check for updates**. If a newer stable release is available, confirm once to download, verify, replace the executable in place and restart. TokenTray itself only checks for updates on request.
 
@@ -190,7 +202,7 @@ Settings live outside the program folder. No credentials need to be copied. To r
 
 </details>
 
-## Build
+### Build
 
 TokenTray uses Rust and native Win32, GDI and DWM. The Windows x64 build is a single executable under 1 MiB.
 
@@ -218,4 +230,4 @@ Thanks to everyone who helps improve TokenTray through code, testing, documentat
 
 Provider discovery and quota queries draw on [Codenotch](https://github.com/vinzdg/codenotch). The Glass layout and animation were inspired by [Oil UI](https://github.com/oil-oil/oil-ui). TokenTray is an independent project. Product names belong to their respective owners and do not imply endorsement.
 
-TokenTray is source-available under the [MIT + NO CLAUDE License](LICENSE) (`MITNC-1.0`). Section 2 excludes Anthropic and the other parties defined there. Independent users can still monitor Claude Code quotas. Redistributors must preserve the required notices and exclusions. Third-party dependencies retain their [original licenses](THIRD-PARTY-NOTICES.txt). The executable embeds both license files. After changing dependencies, run `./.github/notices.ps1 -Write` in PowerShell 7, review the notices and commit them.
+TokenTray is source-available under the [MIT + NO CLAUDE License](LICENSE) (`MITNC-1.0`). Section 2 excludes Anthropic and the other parties defined there. Independent users can still monitor Claude Code quotas. Redistributors must preserve the required notices and exclusions. See the third-party notices for [Windows](THIRD-PARTY-NOTICES.txt) and [macOS](macos/THIRD-PARTY-NOTICES.txt). The executable embeds both license files. After changing dependencies, run `./.github/notices.ps1 -Write` in PowerShell 7, review the notices and commit them.

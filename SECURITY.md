@@ -6,11 +6,15 @@ If you suspect TokenTray has exposed credentials, contacted an unexpected host o
 
 1. On GitHub, open **Security → Report a vulnerability** if available. See [GitHub’s private reporting guide](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability).
 2. If the button is missing, open an issue asking for a private reporting channel. **Leave out all vulnerability details** until you have a private channel.
-3. In the private report, include the release or commit, Windows version, affected provider, expected and observed behavior, and minimal steps using dummy data. Coordinate disclosure with the maintainer.
+3. In the private report, include the release or commit, operating system and version, affected provider, expected and observed behavior, and minimal steps using dummy data. Coordinate disclosure with the maintainer.
 
 Never attach real tokens, authorization headers, cookies, account IDs, credential files, session logs, databases or memory dumps. Check screenshots and paths for identifying information. If a secret has already been exposed, revoke or rotate it through the provider and invalidate affected sessions.
 
-## What to expect
+## macOS preview
+
+The Apple Silicon ZIP is ad hoc signed without notarization. Verify the published checksum and review the [Mac privacy and update guide](macos/README.md) before launching. Only use trusted local CLI installations. Quota checks can run immediately. Automatic CLI updates and background registration are separate choices. If interrupted recovery detects changed files, preserve the journal and report the issue privately.
+
+## Windows
 
 - Please identify the affected version even if it is an older build. Before the first release, include the commit hash. There is no guaranteed response time or backport schedule.
 - All providers are enabled by default. See the [privacy and settings guide](README.md#privacy-and-settings) to disable a provider **before first launch**. A running request can finish after you disable a provider.
@@ -25,11 +29,15 @@ Never attach real tokens, authorization headers, cookies, account IDs, credentia
 
 1. 若 GitHub 仓库已启用私密报告，请选择 **Security → Report a vulnerability**。
 2. 若没有该按钮，可在 Issue 中仅询问私密联系方式。**请勿公开漏洞细节或复现步骤。**
-3. 私下报告时请注明发布版本或提交哈希、Windows 版本、受影响的供应商、预期与实际行为，并尽量使用虚构数据提供最简复现步骤。请与维护者协调公开时间。
+3. 私下报告时请注明发布版本或提交哈希、操作系统及版本、受影响的供应商、预期与实际行为，并尽量使用虚构数据提供最简复现步骤。请与维护者协调公开时间。
 
 即使私下报告，也请勿附上真实令牌、认证请求头、Cookie、账号 ID、凭据文件、会话日志、数据库或内存转储。请检查截图和路径中的个人信息。若凭据已经泄露，请及时在供应商端撤销或更换凭据，并注销受影响的会话。
 
-## 使用注意事项
+## macOS 预览版
+
+Apple Silicon 安装包使用临时签名，未经公证。请先核对校验值，阅读 [Mac 隐私与更新说明](macos/README.md)，确认本机 CLI 来源可信。启动时可能发起额度查询。自动更新与后台任务注册均需单独开启。恢复过程中若提示文件已被修改，请保留恢复目录并私下报告。
+
+## Windows 使用注意事项
 
 - 打开 CLI 管理页时会执行本机命令，请先核对 PATH、自定义工具及软件源。符合条件的内置工具更新无需二次确认。每日自动更新默认关闭。包管理器和工具自带的更新程序按各自的网络和安装策略运行，不适用 TokenTray 自身的回退机制。
 
