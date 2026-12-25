@@ -130,9 +130,101 @@ fn output(m: &Manager, args: &[String]) -> i32 {
 pub fn receipt() -> Value {
     manager::read(&dir().join("tokentray-auto.json")).unwrap_or_default()
 }
+const RETRY: i64 = 1800;
+const NORMAL: i64 = 21600;
+const REQUEST: &str = "tokentray-request";
+fn requested() -> bool {
+    dir().join(REQUEST).is_file()
+}
+pub fn request() -> std::io::Result<()> {
+    fs::create_dir_all(dir())?;
+    match fs::OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .mode(0o600)
+        .open(dir().join(REQUEST))
+    {
+        Ok(file) => file.sync_all(),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && requested() => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+pub fn cancel_request() {
+    let _ = fs::remove_file(dir().join(REQUEST));
+}
+
+// A wake a few seconds before the deadline must not cost another 30 minutes.
+// Use the recorded completion time, including receipts from 0.4.0.
+fn retry_delay_at(d: &Value, at: i64) -> Option<u64> {
+    let next = d["next"].as_i64()?;
+    let finished = d["timestamp"].as_i64()?;
+    (next.checked_sub(finished) == Some(RETRY) && next > at && at >= finished)
+        .then(|| (next - at) as u64)
+}
+pub fn retry_delay() -> Option<u64> {
+    retry_delay_at(&receipt(), now())
+}
+fn due_at(d: &Value, at: i64) -> bool {
+    let next = d["next"].as_i64().unwrap_or_default();
+    next <= at || next > at.saturating_add(NORMAL + 60)
+}
 pub fn due() -> bool {
-    let t = receipt()["next"].as_i64().unwrap_or_default();
-    t <= now() || t > now() + 21660
+    requested() || due_at(&receipt(), now())
+}
+
+// The optional LaunchAgent wakes twice per hour. Sleep only on a pending
+// retry and never with the update lock held. Re-check after sleep/wake.
+fn background() -> i32 {
+    if !crate::automatic() {
+        return 0;
+    }
+    if !requested() {
+        if let Some(delay) = retry_delay() {
+            std::thread::sleep(std::time::Duration::from_secs(delay));
+        }
+    }
+    for pass in 0..=3 {
+        let result = scheduled(false);
+        if result != 3 || pass == 3 || jobs::legacy() || crate::releases::has_pending() {
+            return result;
+        }
+        std::thread::sleep(std::time::Duration::from_secs(10));
+    }
+    3
+}
+
+fn report(m: &Manager, msg: &str) -> (bool, String) {
+    let failed = m.rows.iter().filter(|r| state(r) == "failed").count();
+    let pending = m.rows.iter().filter(|r| r.update).count();
+    let current = m.rows.iter().filter(|r| r.status == "已是最新").count();
+    if let Some(error) = m.error {
+        return (true, format!("{error} · 30 分钟后复查"));
+    }
+    if let Some(outcome) = &m.outcome {
+        if !outcome.complete() || outcome.unconfirmed > 0 || failed > 0 {
+            let extra = if failed > outcome.unconfirmed {
+                format!(" · {} 项版本未确认", failed - outcome.unconfirmed)
+            } else {
+                String::new()
+            };
+            return (true, format!("{msg}{extra} · 30 分钟后复查"));
+        }
+        // A release published during installation belongs to a new cycle.
+        if outcome.superseded > 0 || pending == 0 {
+            return (false, msg.into());
+        }
+        return (false, format!("{msg} · {pending} 项待处理"));
+    }
+    if failed > 0 {
+        return (true, format!("{failed} 项未确认版本 · 30 分钟后复查"));
+    }
+    if msg.starts_with("已暂停") {
+        return (true, format!("{msg} · 30 分钟后复查"));
+    }
+    if pending > 0 {
+        return (false, format!("{current} 项最新 · {pending} 项待处理"));
+    }
+    (false, format!("{current} 项已是最新"))
 }
 pub fn summary() -> String {
     let d = receipt();
@@ -153,41 +245,30 @@ pub fn scheduled(force: bool) -> i32 {
         eprintln!("旧管理器仍在使用，已跳过");
         return 3;
     }
-    let Some(_guard) = jobs::lock() else { return 3 };
+    let Some(_guard) = jobs::lock() else {
+        if crate::releases::has_pending() {
+            eprintln!("存在待恢复安装，无法取得锁或文件已被其他程序修改。保留原文件与备份。");
+        } else {
+            eprintln!("更新锁正忙，本次未执行。");
+        }
+        return 3;
+    };
     if !force && (!crate::automatic() || !due()) {
         return 0;
     }
+    cancel_request();
     let mut actions = Vec::new();
     let (m, msg) = jobs::locked(None, |s| {
         println!("{s}");
         actions.push(s)
     });
-    let retry = m.error.is_some()
-        || m.rows.iter().any(|r| {
-            state(r) == "failed"
-                || (r.update
-                    && manager::allowed(r.name, true)
-                    && jobs::plan(r.name, Some(r)).is_some())
-        })
-        || msg.contains("未变")
-        || msg.contains("暂停");
+    let (retry, message) = report(&m, &msg);
     let mut doc = document(&m, false);
+    if let Some(o) = &m.outcome {
+        doc["verification"] = json!({"planned":o.attempted,"reached":o.reached,"newer_available":o.superseded,"upstream_unconfirmed":o.unconfirmed});
+    }
     let t = now();
-    let next = t + if retry { 1800 } else { 21600 };
-    let current = m.rows.iter().filter(|r| r.status == "已是最新").count();
-    let pending = m.rows.iter().filter(|r| r.update).count();
-    let failed = m.rows.iter().filter(|r| state(r) == "failed").count();
-    let message = if failed > 0 {
-        format!("{failed} 项未确认版本 · 30 分钟后复查")
-    } else if retry {
-        format!("{} · 30 分钟后复查", m.error.unwrap_or(&msg))
-    } else if pending > 0 {
-        format!("{current} 项最新 · {pending} 项待处理")
-    } else if msg.starts_with("已完成") {
-        msg
-    } else {
-        format!("{current} 项已是最新")
-    };
+    let next = t + if retry { RETRY } else { NORMAL };
     doc["timestamp"] = json!(t);
     doc["message"] = json!(message);
     doc["next"] = json!(next);
@@ -255,7 +336,7 @@ pub fn entry() -> Option<i32> {
     let exe = std::env::args().next().unwrap_or_default();
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args == ["--scheduled-check"] {
-        return Some(scheduled(false));
+        return Some(background());
     }
     if std::path::Path::new(&exe)
         .file_name()
@@ -299,4 +380,50 @@ pub fn entry() -> Option<i32> {
             }
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn early_wakes_use_remaining_delay_not_another_period() {
+        let failure = json!({"timestamp":10_000,"next":11_800});
+        for seconds in 1..=1800 {
+            let at = 11_800 - seconds;
+            assert!(!due_at(&failure, at));
+            assert_eq!(retry_delay_at(&failure, at), Some(seconds as u64));
+        }
+        assert!(due_at(&failure, 11800));
+        assert_eq!(retry_delay_at(&failure, 11800), None);
+        assert_eq!(
+            retry_delay_at(&json!({"timestamp":0,"next":21600}), 21599),
+            None
+        );
+        assert!(due_at(&failure, 11801));
+    }
+    #[test]
+    fn target_reached_and_upstream_moved_is_not_a_failed_install() {
+        let mut m = Manager {
+            outcome: Some(jobs::Outcome {
+                attempted: 1,
+                reached: 1,
+                superseded: 1,
+                unconfirmed: 0,
+            }),
+            ..Default::default()
+        };
+        assert_eq!(
+            report(&m, "target reached, newer available"),
+            (false, "target reached, newer available".into())
+        );
+        let o = m.outcome.as_mut().unwrap();
+        o.superseded = 0;
+        o.unconfirmed = 1;
+        let (retry, text) = report(&m, "target reached, offline");
+        assert!(retry && text.contains("target reached"));
+        let o = m.outcome.as_mut().unwrap();
+        o.unconfirmed = 0;
+        o.reached = 0;
+        assert!(report(&m, "skipped").0);
+    }
 }

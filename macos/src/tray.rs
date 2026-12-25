@@ -628,6 +628,7 @@ pub fn toggle_auto() {
     if on {
         schedule(true)
     } else {
+        clim::cancel_request();
         update(|_| {})
     }
 }

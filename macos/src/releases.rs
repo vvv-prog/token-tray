@@ -2,7 +2,8 @@
 use crate::data::{capture, home};
 use std::{
     fs::{self, DirBuilder, File},
-    os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt},
+    io::{Read, Write},
+    os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     time::{Duration, Instant},
@@ -21,7 +22,7 @@ fn files(name: &str) -> Option<&'static [&'static str]> {
 
 pub fn supported(name: &str, path: &Path) -> bool {
     let dir = home().join(".local/bin");
-    dir.is_absolute()
+    safe_bin(&dir)
         && path == dir.join(name)
         && files(name).is_some_and(|names| {
             names.iter().all(|n| {
@@ -197,10 +198,12 @@ struct Stage {
 }
 impl Stage {
     fn new(bin: &Path) -> Option<Self> {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let dir = bin.join(format!(
-            ".tokentray-stage-{}-{}",
+            ".tokentray-stage-{}-{}-{}",
             std::process::id(),
-            crate::data::now()
+            crate::data::now(),
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ));
         DirBuilder::new().mode(0o700).create(&dir).ok()?;
         Some(Self {
@@ -217,37 +220,229 @@ impl Drop for Stage {
     }
 }
 
+// A complete stage becomes the journal with a single exclusive rename. Each
+// live binary and its staged counterpart are swapped atomically. Until the
+// directory is retired the only recovery direction is back to the old set.
+const PENDING: &str = ".tokentray-pending-v1";
+
+fn private_dir(path: &Path) -> bool {
+    fs::symlink_metadata(path)
+        .is_ok_and(|m| m.is_dir() && m.uid() == unsafe { libc::geteuid() } && m.mode() & 0o022 == 0)
+}
+fn safe_bin(bin: &Path) -> bool {
+    bin.is_absolute() && bin.parent().is_some_and(private_dir) && private_dir(bin)
+}
+fn rename(src: &Path, dst: &Path, flags: u32) -> bool {
+    use std::{ffi::CString, os::unix::ffi::OsStrExt};
+    let (Ok(a), Ok(b)) = (
+        CString::new(src.as_os_str().as_bytes()),
+        CString::new(dst.as_os_str().as_bytes()),
+    ) else {
+        return false;
+    };
+    // macOS RENAME_EXCL never replaces another journal. RENAME_SWAP cannot
+    // leave a missing live pathname even if the process is killed mid-call.
+    unsafe { libc::renamex_np(a.as_ptr(), b.as_ptr(), flags) == 0 }
+}
+fn sync(path: &Path) -> bool {
+    fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(path)
+        .and_then(|f| f.sync_all())
+        .is_ok()
+}
+fn identity(path: &Path) -> Option<String> {
+    let m = fs::symlink_metadata(path).ok()?;
+    if !m.is_file() || m.uid() != unsafe { libc::geteuid() } || m.mode() & 0o022 != 0 {
+        return None;
+    }
+    Some(format!(
+        "{}:{}:{}:{}:{}:{}",
+        m.dev(),
+        m.ino(),
+        m.mode(),
+        m.len(),
+        m.mtime(),
+        m.mtime_nsec()
+    ))
+}
+// The two retained hard links prevent inode reuse. Recompute the complete
+// receipt from fixed filenames; never interpret a path supplied by a journal.
+fn receipt(stage: &Path, names: &[&str]) -> Option<String> {
+    let mut text = format!("v1 {}\n", names.last()?);
+    for name in names {
+        let old = identity(&stage.join(format!("previous-{name}")))?;
+        let new = identity(&stage.join(format!("next-{name}")))?;
+        if old == new {
+            return None;
+        }
+        text.push_str(&format!("{name} {old} {new}\n"));
+    }
+    Some(text)
+}
+
+fn journal(bin: &Path) -> Option<&'static [&'static str]> {
+    let dir = bin.join(PENDING);
+    if !safe_bin(bin) || !private_dir(&dir) || fs::symlink_metadata(&dir).ok()?.mode() & 0o077 != 0
+    {
+        return None;
+    }
+    let path = dir.join("receipt");
+    identity(&path)?;
+    let f = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+        .ok()?;
+    if f.metadata().ok()?.len() > 2048 {
+        return None;
+    }
+    let mut text = String::new();
+    f.take(2049).read_to_string(&mut text).ok()?;
+    let names = files(text.lines().next()?.strip_prefix("v1 ")?)?;
+    (receipt(&dir, names)? == text).then_some(names)
+}
+
+// Unknown live or staged files could be an external upgrade. Leave both
+// untouched and keep all backup links for manual reconciliation.
+fn exchanged(bin: &Path, name: &str) -> Option<bool> {
+    let dir = bin.join(PENDING);
+    let old = identity(&dir.join(format!("previous-{name}")))?;
+    let new = identity(&dir.join(format!("next-{name}")))?;
+    let live = identity(&bin.join(name))?;
+    let staged = identity(&dir.join(name))?;
+    if live == old && staged == new {
+        Some(false)
+    } else if live == new && staged == old {
+        Some(true)
+    } else {
+        None
+    }
+}
+fn exchange(bin: &Path, name: &str, to_new: bool) -> bool {
+    let dir = bin.join(PENDING);
+    if exchanged(bin, name) != Some(!to_new)
+        || !rename(&dir.join(name), &bin.join(name), libc::RENAME_SWAP)
+    {
+        return false;
+    }
+    #[cfg(test)]
+    if std::env::var("TT_TRANSACTION_EXIT").ok().as_deref()
+        == Some(if to_new { "replace" } else { "restore" })
+    {
+        std::process::exit(81)
+    }
+    exchanged(bin, name) == Some(to_new) && sync(&dir) && sync(bin)
+}
+
+fn retire(bin: &Path, names: &[&str], committed: bool) -> bool {
+    let dir = bin.join(PENDING);
+    if journal(bin) != Some(names)
+        || !names.iter().all(|n| exchanged(bin, n) == Some(committed))
+        || !sync(bin)
+    {
+        return false;
+    }
+    let done = bin.join(format!(
+        ".tokentray-done-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+    ));
+    if !rename(&dir, &done, libc::RENAME_EXCL) {
+        return false;
+    }
+    // Do not destroy recovery information until the retirement is durable.
+    if sync(bin) {
+        for n in names {
+            for prefix in ["", "previous-", "next-"] {
+                let _ = fs::remove_file(done.join(format!("{prefix}{n}")));
+            }
+        }
+        let _ = fs::remove_file(done.join("receipt"));
+        let _ = fs::remove_file(done.join("release.tar.gz"));
+        let _ = fs::remove_dir(done);
+    }
+    true
+}
+
+fn rollback(bin: &Path) -> bool {
+    let Some(names) = journal(bin) else {
+        return false;
+    };
+    if names.iter().any(|n| exchanged(bin, n).is_none()) {
+        return false;
+    }
+    for n in names.iter().rev() {
+        match exchanged(bin, n) {
+            Some(false) => continue,
+            Some(true) if exchange(bin, n, false) => (),
+            _ => return false,
+        }
+    }
+    retire(bin, names, false)
+}
+
+pub(crate) fn has_pending() -> bool {
+    let bin = home().join(".local/bin");
+    !matches!(fs::symlink_metadata(bin.join(PENDING)),Err(e) if e.kind()==std::io::ErrorKind::NotFound)
+}
+/// Caller holds clim.lock. Corrupt or conflicting transactions fail closed.
+pub(crate) fn recover_pending() -> bool {
+    !has_pending() || rollback(&home().join(".local/bin"))
+}
+
 fn commit(bin: &Path, stage: &mut Stage, names: &[&str], verify: impl FnOnce() -> bool) -> bool {
-    let old = |n: &str| stage.dir.join(format!("previous-{n}"));
+    if !safe_bin(bin) || !private_dir(&stage.dir) {
+        return false;
+    }
     for n in names {
-        if fs::hard_link(bin.join(n), old(n)).is_err() {
+        let live = bin.join(n);
+        let next = stage.dir.join(n);
+        if identity(&live).is_none()
+            || identity(&next).is_none()
+            || fs::hard_link(&live, stage.dir.join(format!("previous-{n}"))).is_err()
+            || fs::hard_link(&next, stage.dir.join(format!("next-{n}"))).is_err()
+            || !sync(&live)
+            || !sync(&next)
+        {
             return false;
         }
     }
-    let mut done = 0;
-    for n in names {
-        if fs::rename(stage.dir.join(n), bin.join(n)).is_err() {
-            break;
-        }
-        done += 1;
+    let Some(text) = receipt(&stage.dir, names) else {
+        return false;
+    };
+    let written = File::create_new(stage.dir.join("receipt")).and_then(|mut f| {
+        f.write_all(text.as_bytes())?;
+        f.sync_all()
+    });
+    if written.is_err()
+        || !sync(&stage.dir)
+        || !rename(&stage.dir, &bin.join(PENDING), libc::RENAME_EXCL)
+    {
+        return false;
     }
-    if done == names.len() && verify() {
+    stage.preserve = true;
+    if sync(bin)
+        && journal(bin) == Some(names)
+        && names.iter().all(|n| exchange(bin, n, true))
+        && verify()
+        && retire(bin, names, true)
+    {
         return true;
     }
-    for n in names[..done].iter().rev() {
-        if fs::rename(old(n), bin.join(n)).is_err() {
-            stage.preserve = true
-        }
-    }
+    rollback(bin);
     false
 }
-
 fn apply(name: &str, target: &str, path: &Path) -> Option<bool> {
     let wanted = version(target)?;
     let bin = path.parent()?;
     let names = files(name)?;
     let valid = |base: &Path| name != "codex" || names.iter().all(|n| signed(&base.join(n), n));
-    if !supported(name, path) || !valid(bin) {
+    if !recover_pending() || !safe_bin(bin) || !supported(name, path) || !valid(bin) {
         return None;
     }
     let before = current(path, name)?;
@@ -314,6 +509,94 @@ mod tests {
             for n in CODEX {
                 assert_eq!(fs::read_to_string(bin.join(n)).unwrap(), "old")
             }
+        }
+    }
+
+    #[test]
+    fn interrupted_install() {
+        use std::os::unix::fs::symlink;
+        if let Ok(action) = std::env::var("TT_TRANSACTION_CASE") {
+            let root = home();
+            assert!(root.starts_with(std::env::temp_dir()));
+            assert!(root
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with(".tokentray-stage-"));
+            let bin = root.join(".local/bin");
+            if action == "replace" {
+                let mut stage = Stage::new(&bin).unwrap();
+                for n in CODEX {
+                    fs::write(stage.dir.join(n), format!("new-{n}")).unwrap()
+                }
+                assert!(commit(&bin, &mut stage, CODEX, || true));
+            } else {
+                assert!(has_pending());
+                assert!(recover_pending());
+            }
+            panic!("process did not exit at injected interruption")
+        }
+        let tmp = Stage::new(&std::env::temp_dir()).unwrap();
+        let bin = tmp.dir.join(".local/bin");
+        fs::create_dir_all(&bin).unwrap();
+        for n in CODEX {
+            fs::write(bin.join(n), format!("old-{n}")).unwrap()
+        }
+        let child = |action: &str| {
+            let status = Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "releases::tests::interrupted_install"])
+                .env("HOME", &tmp.dir)
+                .env("TT_TRANSACTION_CASE", action)
+                .env("TT_TRANSACTION_EXIT", action)
+                .status()
+                .unwrap();
+            assert_eq!(status.code(), Some(81));
+        };
+        child("replace");
+        let host = bin.join(CODEX[0]);
+        let cli = bin.join(CODEX[1]);
+        assert_eq!(
+            fs::read_to_string(&host).unwrap(),
+            "new-codex-code-mode-host"
+        );
+        assert_eq!(fs::read_to_string(&cli).unwrap(), "old-codex");
+        child("restore"); // exit after the first undo but before journal retirement
+        assert!(rollback(&bin));
+        for n in CODEX {
+            assert_eq!(fs::read_to_string(bin.join(n)).unwrap(), format!("old-{n}"))
+        }
+        assert!(!bin.join(PENDING).exists());
+
+        child("replace");
+        // A different inode indicates an external update. Check every file
+        // before rollback, so even the unaffected companion remains intact.
+        fs::rename(&cli, bin.join("saved")).unwrap();
+        fs::write(&cli, "external").unwrap();
+        assert!(!rollback(&bin));
+        assert_eq!(fs::read_to_string(&cli).unwrap(), "external");
+        assert_eq!(
+            fs::read_to_string(&host).unwrap(),
+            "new-codex-code-mode-host"
+        );
+        fs::remove_file(&cli).unwrap();
+        symlink(bin.join("saved"), &cli).unwrap();
+        assert!(!rollback(&bin));
+        assert!(cli.is_symlink());
+        fs::rename(bin.join("saved"), &cli).unwrap();
+        let old = bin.join(PENDING).join("previous-codex-code-mode-host");
+        fs::rename(&old, bin.join("old")).unwrap();
+        symlink(bin.join("old"), &old).unwrap();
+        assert!(!rollback(&bin));
+        fs::rename(bin.join("old"), &old).unwrap();
+        assert!(rollback(&bin));
+        let mut stage = Stage::new(&bin).unwrap();
+        for n in CODEX {
+            fs::write(stage.dir.join(n), "final").unwrap()
+        }
+        assert!(commit(&bin, &mut stage, CODEX, || true));
+        assert!(!bin.join(PENDING).exists());
+        for n in CODEX {
+            assert_eq!(fs::read_to_string(bin.join(n)).unwrap(), "final")
         }
     }
 }

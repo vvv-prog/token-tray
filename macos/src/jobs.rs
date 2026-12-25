@@ -215,7 +215,8 @@ pub fn homepage(name: &str) -> &'static str {
 pub(crate) fn lock() -> Option<crate::settings::Guard> {
     let dir = home().join("Library/Application Support/CLIManager");
     fs::create_dir_all(&dir).ok()?;
-    crate::settings::lock(&dir.join("clim.lock")).ok()
+    let guard = crate::settings::lock(&dir.join("clim.lock")).ok()?;
+    crate::releases::recover_pending().then_some(guard)
 }
 fn signed_agy(path: &Path) -> bool {
     if path != home().join(".local/bin/agy") || path.is_symlink() {
@@ -296,9 +297,61 @@ fn execute(job: &Job) -> bool {
         }
     }
 }
+// The release feed is mutable. Verify the target captured before execution
+// independently of whether the *next* check already sees another release.
+#[derive(Debug, Eq, PartialEq)]
+enum Verified {
+    Complete,
+    NewRelease,
+    FeedUnavailable,
+}
+
+fn verify(job: &Job, row: &Row) -> Option<Verified> {
+    if row.name != job.name
+        || row.local.is_empty()
+        || (!job.install && !manager::newer(&row.local, &job.before))
+        || (job.name == "agy" && !signed_agy(&row.path))
+    {
+        return None;
+    }
+    if job.install || job.manual {
+        return Some(Verified::Complete);
+    }
+    let target = job.target.as_deref()?;
+    if row.local != target && !manager::newer(&row.local, target) {
+        return None;
+    }
+    Some(match row.latest.as_deref() {
+        Some(latest) if manager::newer(latest, &row.local) => Verified::NewRelease,
+        Some(latest) if latest == row.local || manager::newer(&row.local, latest) => {
+            Verified::Complete
+        }
+        _ if row.status == "检查失败" => Verified::FeedUnavailable,
+        _ => return None, // e.g. unverified ego-browser install path
+    })
+}
+
+#[derive(Debug, Default)]
+pub struct Outcome {
+    pub attempted: usize,
+    pub reached: usize,
+    pub superseded: usize,
+    pub unconfirmed: usize,
+}
+impl Outcome {
+    pub fn complete(&self) -> bool {
+        self.reached == self.attempted
+    }
+}
 pub fn run(request: Option<Vec<Job>>, progress: impl Fn(String)) -> (Manager, String) {
     let Some(_guard) = lock() else {
-        return (manager::check(false), "其他管理器正忙，未执行".into());
+        return (
+            Manager {
+                error: Some("更新正在进行或恢复未完成"),
+                ..Default::default()
+            },
+            "更新锁或恢复检查未通过，未执行".into(),
+        );
     };
     locked(request, progress)
 }
@@ -341,36 +394,42 @@ pub(crate) fn locked(
         }
     }
     progress("正在复查安装结果…".into());
-    let result = manager::check(true);
-    let count = completed
-        .iter()
-        .filter(|job| {
-            result.rows.iter().any(|r| {
-                r.name == job.name
-                    && !r.local.is_empty()
-                    && (job.install || manager::newer(&r.local, &job.before))
-                    && (job.install
-                        || job.manual
-                        || (r.latest.as_deref() == Some(&r.local)
-                            && job
-                                .target
-                                .as_ref()
-                                .is_some_and(|v| v == &r.local || manager::newer(&r.local, v))))
-                    && (job.name != "agy" || signed_agy(&r.path))
-            })
-        })
-        .count();
-    (
-        result,
-        if count == jobs.len() {
-            format!("已完成并核验 {count} 项")
-        } else {
-            format!(
-                "已核验 {count}/{} 项 · 其余失败、跳过或版本未变",
-                jobs.len()
-            )
-        },
-    )
+    let mut result = manager::check(true);
+    let mut count = 0;
+    let mut newer = 0;
+    let mut unavailable = 0;
+    for job in completed {
+        let Some(verified) = result.rows.iter().find_map(|r| verify(job, r)) else {
+            continue;
+        };
+        count += 1;
+        match verified {
+            Verified::Complete => (),
+            Verified::NewRelease => newer += 1,
+            Verified::FeedUnavailable => unavailable += 1,
+        }
+    }
+    let mut msg = if count == jobs.len() {
+        format!("已完成并核验 {count} 项")
+    } else {
+        format!(
+            "已核验 {count}/{} 项 · 其余未达目标、失败或跳过",
+            jobs.len()
+        )
+    };
+    if newer > 0 {
+        msg.push_str(&format!(" · {newer} 项上游又有新版"));
+    }
+    if unavailable > 0 {
+        msg.push_str(&format!(" · {unavailable} 项上游未确认"));
+    }
+    result.outcome = Some(Outcome {
+        attempted: jobs.len(),
+        reached: count,
+        superseded: newer,
+        unconfirmed: unavailable,
+    });
+    (result, msg)
 }
 
 #[cfg(test)]
@@ -427,6 +486,12 @@ mod tests {
         assert_eq!(list.len(), 2);
         let lockfile = lock().unwrap();
         assert!(lock().is_none());
+        crate::clim::request().unwrap();
+        crate::clim::request().unwrap();
+        assert_eq!(crate::clim::scheduled(true), 3);
+        assert!(root
+            .join("Library/Application Support/CLIManager/tokentray-request")
+            .is_file());
         drop(lockfile);
         let config = root.join("Library/Application Support/CLIManager/config.json");
         fs::write(
@@ -455,6 +520,47 @@ mod tests {
         let (_, msg) = run(Some(vec![plan("aider", None).unwrap()]), |_| {});
         assert!(msg.contains("0/1"));
         assert!(plan("gemini-api", None).is_none());
+        // A release race during the updater, not before plan validation.
+        fake(
+            &bin,
+            "grok",
+            r#"if [ "$1" = "--version" ]; then cat "$HOME/grok"; exit; fi
+[ "$1" = update ] || exit 23
+cp "$HOME/grok.installed" "$HOME/grok"
+if [ -f "$HOME/grok.next" ]; then
+    cp "$HOME/grok.next" "$HOME/grok.release"
+else
+    rm "$HOME/grok.release"
+fi"#,
+        );
+        let race = |installed: &str, remote: Option<&str>| {
+            fs::write(root.join("grok"), "1.0.0").unwrap();
+            fs::write(root.join("grok.release"), "2.0.0").unwrap();
+            fs::write(root.join("grok.installed"), installed).unwrap();
+            let next = root.join("grok.next");
+            if let Some(v) = remote {
+                fs::write(next, v).unwrap()
+            } else if next.exists() {
+                fs::remove_file(next).unwrap()
+            }
+            let jobs = batch(&manager::check(true));
+            assert_eq!(jobs.len(), 1);
+            assert_eq!(jobs[0].name, "grok");
+            let (m, msg) = run(Some(jobs), |_| {});
+            (m.rows.into_iter().find(|r| r.name == "grok").unwrap(), msg)
+        };
+        let (row, msg) = race("2.0.0", Some("2.1.0"));
+        assert_eq!(msg, "已完成并核验 1 项 · 1 项上游又有新版");
+        assert!(row.update);
+        assert_eq!(row.latest.as_deref(), Some("2.1.0"));
+        let (row, msg) = race("2.0.0", None);
+        assert_eq!(msg, "已完成并核验 1 项 · 1 项上游未确认");
+        assert_eq!(row.status, "检查失败");
+        let (_, msg) = race("1.9.0", Some("1.9.0"));
+        assert!(msg.contains("0/1") && msg.contains("未达目标"));
+        let (_, msg) = race("1.9.0", None);
+        assert!(msg.contains("0/1"));
+        fs::write(root.join("grok.release"), "1.9.0").unwrap();
         let agents = root.join("Library/LaunchAgents");
         fs::create_dir_all(&agents).unwrap();
         fs::write(agents.join("local.climanager.check.plist"), "fixture").unwrap();
@@ -500,6 +606,9 @@ cp "$HOME/target-version" "$HOME/agy""#,
                 - crate::clim::receipt()["timestamp"].as_i64().unwrap(),
             1800
         );
+        assert!(!root
+            .join("Library/Application Support/CLIManager/tokentray-request")
+            .exists());
         assert!(!root.join("updates").exists());
         fs::write(root.join("agy.release"), "1.6.5").unwrap();
         fs::write(root.join("target-version"), "1.6.4").unwrap();

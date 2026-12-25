@@ -16,6 +16,7 @@ pub struct Manager {
     pub rows: Vec<Row>,
     pub online: bool,
     pub error: Option<&'static str>,
+    pub outcome: Option<crate::jobs::Outcome>,
 }
 pub struct Row {
     pub name: &'static str,
@@ -294,6 +295,12 @@ fn inspect(name: &'static str, path: PathBuf, cfg: &Value, online: bool) -> Row 
     row
 }
 pub fn check(online: bool) -> Manager {
+    if crate::releases::has_pending() && crate::jobs::lock().is_none() {
+        return Manager {
+            error: Some("安装进行中或待恢复，请稍后再试"),
+            ..Default::default()
+        };
+    }
     let path = home().join("Library/Application Support/CLIManager/config.json");
     let cfg = match path.try_exists() {
         Ok(false) => Some(Value::Null),

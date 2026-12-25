@@ -114,8 +114,47 @@ define_class!(
 fn automatic() -> bool {
     NSUserDefaults::standardUserDefaults().boolForKey(&ns("AutomaticCLIUpdates"))
 }
+// One timer per deadline. Periodic quota refreshes may observe the same
+// receipt many times. A changed deadline invalidates earlier callbacks.
+thread_local! {static WAKE: std::cell::Cell<i64> = const {std::cell::Cell::new(0)};}
+fn wake_after(delay: u64) {
+    let at = now().saturating_add(delay as i64);
+    WAKE.with(|next| {
+        if next.get() > 0 && next.get() <= at {
+            return;
+        }
+        let Ok(when) = dispatch2::DispatchTime::try_from(std::time::Duration::from_secs(delay))
+        else {
+            return;
+        };
+        next.set(at);
+        if dispatch2::DispatchQueue::main()
+            .after(when, move || {
+                WAKE.with(|next| {
+                    if next.get() == at {
+                        next.set(0);
+                        schedule(false)
+                    }
+                });
+            })
+            .is_err()
+        {
+            next.set(0)
+        }
+    });
+}
 fn schedule(force: bool) {
-    if !automatic() || std::env::args().any(|s| s == "--smoke") || (!force && !clim::due()) {
+    if !automatic() || std::env::args().any(|s| s == "--smoke") {
+        return;
+    }
+    if force && clim::request().is_err() {
+        update(|s| s.tray.message = "无法保存更新请求，请检查目录权限".into());
+        return;
+    }
+    if !clim::due() {
+        if let Some(wait) = clim::retry_delay() {
+            wake_after(wait)
+        }
         return;
     }
     let start = APP.with(|a| {
@@ -131,23 +170,38 @@ fn schedule(force: bool) {
         true
     });
     if !start {
+        wake_after(15);
         return;
     }
     std::thread::spawn(move || {
-        let code = autoreleasepool(|_| clim::scheduled(force));
+        // Never bypass the second check under clim.lock, even after a UI request.
+        let code = autoreleasepool(|_| clim::scheduled(false));
         dispatch2::DispatchQueue::main().exec_async(move || {
             let mut need_scan = false;
             update(|s| {
                 s.manager.running = false;
                 s.tray.message = if code == 3 {
-                    "管理器正忙，已推迟".into()
+                    if releases::has_pending() {
+                        "安装尚未恢复，已保留备份".into()
+                    } else {
+                        "更新暂不可用，已保留请求".into()
+                    }
                 } else {
                     clim::summary()
                 };
-                s.manager.checked = 0;
-                s.manager.rows.clear();
-                need_scan = s.tray.cli && s.tray.pop.isShown();
+                if code != 3 {
+                    s.manager.checked = 0;
+                    s.manager.rows.clear();
+                    need_scan = s.tray.cli && s.tray.pop.isShown();
+                }
             });
+            if code == 3 {
+                if !jobs::legacy() && !releases::has_pending() {
+                    wake_after(30)
+                }
+            } else if let Some(wait) = clim::retry_delay() {
+                wake_after(wait)
+            }
             if need_scan {
                 start_check(false)
             }
@@ -563,6 +617,11 @@ impl State {
     }
 }
 fn main() {
+    // Recovery also runs for read-only invocations, before spawning CLIs.
+    if releases::has_pending() && jobs::lock().is_none() {
+        eprintln!("TokenTray: pending installation is busy or conflicts with changed files. Backups preserved in ~/.local/bin/.tokentray-pending-v1");
+        std::process::exit(3);
+    }
     if let Some(code) = autoreleasepool(|_| clim::entry()) {
         std::process::exit(code)
     }
