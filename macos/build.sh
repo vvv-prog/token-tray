@@ -12,7 +12,7 @@ if [ -e "$app" ]; then
 fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Info.plist "$app/Contents/"
-cp LICENSE THIRD-PARTY-NOTICES.txt "$app/Contents/Resources/"
+cp LICENSE THIRD-PARTY-NOTICES.txt background.sh "$app/Contents/Resources/"
 install -m 755 "${CARGO_TARGET_DIR:-target}/release/token-tray-mac" "$app/Contents/MacOS/TokenTray"
 plutil -lint "$app/Contents/Info.plist"
 codesign --force --sign - "$app"

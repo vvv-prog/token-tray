@@ -1,6 +1,18 @@
 # TokenTray for macOS
 
-A native Rust and AppKit menu bar utility for Apple Silicon. The interface is in Simplified Chinese. [Download the macOS 0.4.0 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.0) · [Windows](../README.md)
+A native Rust and AppKit menu bar utility for Apple Silicon. The interface is in Simplified Chinese. [Download the macOS 0.4.1 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.1) · [Windows](../README.md)
+
+<p align="center">
+  <img width="45%" src="quotas.png" alt="Mac quota panel with sample usage">
+  <img width="45%" src="cli.png" alt="Mac CLI version manager"><br>
+  <sub>Sample quotas and illustrative versions · 示例额度与版本</sub>
+</p>
+
+## Changes in 0.4.1
+
+- Standalone Codex and Gemini API installs keep a recovery journal beside the executables. An interrupted replacement is rolled back on the next TokenTray launch, CLI invocation or scheduled run. If the files changed externally, automatic recovery stops and preserves the backups. Do not delete `~/.local/bin/.tokentray-pending-v1` while recovery is pending. External package managers handle their own updates.
+- A failed check sets a 30-minute retry deadline. Early wakeups wait for the remaining time without holding the update lock. A competing check rechecks the deadline under the lock. Sleep and offline periods can still delay checks.
+- TokenTray verifies the intended version first. If a newer build appears during installation, the completed update and the next available version are shown separately. An unreachable feed is marked unconfirmed.
 
 ## Getting started
 
@@ -21,12 +33,33 @@ This preview uses an ad hoc signature and has no Apple notarization. macOS may b
 
 ## 简体中文
 
-[下载 Apple Silicon 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.0)。解压后将 TokenTray.app 移到「应用程序」并打开，点击菜单栏图标查看额度或管理 CLI。应用使用临时签名，未经 Apple 公证，系统可能阻止直接打开。也可按下方步骤从源码构建。
+[下载 Apple Silicon 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.1)。解压后将 TokenTray.app 移到「应用程序」并打开，点击菜单栏图标查看额度或管理 CLI。应用使用临时签名，未经 Apple 公证，系统可能阻止直接打开。也可按下方步骤从源码构建。
 
 - 默认读取本机 Codex 近期记录。检测到 Grok 或 Antigravity 后，会调用已登录的 CLI 联网读取额度。请只使用可信安装来源。可从右上角「••• → 显示 CLI」关闭单项查询。
 - 「CLI 管理」首次打开会联网检查版本。可切换「已安装」和「工具库」，查看更新、安装说明和批量更新入口。15 个命令中只有 Codex、Grok 和 Antigravity 提供额度数据。
 - 新安装默认关闭自动更新。开启后，应用运行期间约每 6 小时检查一次，手动检查也可触发更新。可按工具选择自动、仅通知、手动或锁定版本。隐藏额度与更新策略互相独立。
 - 安装包不会添加登录项、创建定时任务、替换终端命令或停用其他管理器。已有 CLI Manager 配置会被复用，请避免重复调度。
+
+**0.4.1 修复**　独立安装的 Codex 和 Gemini API CLI 更新中断后，下次启动、调用命令或运行后台检查时会尝试回退。若文件已被外部修改，将停止并保留备份。失败后按 30 分钟期限复查，提前唤醒时只等待剩余时间。升级期间上游再次发布新版本时，已达成的目标版本和下一次可更新版本分开显示。
+
+## Optional background checks
+
+The ZIP does not register a service on its own. To keep checking after quitting the menu bar app, move it to Applications, enable automatic CLI updates under **•••** and run the helper below. It adds one LaunchAgent for the current user, active while logged in. It checks whether work is due on load and every half hour. An early wake before a retry may wait until its deadline. Existing installations with the same job label need no second registration.
+
+如需在退出菜单栏应用后继续检查，先将应用放到「应用程序」，开启「••• → 自动更新已安装的 CLI」。下方第一行预览配置，第二行注册当前用户的后台检查。任务在登录状态下生效。已有同名后台任务的用户无需重复注册。
+
+```sh
+sh /Applications/TokenTray.app/Contents/Resources/background.sh preview
+sh /Applications/TokenTray.app/Contents/Resources/background.sh install
+```
+
+To remove it, turn off automatic updates, wait for any current job to finish and run the following command before moving the app. If installed under `~/Applications`, adjust all paths accordingly.
+
+移除前请关闭自动更新，等待正在运行的任务结束。安装在用户应用程序目录时，将路径改为 `~/Applications` 下的实际位置。
+
+```sh
+sh /Applications/TokenTray.app/Contents/Resources/background.sh remove
+```
 
 ## Build and verify
 
