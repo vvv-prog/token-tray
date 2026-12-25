@@ -1,8 +1,8 @@
 <h1 align="center">TokenTray</h1>
 
 <p align="center">
-  <strong>轻量的 Windows 托盘工具，集中查看 AI 编程工具的已用额度、剩余额度和重置时间。</strong><br>
-  支持 8 家供应商 · 单文件免安装 · v0.1.3 649.5 KiB
+  <strong>在 Windows 托盘查看 AI 编程额度、重置时间，管理并更新常用 CLI。</strong><br>
+  8 家额度供应商 · 14 款 CLI · 3 套主题 · 单文件免安装
 </p>
 
 <p align="center">
@@ -20,20 +20,21 @@
 </p>
 
 <p align="center">
-  <img width="47%" alt="极简玻璃主题用杏色标出偏低的额度" src="docs/screenshots/glass-zh-CN.png">
-  <img width="47%" alt="Phantom 漫画风显示已用 90.2%" src="docs/screenshots/used-phantom-comic-zh-CN.png"><br>
-  <sub>同一组模拟数据，150% 缩放 · 左侧极简玻璃显示剩余 9.8%，右侧 Phantom 漫画风显示已用 90.2%</sub>
+  <img width="47%" alt="极简玻璃显示剩余额度和低额度提醒" src="docs/screenshots/glass-zh-CN.png">
+  <img width="47%" alt="浅色玻璃显示已安装工具和可用更新" src="docs/screenshots/cli-light-zh-CN.png"><br>
+  <sub>同一个托盘图标，两个页面 · 模拟数据，150% 缩放</sub>
 </p>
 
-已在使用 TokenTray？右键托盘图标，选择 **检查更新**，确认后即可升级到 [v0.1.3](https://github.com/vvv-prog/token-tray/releases/tag/v0.1.3)。
+已安装旧版？右键托盘图标，选择 **检查更新**，确认后即可升级至 [v0.2.0](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0)。原有额度设置会保留，CLI 每日自动更新默认关闭。
 
 ## 为什么用 TokenTray
 
 在 Claude Code、Codex 和 Cursor 之间切换时，点一下托盘图标，就能看哪个工具还有额度、多久后重置，省去逐个打开用量页面的麻烦。
 
-- **集中查看**　同一张卡片显示多家工具的用量。根据供应商提供的数据，还能查看 5 小时和每周额度、Codex 剩余积分等。
+- **集中查看**　在同一面板查看多家工具的用量。根据供应商提供的数据，还能查看 5 小时和每周额度、Codex 剩余积分等。
 - **轻量免安装**　用 Rust 和原生 Win32 绘制界面，无需 WebView2 或 Electron。下载一个 EXE 即可运行，平时收在系统托盘里。
 - **沿用本机登录**　自动识别支持的 CLI 和 IDE 凭据，定期刷新额度。右键即可关闭不需要的供应商。
+- **管理 CLI**　查看已安装版本，单独或批量更新工具。也可选择每日自动检查并更新。
 
 ## 首次使用
 
@@ -41,16 +42,44 @@
 2. 双击运行，在任务栏通知区域找到 TokenTray。若没看到，请展开隐藏的图标。
 3. 左键查看额度详情，右键打开 `模型供应商`，勾选要监控的工具。
 
-**默认启用全部供应商**。程序启动后会检测本机工具和凭据，并行查询已检测到的供应商。每轮查询结束后等待 5 分钟再刷新。需要登录时，请在相应的 CLI 或 IDE 中操作。 如需在首次查询前禁用部分供应商，请先阅读[隐私与设置](#隐私与设置)。
+**默认启用全部供应商**。程序启动后会检测本机工具和凭据，并行查询已检测到的供应商。每轮查询结束后等待 5 分钟再刷新。需要登录时，请在相应的 CLI 或 IDE 中操作。如需在首次查询前禁用部分供应商，请先阅读[隐私与设置](#隐私与设置)。
 
 <details>
 <summary>托盘操作、主题与语言</summary>
 
 - 悬停查看简要汇总。受 Windows 提示长度限制，部分供应商可能显示不全。
 - 左键打开或收起详情卡片，点击卡片外部或按 `Esc` 也可收起。
-- 右键菜单包括 `立即刷新`、`检查更新`、`模型供应商`、`剩余额度`、`已用额度`、`风格: 极简玻璃`、`风格: Phantom 漫画风`、`中文`、`English`、`开机自启` 和 `退出`。供应商选项呈灰色表示程序未检测到该工具或凭据。
+- 右键菜单包括 `立即刷新`、`检查更新`、`模型供应商`、`剩余额度`、`已用额度`、`CLI 管理`、`风格: 极简玻璃`、`风格: 浅色玻璃`、`风格: Phantom 漫画风`、`中文`、`English`、`开机自启` 和 `退出`。供应商选项呈灰色表示程序未检测到该工具或凭据。
 
-极简玻璃采用半透明深色面板。Phantom 漫画风以 Rust 绘制红、黑、白三色斜切图形，采用亚像素抗锯齿。程序根据供应商数量和额度行数自动切换舒展、紧凑和高密度三档布局。首次启动时，若 Windows 用户界面语言为中文则默认显示中文，否则显示英文。实际透明效果取决于 Windows 桌面设置。
+极简玻璃采用半透明深色面板，浅色玻璃采用暖白和灰绿色。Phantom 漫画风以 Rust 绘制红、黑、白三色斜切图形，采用亚像素抗锯齿。程序根据供应商数量和额度行数自动切换舒展、紧凑和高密度三档布局。首次启动时，若 Windows 用户界面语言为中文则默认显示中文，否则显示英文。实际透明效果取决于 Windows 桌面设置。
+
+</details>
+
+## CLI 管理
+
+点击顶部的 **CLI 管理** 查看已安装工具。可更新的工具排在前面，未安装的工具在 **工具库** 中。按 `Tab` 切换页面，用滚轮或左右方向键翻页。切换页面时窗口大小保持一致。
+
+<p align="center">
+  <img width="47%" alt="极简玻璃显示后台更新任务和活动指示条" src="docs/screenshots/cli-progress-zh-CN.png">
+  <img width="47%" alt="Phantom 漫画风的 CLI 管理页" src="docs/screenshots/cli-comic-zh-CN.png"><br>
+  <sub>左侧正在处理第 1 项任务，右侧显示待更新工具 · 版本和额度均为示例</sub>
+</p>
+
+| 操作 | 说明 |
+|---|---|
+| 检查更新 | 在 CLI 页面检查工具版本。首次打开该页面也会扫描。托盘主菜单的同名命令用于升级 TokenTray 本身。 |
+| 更新 / 全部更新 | 对确认有新版、来源和更新命令匹配的内置工具，直接在后台执行。至少两项符合条件时，面板才显示批量按钮。活动条表示正在处理，完成后复查版本。 |
+| 每日自动更新 | 在托盘右键菜单的 **CLI 管理** 中开启。运行期间约每 24 小时检查一次，仅更新符合条件的已安装内置工具，不会安装新工具。 |
+| 安装 / 检查并更新 | 首次安装、自定义命令和无法确认新版的自更新操作需要确认。无法自动处理时可查看原安装渠道。 |
+
+<details>
+<summary>14 款工具、安装渠道和隐私设置</summary>
+
+- **npm** 支持 Gemini CLI、OpenAI Codex CLI、Claude Code、OpenCode、Qwen Code、GitHub Copilot CLI 和 Cline。程序会核对全局目录、包名和启动脚本，跳过 Codex 桌面版内置程序。OpenCode 1.x 和 2.x 沿用各自的包。
+- **Python** 工具 Aider 和 Kimi CLI 需能识别对应的 pip、pipx 或 uv 环境。
+- **原生安装** 包括 Antigravity CLI、Cursor Agent、Goose 和 Grok Build。部分 Claude Code、OpenCode 和 Copilot 安装也提供自更新命令。具体能力取决于本机版本和安装渠道。Gemini API CLI 可检查版本，需手动升级。
+- 版本查询会运行本机命令，按需访问 npm、PyPI、GitHub 和供应商服务。Cursor Agent 的版本号取自 Windows 安装脚本，程序不会执行该脚本。请仅使用可信的 PATH、工具配置和软件源。第三方工具的更新不适用 TokenTray 自身的回退机制。
+- 每日更新设置保存在 `%APPDATA%\token-tray\cli.json`。手动扫描只读载入 `%USERPROFILE%\.aicli-manager\config.json` 中的禁用列表和兼容的自定义工具。独立版 AI CLI Manager 运行时，每日更新会暂停。切换到合并版前，请退出独立版并按需关闭其自启。
 
 </details>
 
@@ -66,6 +95,12 @@
 <p align="center">
   <img width="47%" alt="极简玻璃显示已用额度" src="docs/screenshots/used-glass-zh-CN.png">
   <img width="47%" alt="Phantom 漫画风显示剩余额度" src="docs/screenshots/phantom-comic-zh-CN.png">
+</p>
+
+<p align="center">
+  <img width="47%" alt="浅色玻璃剩余额度" src="docs/screenshots/light-glass-zh-CN.png">
+  <img width="47%" alt="Phantom 漫画风已用额度" src="docs/screenshots/used-phantom-comic-zh-CN.png"><br>
+  <sub>同一组示例数据，剩余 9.8% 对应已用 90.2%</sub>
 </p>
 
 </details>
@@ -124,9 +159,9 @@ TokenTray 只读取本机凭据，不修改凭据文件。在线查询通过 Win
 
 如发现安全问题，请按[安全政策](SECURITY.md#安全漏洞报告)私下报告，避免在公开 Issue 中披露敏感信息。
 
-## 升级与回退
+## TokenTray 升级与回退
 
-右键选择 **检查更新**。若发现更高的正式版本，确认一次即可下载、校验、原位替换并自动重启。程序不会定时检查更新。
+右键选择 **检查更新**。若发现更高的正式版本，确认一次即可下载、校验、原位替换并自动重启。TokenTray 自身只在你主动检查时查询新版。
 
 <details>
 <summary>校验、自动回退与备份</summary>
@@ -152,7 +187,7 @@ TokenTray 只读取本机凭据，不修改凭据文件。在线查询通过 Win
 
 ## 从源码构建
 
-TokenTray 使用 Rust 和原生 Win32、GDI、DWM 编写。v0.1.3 的 x64 可执行文件为 649.5 KiB。
+TokenTray 使用 Rust 和原生 Win32、GDI、DWM 编写。Windows x64 版为单个可执行文件，体积小于 1 MiB。
 
 使用 Windows x64 稳定版 Rust 工具链，已验证 `x86_64-pc-windows-gnu`。如果同一路径下的程序正在运行，请先退出再构建。
 
@@ -164,7 +199,7 @@ cargo test --offline --locked
 cargo build --release --offline --locked
 ```
 
-本地构建可能嵌入用户目录路径，建议使用带路径映射的发布工作流分发程序。输出文件为 `target\release\token-tray.exe`。推送与包版本一致的标签（如 `v0.1.3`）后，GitHub Actions 会创建 Release 草稿，附上程序、SHA-256 校验值、许可证及依赖声明。工作流会比对四个附件的 SHA-256。确认工作流成功并核对草稿后，再手动发布正式版。
+本地构建可能嵌入用户目录路径，建议使用带路径映射的发布工作流分发程序。输出文件为 `target\release\token-tray.exe`。推送与包版本一致的标签（如 `v0.2.0`）后，GitHub Actions 会创建 Release 草稿，附上程序、SHA-256 校验值、许可证及依赖声明。工作流会比对四个附件的 SHA-256。确认工作流成功并核对草稿后，再手动发布正式版。
 
 ## 贡献者
 

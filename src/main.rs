@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 
+mod cli;
 mod config;
 mod dpi;
 mod model;
@@ -47,6 +48,7 @@ struct AppContext {
     taskbar_created: u32,
     tray: TrayIcon,
     popup: PopupWindow,
+    cli: cli::Manager,
     updater: update::Updater,
 }
 
@@ -87,6 +89,20 @@ fn poll_once(
     let current = config.lock().unwrap_or_else(|e| e.into_inner());
     next.retain(|s| current.is_provider_enabled(s.id));
     *state.lock().unwrap_or_else(|e| e.into_inner()) = next;
+}
+
+fn cli_action(action: cli::Action) {
+    let Some(ctx) = APP_CTX.with(|slot| slot.borrow().clone()) else {
+        return;
+    };
+    let lang = ctx.config.lock().unwrap_or_else(|e| e.into_inner()).lang;
+    if ctx.updater.installing() && action != cli::Action::Finish {
+        return;
+    }
+    let changed = ctx.cli.handle(action, lang);
+    if changed || !matches!(action, cli::Action::Tick | cli::Action::Finish) {
+        ctx.popup.cli_view(action, ctx.cli.panel());
+    }
 }
 
 fn main() {
@@ -169,6 +185,7 @@ fn main() {
             tray,
             taskbar_created: RegisterWindowMessageW(to_wide("TaskbarCreated").as_ptr()),
             popup,
+            cli: cli::Manager::new(hwnd),
             updater: update::Updater::default(),
         });
         APP_CTX.with(|slot| slot.replace(Some(ctx)));
@@ -252,16 +269,24 @@ unsafe extern "system" fn main_wnd_proc(
     };
     let restore = msg != 0 && msg == ctx.taskbar_created;
     match msg {
+        cli::DONE => {
+            cli_action(cli::Action::Finish);
+            0
+        }
         WM_TRAYICON => {
             let ev = (lparam & 0xFFFF) as u32;
             if ev == windows_sys::Win32::UI::Shell::NIN_BALLOONUSERCLICK {
-                ctx.popup.show_details();
+                cli_action(cli::Action::Quota);
             } else if ev == WM_LBUTTONUP {
                 ctx.popup.toggle();
             } else if ev == WM_RBUTTONUP {
                 let cfg = *ctx.config.lock().unwrap_or_else(|e| e.into_inner());
-                ctx.tray
-                    .show_context_menu(cfg, ctx.updater.busy(), ctx.updater.installing());
+                ctx.tray.show_context_menu(
+                    cfg,
+                    ctx.updater.busy(),
+                    ctx.updater.installing(),
+                    &ctx.cli.panel(),
+                );
             }
             0
         }
@@ -274,6 +299,7 @@ unsafe extern "system" fn main_wnd_proc(
             ctx.tray.update(&tip, pct, restore, low, cfg.quota_mode);
             ctx.tray.warn_if_needed(&snaps, cfg);
             ctx.popup.refresh_if_visible();
+            cli_action(cli::Action::Tick);
             0
         }
         update::DONE => {
@@ -290,7 +316,12 @@ unsafe extern "system" fn main_wnd_proc(
                     ctx.updater.check(hwnd, lang);
                 }
                 ID_MENU_REFRESH => ctx.refresh(),
+                cli::OPEN => cli_action(cli::Action::Tools),
+                cli::CHECK => cli_action(cli::Action::Check),
+                cli::ALL => cli_action(cli::Action::All),
+                cli::DAILY => cli_action(cli::Action::Daily),
                 ID_MENU_THEME_GLASS
+                | tray::ID_MENU_THEME_LIGHT
                 | ID_MENU_THEME_PHANTOM_COMIC
                 | ID_MENU_LANG_ZH
                 | ID_MENU_USED
@@ -300,6 +331,7 @@ unsafe extern "system" fn main_wnd_proc(
                         let mut cfg = ctx.config.lock().unwrap_or_else(|e| e.into_inner());
                         match id {
                             ID_MENU_THEME_PHANTOM_COMIC => cfg.theme = Theme::PhantomComic,
+                            tray::ID_MENU_THEME_LIGHT => cfg.theme = Theme::GlassLight,
                             ID_MENU_THEME_GLASS => cfg.theme = Theme::Glass,
                             ID_MENU_USED => cfg.quota_mode = QuotaMode::Used,
                             ID_MENU_REMAINING => cfg.quota_mode = QuotaMode::Remaining,

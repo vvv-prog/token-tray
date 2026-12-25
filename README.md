@@ -1,8 +1,8 @@
 <h1 align="center">TokenTray</h1>
 
 <p align="center">
-  <strong>A lightweight Windows tray app for tracking AI coding quotas and reset times.</strong><br>
-  8 providers · One portable EXE · 649.5 KiB in v0.1.3
+  <strong>Track AI coding quotas, see reset times and update your CLIs from the Windows system tray.</strong><br>
+  8 quota providers · 14 CLIs · 3 themes · One portable EXE
 </p>
 
 <p align="center">
@@ -20,12 +20,12 @@
 </p>
 
 <p align="center">
-  <img width="47%" alt="Glass highlights low quotas in apricot" src="docs/screenshots/glass-en.png">
-  <img width="47%" alt="Phantom Comic shows 90.2% used" src="docs/screenshots/used-phantom-comic-en.png"><br>
-  <sub>Same sample data at 150% scaling · Glass shows 9.8% remaining, Phantom Comic shows 90.2% used</sub>
+  <img width="47%" alt="Remaining quotas and low quota alerts in Glass" src="docs/screenshots/glass-en.png">
+  <img width="47%" alt="Installed tools and available updates in Light Glass" src="docs/screenshots/cli-light-en.png"><br>
+  <sub>Two tabs in one tray app · Sample data at 150% scaling</sub>
 </p>
 
-Already using TokenTray? Right-click the tray icon, choose **Check for updates** and confirm the upgrade to [v0.1.3](https://github.com/vvv-prog/token-tray/releases/tag/v0.1.3).
+Already using TokenTray? Right-click the tray icon and choose **Check for updates** to upgrade to [v0.2.0](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0). Your quota settings carry over. Daily CLI updates are off by default.
 
 ## Why TokenTray?
 
@@ -34,6 +34,7 @@ Switching between Claude Code, Codex and Cursor? Click the tray icon to see whic
 - **One view for multiple tools.** Compare five-hour and weekly limits, check remaining Codex credits and see reset times where available.
 - **Small and portable.** A native Rust and Win32 interface keeps TokenTray in a single executable. No installer, WebView2 or Electron required.
 - **Use your existing sign-ins.** TokenTray detects supported CLI and IDE credentials and refreshes usage automatically. Right-click to turn off providers you don’t use.
+- **Keep CLIs up to date.** Check installed versions, update individual tools or a batch, or opt in to daily updates.
 
 ## First run
 
@@ -48,9 +49,37 @@ Switching between Claude Code, Codex and Cursor? Click the tray icon to see whic
 
 - Hover over the icon for a short summary. Windows limits its length, so some providers may be omitted.
 - Left-click to toggle the details panel. Click outside it or press `Esc` to dismiss it.
-- Right-click for `Refresh`, `Check for updates`, `Providers`, `Remaining`, `Used`, `Theme: Glass`, `Theme: Phantom Comic`, `中文`, `English`, `Launch at startup` and `Quit`. A grayed-out provider means TokenTray could not detect it.
+- Right-click for `Refresh`, `Check for updates`, `Providers`, `Remaining`, `Used`, `CLI manager`, `Theme: Glass`, `Theme: Light Glass`, `Theme: Phantom Comic`, `中文`, `English`, `Launch at startup` and `Quit`. A grayed-out provider means TokenTray could not detect it.
 
-Glass uses a translucent dark panel. Phantom Comic uses slanted red, black and white shapes drawn in Rust with subpixel antialiasing. The layout switches between Normal, Compact and Dense based on both provider and row counts. The initial language is Chinese for a Chinese Windows display language and English otherwise. Transparency depends on Windows desktop settings.
+Glass uses a translucent dark panel. Light Glass uses warm whites and muted greens. Phantom Comic uses slanted red, black and white shapes drawn in Rust with subpixel antialiasing. The layout switches between Normal, Compact and Dense based on both provider and row counts. The initial language is Chinese for a Chinese Windows display language and English otherwise. Transparency depends on Windows desktop settings.
+
+</details>
+
+## CLI manager
+
+Open **CLI** to see installed tools, with available updates first. **Catalog** lists tools you can add. Switch tabs with `Tab` and turn pages with the mouse wheel or arrow keys. Both tabs share the same window size.
+
+<p align="center">
+  <img width="47%" alt="Background update in Glass" src="docs/screenshots/cli-progress-en.png">
+  <img width="47%" alt="CLI manager in Phantom Comic" src="docs/screenshots/cli-comic-en.png"><br>
+  <sub>Task 1 of 2 in progress · Available updates in Phantom Comic · Illustrative versions and quotas</sub>
+</p>
+
+| Action | What happens |
+|---|---|
+| Check for updates | Checks tool versions on the CLI tab. The first visit also starts a scan. The command of the same name in the main tray menu updates TokenTray itself. |
+| Update / Update all | Recognized built-ins with a newer version and a matching update command run in the background. The bulk button appears when at least two tools qualify. The moving bar indicates activity. TokenTray checks installed versions again afterwards. |
+| Daily auto-update | Enable it under **CLI manager** in the tray menu. While running, TokenTray checks about every 24 hours and updates eligible built-ins only. It never adds new tools on a schedule. |
+| Install / Run updater | New installs, custom commands and self-updates without a confirmed newer version require confirmation. For unsupported installations, see the original distribution channel. |
+
+<details>
+<summary>All 14 tools, installation channels and privacy</summary>
+
+- **npm** covers Gemini CLI, OpenAI Codex CLI, Claude Code, OpenCode, Qwen Code, GitHub Copilot CLI and Cline. TokenTray checks the global prefix, package name and launcher. It skips the Codex desktop app’s bundled executable and keeps OpenCode 1.x and 2.x on their respective packages.
+- **Python** tools Aider and Kimi CLI require a matching pip, pipx or uv environment.
+- **Native installations** include Antigravity CLI, Cursor Agent, Goose and Grok Build. Some Claude Code, OpenCode and Copilot installations also support self-updates. Support depends on the local version and installation channel. Gemini API CLI supports version checks and requires manual upgrades.
+- Version checks run local commands and contact npm, PyPI, GitHub or vendor services as needed. TokenTray reads the Cursor Agent version from the Windows installer script without executing it. Use trusted PATH entries, tool settings and package sources. TokenTray’s rollback mechanism does not cover third-party tools.
+- Daily settings live in `%APPDATA%\token-tray\cli.json`. Manual scans read disabled IDs and compatible custom tools from `%USERPROFILE%\.aicli-manager\config.json` without modifying it. Daily updates pause while standalone AI CLI Manager is running. Quit it and disable its startup entry if switching to TokenTray.
 
 </details>
 
@@ -66,6 +95,12 @@ For example, 9.8% remaining becomes 90.2% used. Colors and alerts still reflect 
 <p align="center">
   <img width="47%" alt="Glass showing quota used" src="docs/screenshots/used-glass-en.png">
   <img width="47%" alt="Phantom Comic showing quota remaining" src="docs/screenshots/phantom-comic-en.png">
+</p>
+
+<p align="center">
+  <img width="47%" alt="Remaining in Light Glass" src="docs/screenshots/light-glass-en.png">
+  <img width="47%" alt="Used in Phantom Comic" src="docs/screenshots/used-phantom-comic-en.png"><br>
+  <sub>Same sample data · 9.8% remaining equals 90.2% used</sub>
 </p>
 
 </details>
@@ -124,9 +159,9 @@ Theme, language, quota display mode and disabled providers are saved in `%APPDAT
 
 Please follow the [security policy](SECURITY.md#reporting-a-vulnerability) to report vulnerabilities privately.
 
-## Updates and rollback
+## TokenTray updates and rollback
 
-Right-click **Check for updates**. If a newer stable release is available, confirm once to download, verify, replace the executable in place and restart. There are no scheduled checks.
+Right-click **Check for updates**. If a newer stable release is available, confirm once to download, verify, replace the executable in place and restart. TokenTray itself only checks for updates on request.
 
 <details>
 <summary>Verification, automatic rollback and backups</summary>
@@ -152,7 +187,7 @@ Settings live outside the program folder. No credentials need to be copied. To r
 
 ## Build
 
-TokenTray uses Rust and native Win32, GDI and DWM. The v0.1.3 x64 executable is 649.5 KiB.
+TokenTray uses Rust and native Win32, GDI and DWM. The Windows x64 build is a single executable under 1 MiB.
 
 Use stable Rust on Windows x64 (tested with `x86_64-pc-windows-gnu`). Exit an existing copy before rebuilding to the same path.
 
@@ -164,7 +199,7 @@ cargo test --offline --locked
 cargo build --release --offline --locked
 ```
 
-Local builds can contain user paths. Use the release workflow for distribution. The executable is written to `target\release\token-tray.exe`. Pushing a tag matching the package version (e.g. `v0.1.3`) builds a draft GitHub Release with the executable, SHA-256 checksum, license and dependency notices. The workflow checks the uploaded SHA-256 digests of all four assets. Review the draft and publish it manually only after the workflow succeeds.
+Local builds can contain user paths. Use the release workflow for distribution. The executable is written to `target\release\token-tray.exe`. Pushing a tag matching the package version (e.g. `v0.2.0`) builds a draft GitHub Release with the executable, SHA-256 checksum, license and dependency notices. The workflow checks the uploaded SHA-256 digests of all four assets. Review the draft and publish it manually only after the workflow succeeds.
 
 ## Contributors
 

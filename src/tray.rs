@@ -29,6 +29,7 @@ pub const WM_DATA_UPDATED: u32 = 0x8000 + 2;
 pub const ID_MENU_REFRESH: usize = 1001;
 pub const ID_MENU_AUTOSTART: usize = 1002;
 pub const ID_MENU_EXIT: usize = 1003;
+pub const ID_MENU_THEME_LIGHT: usize = 1011;
 pub const ID_MENU_THEME_GLASS: usize = 1004;
 pub const ID_MENU_THEME_PHANTOM_COMIC: usize = 1005;
 pub const ID_MENU_LANG_ZH: usize = 1006;
@@ -132,7 +133,13 @@ impl TrayIcon {
         !self.hicon.get().is_null()
     }
 
-    pub fn show_context_menu(&self, cfg: AppConfig, updating: bool, installing: bool) {
+    pub fn show_context_menu(
+        &self,
+        cfg: AppConfig,
+        updating: bool,
+        installing: bool,
+        panel: &crate::cli::Panel,
+    ) {
         if self.menu_open.replace(true) {
             return;
         }
@@ -236,6 +243,41 @@ impl TrayIcon {
                 DestroyMenu(sub_providers);
             }
             AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
+            let cli_menu = CreatePopupMenu();
+            if !cli_menu.is_null() {
+                use crate::cli;
+                let zh = cfg.lang == Lang::Zh;
+                for (id, cn, en) in [
+                    (cli::OPEN, "打开管理面板", "Open manager"),
+                    (cli::CHECK, "检查 CLI 更新", "Check CLI versions"),
+                    (cli::ALL, "全部更新", "Update all"),
+                    (cli::DAILY, "每日自动更新", "Daily auto-update"),
+                ] {
+                    let flags = if id == cli::DAILY {
+                        chk(panel.daily)
+                    } else {
+                        MF_STRING
+                    };
+                    let disabled =
+                        (panel.busy && id != cli::OPEN) || (id == cli::ALL && !panel.actionable());
+                    AppendMenuW(
+                        cli_menu,
+                        flags | if disabled { MF_GRAYED } else { 0 },
+                        id,
+                        to_wide(if zh { cn } else { en }).as_ptr(),
+                    );
+                }
+                if AppendMenuW(
+                    menu,
+                    MF_POPUP,
+                    cli_menu as usize,
+                    to_wide(if zh { "CLI 管理" } else { "CLI manager" }).as_ptr(),
+                ) == 0
+                {
+                    DestroyMenu(cli_menu);
+                }
+            }
+            AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
             for (mode, id) in [
                 (QuotaMode::Remaining, ID_MENU_REMAINING),
                 (QuotaMode::Used, ID_MENU_USED),
@@ -249,6 +291,17 @@ impl TrayIcon {
                 chk(cfg.theme == Theme::Glass),
                 ID_MENU_THEME_GLASS,
                 txt_glass.as_ptr(),
+            );
+            AppendMenuW(
+                menu,
+                chk(cfg.theme == Theme::GlassLight),
+                ID_MENU_THEME_LIGHT,
+                to_wide(if cfg.lang == Lang::Zh {
+                    "风格: 浅色玻璃"
+                } else {
+                    "Theme: Light Glass"
+                })
+                .as_ptr(),
             );
             AppendMenuW(
                 menu,

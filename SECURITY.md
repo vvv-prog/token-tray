@@ -15,7 +15,8 @@ Never attach real tokens, authorization headers, cookies, account IDs, credentia
 - Please identify the affected version even if it is an older build. Before the first release, include the commit hash. There is no guaranteed response time or backport schedule.
 - All providers are enabled by default. See the [privacy and settings guide](README.md#privacy-and-settings) to disable a provider **before first launch**. A running request can finish after you disable a provider.
 - Treat the Antigravity CLI and its search paths as trusted code. If you cannot verify the CLI, disable `antigravity`. The local bridge relaxes certificate checks on loopback. External quota queries use HTTPS.
-- Update checks use the public GitHub repository compiled into the executable. Only the update client follows redirects, limited to allowlisted GitHub HTTPS hosts. It sends no provider credentials. The executable and both checksum sources share the same release trust boundary. A compromised publisher could replace all three. Protect release tags and workflow permissions.
+- Opening the CLI tab runs local commands. Check your PATH, custom tool definitions and package sources first. Eligible built-in updates can run without a second prompt. Daily CLI updates are opt-in. Package managers and native updaters use their own network and installation policies, outside TokenTray’s rollback mechanism.
+- TokenTray update checks use the public GitHub repository compiled into the executable. Only the update client follows redirects, limited to allowlisted GitHub HTTPS hosts. It sends no provider credentials. The executable and both checksum sources share the same release trust boundary. A compromised publisher could replace all three. Protect release tags and workflow permissions.
 - The release workflow generates `SHA256SUMS.txt`. Compare its entry with `Get-FileHash .\token-tray.exe -Algorithm SHA256`. A matching checksum alone cannot establish who published the file.
 
 ## 安全漏洞报告
@@ -29,6 +30,8 @@ Never attach real tokens, authorization headers, cookies, account IDs, credentia
 即使私下报告，也请勿附上真实令牌、认证请求头、Cookie、账号 ID、凭据文件、会话日志、数据库或内存转储。请检查截图和路径中的个人信息。若凭据已经泄露，请及时在供应商端撤销或更换凭据，并注销受影响的会话。
 
 ## 使用注意事项
+
+- 打开 CLI 管理页时会执行本机命令，请先核对 PATH、自定义工具及软件源。符合条件的内置工具更新无需二次确认。每日自动更新默认关闭。包管理器和工具自带的更新程序按各自的网络和安装策略运行，不适用 TokenTray 自身的回退机制。
 
 - 旧版本也可以报告问题。首次发布前，请提供提交哈希。目前没有固定的响应时限或旧版补丁计划。
 - 所有供应商默认启用。如需在首次运行前禁用部分供应商，请参阅[隐私与设置](README.zh-CN.md#隐私与设置)。关闭后，已发出的请求仍可能完成。

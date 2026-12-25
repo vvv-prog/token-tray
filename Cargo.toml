@@ -1,8 +1,8 @@
 [package]
 name = "token-tray"
-version = "0.1.3"
+version = "0.2.0"
 edition = "2021"
-description = "Native Windows system tray monitor for AI coding assistant quotas"
+description = "Native Windows tray app for AI coding quotas and CLI updates"
 license-file = "LICENSE"
 readme = "README.md"
 # Optional for local builds. GitHub Releases use the publishing repository.

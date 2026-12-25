@@ -6,12 +6,14 @@ use windows_sys::Win32::Globalization::GetUserDefaultUILanguage;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Theme {
     Glass,
+    GlassLight,
     PhantomComic,
 }
 
 impl Theme {
     fn from_config(key: &str) -> Self {
         match key {
+            "glass_light" => Self::GlassLight,
             "phantom_comic" | "persona5" => Self::PhantomComic,
             _ => Self::Glass,
         }
@@ -20,6 +22,7 @@ impl Theme {
     fn config_key(self) -> &'static str {
         match self {
             Self::Glass => "glass",
+            Self::GlassLight => "glass_light",
             Self::PhantomComic => "phantom_comic",
         }
     }
@@ -30,7 +33,7 @@ fn legacy_theme_migrates_on_save() {
     let old = Theme::from_config("persona5");
     assert_eq!(old, Theme::PhantomComic);
     assert_eq!(old.config_key(), "phantom_comic");
-    for theme in [Theme::Glass, old] {
+    for theme in [Theme::Glass, Theme::GlassLight, old] {
         assert_eq!(Theme::from_config(theme.config_key()), theme);
     }
     assert_eq!(Theme::from_config("unknown"), Theme::Glass);
