@@ -1,14 +1,26 @@
 # TokenTray for macOS
 
-A native Rust and AppKit menu bar utility for Apple Silicon. The interface is in Simplified Chinese. [Download the macOS 0.4.1 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.1) · [Windows](../README.md)
+A native Rust and AppKit menu bar utility for Apple Silicon. The app supports English and Simplified Chinese. [Download the macOS 0.4.2 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.2) · [Windows](../README.md)
 
 <p align="center">
-  <img width="45%" src="quotas.png" alt="Mac quota panel with sample usage">
-  <img width="45%" src="cli.png" alt="Mac CLI version manager"><br>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="quotas.png">
+    <img width="45%" alt="Mac quota panel with sample usage" src="quotas-light.png">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="cli.png">
+    <img width="45%" alt="Mac CLI version manager" src="cli-light.png">
+  </picture><br>
   <sub>Sample quotas and illustrative versions · 示例额度与版本</sub>
 </p>
 
-## Changes in 0.4.1
+## Changes in 0.4.2
+
+**One app, two languages.** TokenTray starts in Simplified Chinese when the preferred system language is Chinese, and English otherwise. Choose **••• → Language / 语言 → English, 简体中文 or System default** to switch immediately. The choice is saved on this Mac. The screenshots show the English interface.
+
+The quota panel, installed list and catalog now use distinct monochrome marks for all 15 command names. The marks follow the system appearance and load from the executable without network requests. Thirteen are based on [LobeHub Icons](https://github.com/lobehub/lobe-icons), with simplified marks for Aider and ego. See [third-party notices](THIRD-PARTY-NOTICES.txt) for attribution. Product marks belong to their owners.
+
+### Update safeguards introduced in 0.4.1
 
 - Standalone Codex and Gemini API installs keep a recovery journal beside the executables. An interrupted replacement is rolled back on the next TokenTray launch, CLI invocation or scheduled run. If the files changed externally, automatic recovery stops and preserves the backups. Do not delete `~/.local/bin/.tokentray-pending-v1` while recovery is pending. External package managers handle their own updates.
 - A failed check sets a 30-minute retry deadline. Early wakeups wait for the remaining time without holding the update lock. A competing check rechecks the deadline under the lock. Sleep and offline periods can still delay checks.
@@ -18,14 +30,14 @@ A native Rust and AppKit menu bar utility for Apple Silicon. The interface is in
 
 1. Download the arm64 ZIP and SHA256SUMS.txt into the same directory. Run `shasum -a 256 -c SHA256SUMS.txt` there.
 2. Extract the ZIP, move TokenTray.app to Applications and open it. Look for the quota indicator in the menu bar. The app has no Dock window.
-3. Click **剩余额度** for quotas or **CLI 管理** for versions. **已安装** lists installed tools and **工具库** lists other supported commands. Use **•••** for visibility, remaining versus used, and update policy.
+3. Click **Remaining** for quotas or **CLI Manager** for versions. **Installed** lists installed tools and **Catalog** lists other supported commands. Use **•••** for visibility, remaining versus used, and update policy.
 
 This preview uses an ad hoc signature and has no Apple notarization. macOS may block the downloaded app. You can review the code and build locally below. The deployment target is macOS 13. The preview was tested on Apple Silicon with macOS 27.2.1 only.
 
 ## What runs on your Mac
 
 - **Quotas.** TokenTray looks for 15 command names in `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` and `~/.cargo/bin`. It reads recent local Codex session records for limits, resets and credits. Data can be stale, missing or from the last account used. It does not send those records to a server.
-- **Network access.** From first launch, detected Grok and Antigravity tools run `grok usage --json` and `agy usage --json` about every five minutes using their own sign-ins. Only use trusted installations. Disable individual quota sources via **••• → 显示 CLI**. To opt out before launching, run `defaults write io.github.vvv-prog.TokenTray Grok -bool false` and `defaults write io.github.vvv-prog.TokenTray Antigravity -bool false`.
+- **Network access.** From first launch, detected Grok and Antigravity tools run `grok usage --json` and `agy usage --json` about every five minutes using their own sign-ins. Only use trusted installations. Disable individual quota sources via **••• → Visible CLIs**. To opt out before launching, run `defaults write io.github.vvv-prog.TokenTray Grok -bool false` and `defaults write io.github.vvv-prog.TokenTray Antigravity -bool false`.
 - **CLI management.** Opening the CLI tab checks versions using local commands and upstream sources including npm, PyPI, GitHub and vendor services. Install and update options depend on the detected distribution channel. Review the proposed command before confirming. The app can replace supported standalone Codex and Gemini API binaries. Third-party installers manage their own changes.
 - **Automatic CLI updates** are off on a fresh installation. If enabled, eligible installed tools are checked about every six hours while the app runs. A manual version check can also trigger enabled updates. Quota visibility and update policy are independent. TokenTray itself does not self-update.
 - Preferences use the `io.github.vvv-prog.TokenTray` defaults domain. CLI policy and version reports use `~/Library/Application Support/CLIManager/`. Existing compatible settings are shared. This ZIP does not register login items, install LaunchAgents, replace a shell command or remove another manager. Avoid running two updaters for the same tools.
@@ -33,12 +45,16 @@ This preview uses an ad hoc signature and has no Apple notarization. macOS may b
 
 ## 简体中文
 
-[下载 Apple Silicon 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.1)。解压后将 TokenTray.app 移到「应用程序」并打开，点击菜单栏图标查看额度或管理 CLI。应用使用临时签名，未经 Apple 公证，系统可能阻止直接打开。也可按下方步骤从源码构建。
+[下载 Apple Silicon 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.2)。解压后将 TokenTray.app 移到「应用程序」并打开，点击菜单栏图标查看额度或管理 CLI。应用使用临时签名，未经 Apple 公证，系统可能阻止直接打开。也可按下方步骤从源码构建。
 
 - 默认读取本机 Codex 近期记录。检测到 Grok 或 Antigravity 后，会调用已登录的 CLI 联网读取额度。请只使用可信安装来源。可从右上角「••• → 显示 CLI」关闭单项查询。
 - 「CLI 管理」首次打开会联网检查版本。可切换「已安装」和「工具库」，查看更新、安装说明和批量更新入口。15 个命令中只有 Codex、Grok 和 Antigravity 提供额度数据。
 - 新安装默认关闭自动更新。开启后，应用运行期间约每 6 小时检查一次，手动检查也可触发更新。可按工具选择自动、仅通知、手动或锁定版本。隐藏额度与更新策略互相独立。
 - 安装包不会添加登录项、创建定时任务、替换终端命令或停用其他管理器。已有 CLI Manager 配置会被复用，请避免重复调度。
+
+**0.4.2 更新**　同一个应用支持英文和简体中文。首次启动时，中文系统默认使用简体中文，其他系统使用英文。在「••• → 语言 / Language」中可以选择跟随系统、English 或简体中文，切换后立即生效并记住选择。页面截图使用英文界面。
+
+额度页、已安装列表和工具库统一使用 15 个单色品牌标志，自动适配深浅外观。图标内嵌在应用中，无需联网加载。[图标来源与许可](THIRD-PARTY-NOTICES.txt)
 
 **0.4.1 修复**　独立安装的 Codex 和 Gemini API CLI 更新中断后，下次启动、调用命令或运行后台检查时会尝试回退。若文件已被外部修改，将停止并保留备份。失败后按 30 分钟期限复查，提前唤醒时只等待剩余时间。升级期间上游再次发布新版本时，已达成的目标版本和下一次可更新版本分开显示。
 
