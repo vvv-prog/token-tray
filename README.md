@@ -3,7 +3,8 @@
 <p align="center">
   <strong>Track AI coding quotas, reset times and CLI updates in the Windows system tray or Mac menu bar.</strong><br>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0"><img alt="Windows v0.2.0" src="https://img.shields.io/badge/Windows-v0.2.0-2563a0?style=flat-square"></a>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.1"><img alt="macOS v0.4.1 Preview" src="https://img.shields.io/badge/macOS-v0.4.1%20Preview-566c7f?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.2"><img alt="macOS v0.4.2 Preview" src="https://img.shields.io/badge/macOS-v0.4.2%20Preview-566c7f?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/vvv-prog/token-tray/total?style=flat-square&amp;color=2da44e&amp;cacheSeconds=300"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
 </p>
 
@@ -14,23 +15,29 @@
 | Platform | Current version | Download | Coverage |
 |---|---|---|---|
 | Windows x64 | [v0.2.0 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 quota providers, 14 CLIs |
-| macOS · Apple Silicon | [v0.4.1 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.1) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.1/TokenTray-0.4.1-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.1/SHA256SUMS.txt) | 3 quota providers, 15 command names |
+| macOS · Apple Silicon | [v0.4.2 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.2) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.2/TokenTray-0.4.2-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.2/SHA256SUMS.txt) | 3 quota providers, 15 command names |
 
 Windows and macOS ship separately. GitHub’s **Latest** points to Windows stable. Use the Mac preview link above for Apple Silicon. Both apps use Rust and native controls. Automatic CLI updates are opt-in and depend on the installation channel.
 
 ## macOS menu bar
 
-Extract the ZIP, move TokenTray.app to Applications and open it. Click the menu bar icon. The interface is in Simplified Chinese and the deployment target is macOS 13. This preview has an ad hoc signature and no Apple notarization. macOS may block it. You can also [build from source](macos/README.md#build-and-verify).
+Extract the ZIP, move TokenTray.app to Applications and open it. Click the menu bar icon. Choose English or Simplified Chinese under **••• → Language / 语言**. The deployment target is macOS 13. This preview has an ad hoc signature and no Apple notarization. macOS may block it. You can also [build from source](macos/README.md#build-and-verify).
 
 <p align="center">
-  <img width="45%" alt="Sample quota windows and reset times in the Mac menu bar" src="macos/quotas.png">
-  <img width="45%" alt="Installed tools and the CLI catalog on macOS" src="macos/cli.png"><br>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="macos/quotas.png">
+    <img width="45%" alt="Sample quota windows and reset times in the Mac menu bar" src="macos/quotas-light.png">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="macos/cli.png">
+    <img width="45%" alt="Installed tools and the CLI catalog on macOS" src="macos/cli-light.png">
+  </picture><br>
   <sub>Native Mac views · Sample quotas and illustrative version status</sub>
 </p>
 
-- **Quotas** read local Codex session records and credits. Detected Grok and Antigravity CLIs can use existing sign-ins for online quota checks from first launch. [Disable queries before opening](macos/README.md#what-runs-on-your-mac) or use **••• → 显示 CLI**.
-- **CLI 管理** checks versions on first visit. Browse installed tools and the catalog, then choose automatic updates, notifications, manual updates or a version hold. Multiple command names may share one program.
-- **v0.4.1** adds interrupted-install recovery, deadline-based retries and separate reporting when a newer upstream release appears during installation. [Background checks after quitting](macos/README.md#optional-background-checks) require separate setup.
+- **Quotas** read local Codex session records and credits. Detected Grok and Antigravity CLIs can use existing sign-ins for online quota checks from first launch. [Disable queries before opening](macos/README.md#what-runs-on-your-mac) or use **••• → Visible CLIs**.
+- **CLI Manager** checks versions on first visit. Browse installed tools and the catalog, then choose automatic updates, notifications, manual updates or a version hold. Multiple command names may share one program.
+- **v0.4.2** adds English and Simplified Chinese controls and uses monochrome brand icons for all 15 command names in the quota panel and CLI manager. Icons are bundled and adapt to light and dark mode. [Background checks after quitting](macos/README.md#optional-background-checks) require separate setup.
 
 ## Windows system tray
 

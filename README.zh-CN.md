@@ -3,7 +3,8 @@
 <p align="center">
   <strong>在 Windows 托盘和 Mac 菜单栏查看 AI 编程额度、重置时间和 CLI 更新。</strong><br>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0"><img alt="Windows v0.2.0" src="https://img.shields.io/badge/Windows-v0.2.0-2563a0?style=flat-square"></a>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.1"><img alt="macOS v0.4.1 Preview" src="https://img.shields.io/badge/macOS-v0.4.1%20Preview-566c7f?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.2"><img alt="macOS v0.4.2 Preview" src="https://img.shields.io/badge/macOS-v0.4.2%20Preview-566c7f?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="累计下载次数" src="https://img.shields.io/github/downloads/vvv-prog/token-tray/total?style=flat-square&amp;color=2da44e&amp;cacheSeconds=300"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
 </p>
 
@@ -14,23 +15,29 @@
 | 平台 | 当前版本 | 下载 | 额度与 CLI |
 |---|---|---|---|
 | Windows x64 | [v0.2.0 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 家额度来源，14 款 CLI |
-| macOS · Apple Silicon | [v0.4.1 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.1) | [下载 ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.1/TokenTray-0.4.1-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.1/SHA256SUMS.txt) | 3 家额度来源，检测 15 个命令名 |
+| macOS · Apple Silicon | [v0.4.2 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.2) | [下载 ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.2/TokenTray-0.4.2-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.2/SHA256SUMS.txt) | 3 家额度来源，检测 15 个命令名 |
 
 Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 请使用上表中的预览版链接。两个版本都使用 Rust 和原生界面，CLI 自动更新默认关闭，可用操作取决于安装渠道。
 
 ## macOS 菜单栏
 
-解压后将 TokenTray.app 移到「应用程序」并打开，点击菜单栏图标。当前为简体中文界面，部署目标为 macOS 13。此包使用临时签名，未经 Apple 公证，系统可能阻止打开。也可以[从源码构建](macos/README.md#build-and-verify)。
+解压后将 TokenTray.app 移到「应用程序」并打开，点击菜单栏图标。界面支持简体中文和英文。首次启动跟随系统语言，可在「••• → 语言 / Language」中切换。部署目标为 macOS 13。此包使用临时签名，未经 Apple 公证，系统可能阻止打开。也可以[从源码构建](macos/README.md#build-and-verify)。
 
 <p align="center">
-  <img width="45%" alt="Mac 菜单栏中显示模拟的额度和重置时间" src="macos/quotas.png">
-  <img width="45%" alt="Mac CLI 管理页中显示已安装的工具与工具库" src="macos/cli.png"><br>
-  <sub>Mac 原生界面 · 额度为示例数据，版本状态仅供演示</sub>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="macos/quotas.png">
+    <img width="45%" alt="Mac 菜单栏中显示模拟的额度和重置时间" src="macos/quotas-light.png">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="macos/cli.png">
+    <img width="45%" alt="Mac CLI 管理页中显示已安装的工具与工具库" src="macos/cli-light.png">
+  </picture><br>
+  <sub>Mac 英文界面 · 额度为示例数据，版本状态仅供演示</sub>
 </p>
 
 - **剩余额度** 从本地会话读取 Codex 用量和积分。检测到 Grok 或 Antigravity 后，会调用已登录的 CLI 联网查询。可在「••• → 显示 CLI」逐项关闭。[首次启动前关闭联网查询](macos/README.md#what-runs-on-your-mac)
 - **CLI 管理** 首次打开会检查版本。可切换已安装列表与工具库，按工具选择自动、仅通知、手动或锁定版本。命令名可能指向同一个程序。
-- **v0.4.1** 增加中断恢复、按到期时间重试，以及对升级期间上游再次发版的单独提示。退出应用后如需继续检查，请[另行启用后台任务](macos/README.md#optional-background-checks)。
+- **v0.4.2** 在额度页和 CLI 管理页为 15 个命令配上单色品牌标志。图标随应用打包，自动适配深浅外观。退出应用后如需继续检查，请[另行启用后台任务](macos/README.md#optional-background-checks)。
 
 ## Windows 系统托盘
 
