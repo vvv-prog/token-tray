@@ -10,14 +10,14 @@ mod tray;
 mod update;
 mod winhttp;
 
-use crate::config::{AppConfig, Lang, Theme};
+use crate::config::{AppConfig, Lang, QuotaMode, Theme};
 use crate::model::{build_tooltip, overall_min_remaining, ProviderSnapshot};
 use crate::popup::PopupWindow;
 use crate::providers::ALL_PROVIDERS;
 use crate::tray::{
     to_wide, toggle_autostart, TrayIcon, ID_MENU_AUTOSTART, ID_MENU_EXIT, ID_MENU_LANG_EN,
-    ID_MENU_LANG_ZH, ID_MENU_PROVIDER_BASE, ID_MENU_REFRESH, ID_MENU_THEME_GLASS,
-    ID_MENU_THEME_PHANTOM_COMIC, WM_DATA_UPDATED, WM_TRAYICON,
+    ID_MENU_LANG_ZH, ID_MENU_PROVIDER_BASE, ID_MENU_REFRESH, ID_MENU_REMAINING,
+    ID_MENU_THEME_GLASS, ID_MENU_THEME_PHANTOM_COMIC, ID_MENU_USED, WM_DATA_UPDATED, WM_TRAYICON,
 };
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
@@ -268,11 +268,11 @@ unsafe extern "system" fn main_wnd_proc(
         _ if restore || msg == WM_DATA_UPDATED => {
             let snaps = ctx.state.lock().unwrap_or_else(|e| e.into_inner()).clone();
             let cfg = *ctx.config.lock().unwrap_or_else(|e| e.into_inner());
-            let tip = build_tooltip(&snaps, cfg.lang);
+            let tip = build_tooltip(&snaps, cfg.lang, cfg.quota_mode);
             let pct = overall_min_remaining(&snaps);
             let low = snaps.iter().any(|s| s.low_quota().is_some());
-            ctx.tray.update(&tip, pct, restore, low);
-            ctx.tray.warn_if_needed(&snaps, cfg.lang);
+            ctx.tray.update(&tip, pct, restore, low, cfg.quota_mode);
+            ctx.tray.warn_if_needed(&snaps, cfg);
             ctx.popup.refresh_if_visible();
             0
         }
@@ -293,12 +293,16 @@ unsafe extern "system" fn main_wnd_proc(
                 ID_MENU_THEME_GLASS
                 | ID_MENU_THEME_PHANTOM_COMIC
                 | ID_MENU_LANG_ZH
+                | ID_MENU_USED
+                | ID_MENU_REMAINING
                 | ID_MENU_LANG_EN => {
                     let cfg = {
                         let mut cfg = ctx.config.lock().unwrap_or_else(|e| e.into_inner());
                         match id {
                             ID_MENU_THEME_PHANTOM_COMIC => cfg.theme = Theme::PhantomComic,
                             ID_MENU_THEME_GLASS => cfg.theme = Theme::Glass,
+                            ID_MENU_USED => cfg.quota_mode = QuotaMode::Used,
+                            ID_MENU_REMAINING => cfg.quota_mode = QuotaMode::Remaining,
                             ID_MENU_LANG_ZH => cfg.lang = Lang::Zh,
                             _ => cfg.lang = Lang::En,
                         }
@@ -306,7 +310,10 @@ unsafe extern "system" fn main_wnd_proc(
                     };
                     cfg.save();
                     ctx.popup.apply_config();
-                    if matches!(id, ID_MENU_LANG_ZH | ID_MENU_LANG_EN) {
+                    if matches!(
+                        id,
+                        ID_MENU_LANG_ZH | ID_MENU_LANG_EN | ID_MENU_REMAINING | ID_MENU_USED
+                    ) {
                         PostMessageW(hwnd, WM_DATA_UPDATED, 0, 0);
                     }
                 }
@@ -361,6 +368,7 @@ fn disabling_during_fetch_prevents_republication() {
     let config = Mutex::new(AppConfig {
         lang: Lang::En,
         theme: Theme::Glass,
+        quota_mode: QuotaMode::Remaining,
         disabled_mask: 0,
     });
     let state = Mutex::new(vec![]);

@@ -1,7 +1,7 @@
-use crate::config::{AppConfig, Lang, Theme};
+use crate::config::{AppConfig, Lang, QuotaMode, Theme};
 use crate::dpi::{monitor_dpi, scale, scale_f32, scale_f64, BASE_DPI};
 use crate::model::{
-    fmt_pct, fmt_reset, fmt_reset_lang, is_low, localize_label, localize_note, localize_secondary,
+    fmt_reset, fmt_reset_lang, is_low, localize_label, localize_note, localize_secondary,
     localize_value_text, ProviderSnapshot, ProviderStatus, QuotaLine,
 };
 use crate::tray::to_wide;
@@ -320,7 +320,7 @@ impl View {
                 let target = if line.value_text.is_some() {
                     0.0
                 } else {
-                    line.remaining_pct.clamp(0.0, 100.0)
+                    self.config.quota_mode.percent(line.remaining_pct)
                 };
                 let previous = old.and_then(|c| {
                     c.snap
@@ -731,15 +731,7 @@ unsafe fn frame(hwnd: HWND, now: Instant, layout: bool) {
     drop(view);
     if moving || layout {
         SetLayeredWindowAttributes(hwnd, 0, alpha.round() as u8, LWA_ALPHA);
-        SetWindowPos(
-            hwnd,
-            HWND_TOPMOST,
-            x,
-            y,
-            width,
-            height,
-            SWP_NOACTIVATE,
-        );
+        SetWindowPos(hwnd, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE);
     }
     if hide {
         ShowWindow(hwnd, SW_HIDE);
@@ -1088,7 +1080,7 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
             SelectObject(hdc, hero);
             draw_text(
                 hdc,
-                &fmt_pct(line.remaining_pct),
+                &view.config.quota_mode.format_pct(line.remaining_pct),
                 rect(s(RIGHT - 76), y, right, m.text_h),
                 if snap.status == ProviderStatus::Ok && is_low(line.remaining_pct) {
                     APRICOT
@@ -1098,7 +1090,12 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
                 DT_RIGHT,
             );
             let bar_y = y + m.row_height(line, dpi) - m.bar_h;
-            rounded(hdc, rect(left, bar_y, right, m.bar_h), m.bar_h, rgb(46, 53, 66));
+            rounded(
+                hdc,
+                rect(left, bar_y, right, m.bar_h),
+                m.bar_h,
+                rgb(46, 53, 66),
+            );
             let pct = row.width.value(now);
             if pct > 0.0 {
                 let width = ((right - left) as f64 * pct / 100.0).round() as i32;
@@ -1122,10 +1119,10 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
 }
 
 fn window_title(config: AppConfig) -> &'static str {
-    match (config.lang, config.theme) {
-        (Lang::Zh, _) => "Token 额度",
-        (Lang::En, Theme::Glass) => "Token Quota",
-        (Lang::En, Theme::PhantomComic) => "TOKEN QUOTA",
+    match (config.lang, config.theme, config.quota_mode) {
+        (Lang::En, Theme::PhantomComic, QuotaMode::Remaining) => "REMAINING",
+        (Lang::En, Theme::PhantomComic, QuotaMode::Used) => "USED",
+        _ => config.quota_mode.label(config.lang),
     }
 }
 
@@ -1136,6 +1133,12 @@ fn summary(view: &View) -> String {
         .filter(|c| c.snap.low_quota().is_some())
         .count();
     if low > 0 {
+        if view.config.quota_mode == QuotaMode::Used {
+            return match view.config.lang {
+                Lang::Zh => format!("{low} 项用量高"),
+                Lang::En => format!("{low} high"),
+            };
+        }
         return match view.config.lang {
             Lang::Zh => format!("{low} 项偏低"),
             Lang::En => format!("{low} low"),
@@ -1228,9 +1231,14 @@ fn measure_captions(cards: &mut [Card], config: AppConfig, m: LayoutMetrics, dpi
                     continue;
                 }
                 SelectObject(dc, label);
-                let split = left + text_width(dc, &localize_label(&line.label, config.lang)) + gap;
+                let split =
+                    left + text_width(
+                        dc,
+                        &localize_label(&line.label, config.lang, config.quota_mode),
+                    ) + gap;
                 SelectObject(dc, detail);
-                row.wrapped = split + text_width(dc, &metadata(line, config.lang)) > end;
+                row.wrapped =
+                    split + text_width(dc, &metadata(line, config.lang, config.quota_mode)) > end;
             }
         }
         DeleteDC(dc);
@@ -1256,14 +1264,20 @@ unsafe fn draw_caption(
         Theme::PhantomComic => (PAPER, COMIC_MUTED),
     };
     let end = caption_end(config.theme, dpi);
-    let name = localize_label(&line.label, config.lang);
+    let name = localize_label(&line.label, config.lang, config.quota_mode);
     SelectObject(dc, label);
     if line.value_text.is_some() {
-        draw_text(dc, &name, rect(left, y, s(LEFT + 84), m.text_h), body, DT_LEFT);
+        draw_text(
+            dc,
+            &name,
+            rect(left, y, s(LEFT + 84), m.text_h),
+            body,
+            DT_LEFT,
+        );
         return;
     }
     let split = left + text_width(dc, &name) + s(6);
-    let meta = metadata(line, config.lang);
+    let meta = metadata(line, config.lang, config.quota_mode);
     SelectObject(dc, detail);
     let meta_width = text_width(dc, &meta);
     let wrapped = split + meta_width > end && m.text_h >= s(30);
@@ -1306,14 +1320,14 @@ unsafe fn draw_caption(
     draw_text(dc, &name, bounds, body, DT_LEFT);
 }
 
-fn metadata(line: &QuotaLine, lang: Lang) -> String {
+fn metadata(line: &QuotaLine, lang: Lang, mode: QuotaMode) -> String {
     let reset = match lang {
         Lang::Zh => fmt_reset(line.resets_at_ms),
         Lang::En => fmt_reset_lang(line.resets_at_ms, lang),
     };
     if let (Some(name), Some(pct)) = (&line.secondary_label, line.secondary_remaining_pct) {
         let name = localize_secondary(name, lang);
-        let secondary = format!("{} {}", name.trim_end(), fmt_pct(pct));
+        let secondary = format!("{} {}", name.trim_end(), mode.format_pct(pct));
         if reset.is_empty() {
             secondary
         } else if lang == Lang::Zh {
@@ -1476,7 +1490,12 @@ fn comic_shapes(pixels: &mut [u32], width: i32, view: &View, now: Instant) {
         c.shape(
             rgb(21, 20, 26),
             256,
-            [(0, y), (width, y - s(144)), (width, y - s(102)), (0, y + s(76))],
+            [
+                (0, y),
+                (width, y - s(144)),
+                (width, y - s(102)),
+                (0, y + s(76)),
+            ],
         );
         c.shape(
             rgb(31, 11, 15),
@@ -1828,7 +1847,7 @@ unsafe fn draw_comic_text(dc: HDC, view: &View, now: Instant) {
                 SelectObject(dc, hero);
                 draw_text(
                     dc,
-                    &fmt_pct(pct),
+                    &view.config.quota_mode.format_pct(pct),
                     rect(s(RIGHT - 74), y, s(RIGHT - 2), m.text_h),
                     if low {
                         INK
@@ -1857,6 +1876,7 @@ mod tests {
     const GLASS: AppConfig = AppConfig {
         theme: Theme::Glass,
         lang: Lang::Zh,
+        quota_mode: QuotaMode::Remaining,
         disabled_mask: 0,
     };
 
@@ -1880,6 +1900,27 @@ mod tests {
             note: String::new(),
             fetched_at_ms: 0,
         }]
+    }
+
+    #[test]
+    fn mode_changes_bar_and_weekly_caption_without_changing_quota() {
+        for theme in [Theme::Glass, Theme::PhantomComic] {
+            let mut view = View::new(AppConfig { theme, ..GLASS });
+            let mut data = sample(84.);
+            data[0].lines[0].secondary_label = Some("周".into());
+            data[0].lines[0].secondary_remaining_pct = Some(4.);
+            for (mode, width, week) in [
+                (QuotaMode::Remaining, 84., "周 4%"),
+                (QuotaMode::Used, 16., "周 96%"),
+            ] {
+                view.config.quota_mode = mode;
+                view.update(data.clone(), rect(0, 0, 1920, 1080), Instant::now());
+                let card = &view.cards[0];
+                assert_eq!(card.rows[0].width.to, width);
+                assert_eq!(metadata(&card.snap.lines[0], Lang::Zh, mode), week);
+                assert_eq!(card.snap.low_quota().unwrap().2, 4.);
+            }
+        }
     }
 
     #[test]
@@ -2059,6 +2100,7 @@ mod tests {
                     let mut view = View::new(AppConfig {
                         theme,
                         lang,
+                        quota_mode: QuotaMode::Remaining,
                         disabled_mask: 0,
                     });
                     view.update(
@@ -2084,8 +2126,9 @@ mod tests {
                     paint_card(dc, &rect(0, 0, POPUP_WIDTH, view.height), &view);
                     for card in &view.cards {
                         let m = view.metrics.for_row(&card.rows[0], BASE_DPI);
-                        let bar_bottom =
-                            card.top + m.card_header_h + m.row_height(&card.snap.lines[0], BASE_DPI);
+                        let bar_bottom = card.top
+                            + m.card_header_h
+                            + m.row_height(&card.snap.lines[0], BASE_DPI);
                         let tag_center = bar_bottom + m.row_gap + view.metrics.text_h / 2;
                         let (bar, x, tag) = match theme {
                             Theme::Glass => (EMERALD, RIGHT - 3, rgb(85, 212, 242)),
@@ -2098,6 +2141,7 @@ mod tests {
                 *cfg.lock().unwrap_or_else(|e| e.into_inner()) = AppConfig {
                     theme: Theme::PhantomComic,
                     lang,
+                    quota_mode: QuotaMode::Remaining,
                     disabled_mask: 0,
                 };
                 popup.apply_config();
@@ -2113,7 +2157,7 @@ mod tests {
                 );
                 assert!(view.content_active(start + Duration::from_millis(314)));
                 assert!(!view.content_active(start + Duration::from_millis(315)));
-                let meta = metadata(&snaps[0].lines[0], lang);
+                let meta = metadata(&snaps[0].lines[0], lang, QuotaMode::Remaining);
                 assert_eq!(
                     meta,
                     if lang == Lang::En {
@@ -2177,17 +2221,24 @@ mod tests {
     fn hidpi_layout_and_hit_testing() {
         let now = Instant::now();
         let work = rect(0, 0, 2560, 1400);
-        for dpi in [144u32, 192u32] {
-            for theme in [Theme::Glass, Theme::PhantomComic] {
-                let mut view = View::new(AppConfig { theme, ..GLASS });
-                view.dpi = dpi;
-                view.update(sample(75.0), work, now);
-                assert_eq!(view.width(), scale(POPUP_WIDTH, dpi));
-                assert_eq!(view.x, work.right - view.width() - scale(10, dpi));
-                assert_eq!(view.y, work.bottom - view.height - scale(10, dpi));
-                let card = &view.cards[0];
-                assert_eq!(view.card_at(scale(LEFT, dpi), card.top), Some(0));
-                assert_eq!(view.card_at(scale(INSET, dpi) - 1, card.top), None);
+        for dpi in [96u32, 120, 144, 192] {
+            for quota_mode in [QuotaMode::Remaining, QuotaMode::Used] {
+                for theme in [Theme::Glass, Theme::PhantomComic] {
+                    let mut view = View::new(AppConfig {
+                        theme,
+                        quota_mode,
+                        ..GLASS
+                    });
+                    view.dpi = dpi;
+                    view.update(sample(75.0), work, now);
+                    assert_eq!(view.width(), scale(POPUP_WIDTH, dpi));
+                    assert_eq!(view.x, work.right - view.width() - scale(10, dpi));
+                    assert_eq!(view.y, work.bottom - view.height - scale(10, dpi));
+                    let card = &view.cards[0];
+                    assert_eq!(view.card_at(scale(LEFT, dpi), card.top), Some(0));
+                    assert_eq!(view.card_at(scale(INSET, dpi) - 1, card.top), None);
+                    assert_eq!(card.rows[0].width.to, quota_mode.percent(75.));
+                }
             }
         }
     }

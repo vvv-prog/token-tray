@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>A lightweight Windows tray app for tracking AI coding quotas and reset times.</strong><br>
-  8 providers · One portable EXE · 642 KiB in v0.1.1
+  8 providers · One portable EXE · ~660 KiB in v0.1.3
 </p>
 
 <p align="center">
@@ -21,11 +21,11 @@
 
 <p align="center">
   <img width="47%" alt="Glass highlights low quotas in apricot" src="docs/screenshots/glass-en.png">
-  <img width="47%" alt="Phantom Comic highlights 9.8% on a slanted badge" src="docs/screenshots/phantom-comic-en.png"><br>
-  <sub>Glass (left) and Phantom Comic (right) · Sample data showing 4% left for the week and 9.8% left in a five-hour window</sub>
+  <img width="47%" alt="Phantom Comic shows 90.2% used" src="docs/screenshots/used-phantom-comic-en.png"><br>
+  <sub>Same sample data at 150% scaling · Glass shows 9.8% remaining, Phantom Comic shows 90.2% used</sub>
 </p>
 
-Already running v0.1.0? Right-click the tray icon, choose **Check for updates** and confirm the upgrade to [v0.1.1](https://github.com/vvv-prog/token-tray/releases/tag/v0.1.1).
+Already using TokenTray? Right-click the tray icon, choose **Check for updates** and confirm the upgrade to [v0.1.3](https://github.com/vvv-prog/token-tray/releases/tag/v0.1.3).
 
 ## Why TokenTray?
 
@@ -48,11 +48,29 @@ Switching between Claude Code, Codex and Cursor? Click the tray icon to see whic
 
 - Hover over the icon for a short summary. Windows limits its length, so some providers may be omitted.
 - Left-click to toggle the details panel. Click outside it or press `Esc` to dismiss it.
-- Right-click for `Refresh`, `Check for updates`, `Providers`, `Theme: Glass`, `Theme: Phantom Comic`, `中文`, `English`, `Launch at startup` and `Quit`. A grayed-out provider means TokenTray could not detect it.
+- Right-click for `Refresh`, `Check for updates`, `Providers`, `Remaining`, `Used`, `Theme: Glass`, `Theme: Phantom Comic`, `中文`, `English`, `Launch at startup` and `Quit`. A grayed-out provider means TokenTray could not detect it.
 
 Glass uses a translucent dark panel. Phantom Comic uses slanted red, black and white shapes drawn in Rust with subpixel antialiasing. The layout switches between Normal, Compact and Dense based on both provider and row counts. The initial language is Chinese for a Chinese Windows display language and English otherwise. Transparency depends on Windows desktop settings.
 
 </details>
+
+## Switch between remaining and used quota
+
+Right-click the tray icon and select **Remaining** (default) or **Used**. The panel, progress bars, tray ring, tooltip and notifications follow your choice. TokenTray remembers it across restarts.
+
+For example, 9.8% remaining becomes 90.2% used. Colors and alerts still reflect the actual quota left. Codex credits always show the balance, and unlimited plans keep their original label.
+
+<details>
+<summary>See Glass in Used mode and Phantom Comic in Remaining mode</summary>
+
+<p align="center">
+  <img width="47%" alt="Glass showing quota used" src="docs/screenshots/used-glass-en.png">
+  <img width="47%" alt="Phantom Comic showing quota remaining" src="docs/screenshots/phantom-comic-en.png">
+</p>
+
+</details>
+
+The panel scales for the display where you open it. The tray icon also adapts to Windows display scaling.
 
 ## Low quota alerts
 
@@ -102,7 +120,7 @@ Available counters depend on your plan and the response. Cached or local data ma
 
 TokenTray reads credentials without editing them. Online checks send authentication data, including account identifiers where required, to provider services via WinHTTP. Quota requests never follow redirects. WorkBuddy is local only. Some interfaces are internal and may change. The external Antigravity CLI manages its own network and file access.
 
-Theme, language and disabled providers are saved in `%APPDATA%\token-tray\config.json`. Startup is controlled separately by `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. To opt out before first launch, create the settings file with e.g. `{"disabled_providers":["copilot","glm"]}`. Disabling a provider stops future polls but does not cancel requests already in progress. Keep credential files and session logs out of issues and commits.
+Theme, language, quota display mode and disabled providers are saved in `%APPDATA%\token-tray\config.json`. Startup is controlled separately by `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. To opt out before first launch, create the settings file with e.g. `{"disabled_providers":["copilot","glm"]}`. Disabling a provider stops future polls but does not cancel requests already in progress. Keep credential files and session logs out of issues and commits.
 
 Please follow the [security policy](SECURITY.md#reporting-a-vulnerability) to report vulnerabilities privately.
 
@@ -134,7 +152,7 @@ Settings live outside the program folder. No credentials need to be copied. To r
 
 ## Build
 
-TokenTray uses Rust and native Win32, GDI and DWM. The v0.1.1 x64 executable is 642 KiB.
+TokenTray uses Rust and native Win32, GDI and DWM. The v0.1.3 x64 executable is about 660 KiB.
 
 Use stable Rust on Windows x64 (tested with `x86_64-pc-windows-gnu`). Exit an existing copy before rebuilding to the same path.
 
@@ -146,7 +164,7 @@ cargo test --offline --locked
 cargo build --release --offline --locked
 ```
 
-Local builds can contain user paths. Use the release workflow for distribution. The executable is written to `target\release\token-tray.exe`. Pushing a tag matching the package version (e.g. `v0.1.1`) builds a draft GitHub Release with the executable, SHA-256 checksum, license and dependency notices. The workflow checks the uploaded SHA-256 digests of all four assets. Review the draft and publish it manually only after the workflow succeeds.
+Local builds can contain user paths. Use the release workflow for distribution. The executable is written to `target\release\token-tray.exe`. Pushing a tag matching the package version (e.g. `v0.1.3`) builds a draft GitHub Release with the executable, SHA-256 checksum, license and dependency notices. The workflow checks the uploaded SHA-256 digests of all four assets. Review the draft and publish it manually only after the workflow succeeds.
 
 ## Contributors
 

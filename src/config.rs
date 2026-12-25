@@ -43,7 +43,48 @@ pub enum Lang {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QuotaMode {
+    Remaining,
+    Used,
+}
+
+impl QuotaMode {
+    fn from_key(key: Option<&str>) -> Self {
+        if key == Some("used") {
+            Self::Used
+        } else {
+            Self::Remaining
+        }
+    }
+
+    fn key(self) -> &'static str {
+        match self {
+            Self::Remaining => "remaining",
+            Self::Used => "used",
+        }
+    }
+
+    pub fn label(self, lang: Lang) -> &'static str {
+        match (self, lang) {
+            (Self::Remaining, Lang::Zh) => "剩余额度",
+            (Self::Used, Lang::Zh) => "已用额度",
+            (Self::Remaining, Lang::En) => "Remaining",
+            (Self::Used, Lang::En) => "Used",
+        }
+    }
+
+    pub fn percent(self, remaining: f64) -> f64 {
+        let rem = remaining.clamp(0., 100.);
+        match self {
+            Self::Remaining => rem,
+            Self::Used => 100. - rem,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AppConfig {
+    pub quota_mode: QuotaMode,
     pub theme: Theme,
     pub lang: Lang,
     pub disabled_mask: u32,
@@ -62,15 +103,22 @@ impl AppConfig {
     }
 
     pub fn load_or_default() -> Self {
+        Self::load_from(config_path())
+    }
+
+    fn load_from(path: Option<PathBuf>) -> Self {
         let default_lang = detect_system_lang();
         let mut cfg = Self {
             theme: Theme::Glass,
             lang: default_lang,
+            quota_mode: QuotaMode::Remaining,
             disabled_mask: 0,
         };
-        if let Some(path) = config_path() {
+        if let Some(path) = path {
             if let Ok(raw) = std::fs::read_to_string(path) {
                 if let Ok(v) = serde_json::from_str::<Value>(raw.trim_start_matches('\u{feff}')) {
+                    cfg.quota_mode =
+                        QuotaMode::from_key(v.get("quota_mode").and_then(Value::as_str));
                     if let Some(t) = v.get("theme").and_then(|x| x.as_str()) {
                         cfg.theme = Theme::from_config(t);
                     }
@@ -97,10 +145,16 @@ impl AppConfig {
     }
 
     pub fn save(&self) {
-        let Some(path) = config_path() else { return };
+        if let Some(path) = config_path() {
+            self.save_to(path);
+        }
+    }
+
+    fn save_to(&self, path: PathBuf) {
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
+        let mode = self.quota_mode.key();
         let theme_str = self.theme.config_key();
         let lang_str = match self.lang {
             Lang::Zh => "zh",
@@ -113,7 +167,7 @@ impl AppConfig {
             .collect();
         let dis_json = serde_json::to_string(&disabled).unwrap_or_else(|_| "[]".into());
         let json = format!(
-            "{{\"theme\":\"{theme_str}\",\"lang\":\"{lang_str}\",\"disabled_providers\":{dis_json}}}"
+            "{{\"theme\":\"{theme_str}\",\"lang\":\"{lang_str}\",\"quota_mode\":\"{mode}\",\"disabled_providers\":{dis_json}}}"
         );
         // Keep the previous settings intact if the disk fills up during a write.
         use std::io::Write;
@@ -150,6 +204,7 @@ fn toggles_are_independent_and_reversible() {
     let mut cfg = AppConfig {
         lang: Lang::En,
         theme: Theme::Glass,
+        quota_mode: QuotaMode::Remaining,
         disabled_mask: 0,
     };
     for provider in ALL_PROVIDERS {
@@ -160,4 +215,40 @@ fn toggles_are_independent_and_reversible() {
         cfg.toggle_provider(provider.id);
         assert_eq!(cfg.disabled_mask, 0);
     }
+}
+
+#[test]
+fn quota_mode_defaults_and_roundtrip() {
+    for key in [None, Some("unknown")] {
+        assert_eq!(QuotaMode::from_key(key), QuotaMode::Remaining);
+    }
+    for mode in [QuotaMode::Remaining, QuotaMode::Used] {
+        assert_eq!(QuotaMode::from_key(Some(mode.key())), mode);
+    }
+}
+
+#[test]
+fn mode_persists_without_changing_legacy_preferences() {
+    let dir = std::env::temp_dir().join(format!(
+        "tokentray-mode-{}-{}",
+        std::process::id(),
+        crate::model::now_ms()
+    ));
+    std::fs::create_dir(&dir).unwrap();
+    let path = dir.join("config.json");
+    std::fs::write(
+        &path,
+        r#"{"theme":"phantom_comic","lang":"en","disabled_providers":["glm"]}"#,
+    )
+    .unwrap();
+    let mut cfg = AppConfig::load_from(Some(path.clone()));
+    assert_eq!(cfg.quota_mode, QuotaMode::Remaining);
+    assert!(!cfg.is_provider_enabled("glm"));
+    for mode in [QuotaMode::Used, QuotaMode::Remaining] {
+        cfg.quota_mode = mode;
+        cfg.save_to(path.clone());
+        assert_eq!(AppConfig::load_from(Some(path.clone())), cfg);
+    }
+    std::fs::remove_file(path).unwrap();
+    std::fs::remove_dir(dir).unwrap();
 }

@@ -1,8 +1,8 @@
 <h1 align="center">TokenTray</h1>
 
 <p align="center">
-  <strong>轻量的 Windows 托盘工具，集中查看 AI 编程工具的剩余额度和重置时间。</strong><br>
-  支持 8 家供应商 · 单文件免安装 · v0.1.1 仅 642 KiB
+  <strong>轻量的 Windows 托盘工具，集中查看 AI 编程工具的已用额度、剩余额度和重置时间。</strong><br>
+  支持 8 家供应商 · 单文件免安装 · v0.1.3 约 660 KiB
 </p>
 
 <p align="center">
@@ -21,11 +21,11 @@
 
 <p align="center">
   <img width="47%" alt="极简玻璃主题用杏色标出偏低的额度" src="docs/screenshots/glass-zh-CN.png">
-  <img width="47%" alt="Phantom 漫画风用斜切色块突出剩余的 9.8%" src="docs/screenshots/phantom-comic-zh-CN.png"><br>
-  <sub>左为极简玻璃，右为 Phantom 漫画风 · 两张截图均使用模拟数据，展示了周额度剩余 4% 和 5 小时额度剩余 9.8% 时的提示</sub>
+  <img width="47%" alt="Phantom 漫画风显示已用 90.2%" src="docs/screenshots/used-phantom-comic-zh-CN.png"><br>
+  <sub>同一组模拟数据，150% 缩放 · 左侧极简玻璃显示剩余 9.8%，右侧 Phantom 漫画风显示已用 90.2%</sub>
 </p>
 
-已在使用 v0.1.0？右键托盘图标，选择 **检查更新**，确认后即可升级到 [v0.1.1](https://github.com/vvv-prog/token-tray/releases/tag/v0.1.1)。
+已在使用 TokenTray？右键托盘图标，选择 **检查更新**，确认后即可升级到 [v0.1.3](https://github.com/vvv-prog/token-tray/releases/tag/v0.1.3)。
 
 ## 为什么用 TokenTray
 
@@ -48,11 +48,29 @@
 
 - 悬停查看简要汇总。受 Windows 提示长度限制，部分供应商可能显示不全。
 - 左键打开或收起详情卡片，点击卡片外部或按 `Esc` 也可收起。
-- 右键菜单包括 `立即刷新`、`检查更新`、`模型供应商`、`风格: 极简玻璃`、`风格: Phantom 漫画风`、`中文`、`English`、`开机自启` 和 `退出`。供应商选项呈灰色表示程序未检测到该工具或凭据。
+- 右键菜单包括 `立即刷新`、`检查更新`、`模型供应商`、`剩余额度`、`已用额度`、`风格: 极简玻璃`、`风格: Phantom 漫画风`、`中文`、`English`、`开机自启` 和 `退出`。供应商选项呈灰色表示程序未检测到该工具或凭据。
 
 极简玻璃采用半透明深色面板。Phantom 漫画风以 Rust 绘制红、黑、白三色斜切图形，采用亚像素抗锯齿。程序根据供应商数量和额度行数自动切换舒展、紧凑和高密度三档布局。首次启动时，若 Windows 用户界面语言为中文则默认显示中文，否则显示英文。实际透明效果取决于 Windows 桌面设置。
 
 </details>
+
+## 切换额度显示方式
+
+右键托盘图标，选择 **剩余额度**（默认）或 **已用额度**。卡片、进度条、托盘圆环、悬停提示和通知会同步切换。选择会自动保存，重启后继续生效。
+
+例如，剩余 9.8% 切换后显示已用 90.2%。颜色和提醒始终按实际剩余额度判断。Codex 积分仍显示余额，无限额度保持原样。
+
+<details>
+<summary>查看极简玻璃的已用额度和 Phantom 漫画风的剩余额度</summary>
+
+<p align="center">
+  <img width="47%" alt="极简玻璃显示已用额度" src="docs/screenshots/used-glass-zh-CN.png">
+  <img width="47%" alt="Phantom 漫画风显示剩余额度" src="docs/screenshots/phantom-comic-zh-CN.png">
+</p>
+
+</details>
+
+弹窗会按打开时所在显示器的缩放比例调整布局。托盘图标也会适配 Windows 的显示缩放。
 
 ## 低额度提醒
 
@@ -102,7 +120,7 @@
 
 TokenTray 只读取本机凭据，不修改凭据文件。在线查询通过 WinHTTP 向相应供应商发送认证信息，必要时包含账号标识。额度查询不会跟随 HTTP 重定向。WorkBuddy 仅读取本地数据。部分服务使用内部接口，可能随时变化。外部 Antigravity CLI 自行管理网络和文件访问。
 
-主题、语言和已禁用的供应商保存在 `%APPDATA%\token-tray\config.json`。开机自启由注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 单独控制。如需在首次查询前禁用部分供应商，可预先创建配置文件，例如写入 `{"disabled_providers":["copilot","glm"]}`。关闭供应商会停止后续轮询，已发出的请求仍可能完成。请勿在 Issue 或提交中附带凭据文件和会话日志。
+主题、语言、额度显示方式和已禁用的供应商保存在 `%APPDATA%\token-tray\config.json`。开机自启由注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 单独控制。如需在首次查询前禁用部分供应商，可预先创建配置文件，例如写入 `{"disabled_providers":["copilot","glm"]}`。关闭供应商会停止后续轮询，已发出的请求仍可能完成。请勿在 Issue 或提交中附带凭据文件和会话日志。
 
 如发现安全问题，请按[安全政策](SECURITY.md#安全漏洞报告)私下报告，避免在公开 Issue 中披露敏感信息。
 
@@ -134,7 +152,7 @@ TokenTray 只读取本机凭据，不修改凭据文件。在线查询通过 Win
 
 ## 从源码构建
 
-TokenTray 使用 Rust 和原生 Win32、GDI、DWM 编写。v0.1.1 的 x64 可执行文件为 642 KiB。
+TokenTray 使用 Rust 和原生 Win32、GDI、DWM 编写。v0.1.3 的 x64 可执行文件约为 660 KiB。
 
 使用 Windows x64 稳定版 Rust 工具链，已验证 `x86_64-pc-windows-gnu`。如果同一路径下的程序正在运行，请先退出再构建。
 
@@ -146,7 +164,7 @@ cargo test --offline --locked
 cargo build --release --offline --locked
 ```
 
-本地构建可能嵌入用户目录路径，建议使用带路径映射的发布工作流分发程序。输出文件为 `target\release\token-tray.exe`。推送与包版本一致的标签（如 `v0.1.1`）后，GitHub Actions 会创建 Release 草稿，附上程序、SHA-256 校验值、许可证及依赖声明。工作流会比对四个附件的 SHA-256。确认工作流成功并核对草稿后，再手动发布正式版。
+本地构建可能嵌入用户目录路径，建议使用带路径映射的发布工作流分发程序。输出文件为 `target\release\token-tray.exe`。推送与包版本一致的标签（如 `v0.1.3`）后，GitHub Actions 会创建 Release 草稿，附上程序、SHA-256 校验值、许可证及依赖声明。工作流会比对四个附件的 SHA-256。确认工作流成功并核对草稿后，再手动发布正式版。
 
 ## 贡献者
 

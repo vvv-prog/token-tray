@@ -1,4 +1,4 @@
-use crate::config::Lang;
+use crate::config::{Lang, QuotaMode};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, Clone)]
@@ -60,9 +60,9 @@ impl ProviderSnapshot {
             .min_by(|a, b| a.2.total_cmp(&b.2))
     }
 
-    fn warning(&self, lang: Lang) -> Option<String> {
+    fn warning(&self, lang: Lang, mode: QuotaMode) -> Option<String> {
         let (line, weekly, pct) = self.low_quota()?;
-        let mut label = localize_label(&line.label, lang);
+        let mut label = localize_label(&line.label, lang, mode);
         if weekly {
             let week = localize_secondary("周", lang);
             label = match label.split_once(" · ") {
@@ -74,7 +74,7 @@ impl ProviderSnapshot {
             "{} · {} {}",
             self.display_name(lang),
             label,
-            fmt_pct(pct)
+            mode.format_pct(pct)
         ))
     }
 
@@ -190,23 +190,35 @@ pub fn earliest(a: Option<u64>, b: Option<u64>) -> Option<u64> {
     a.into_iter().chain(b).min()
 }
 
-pub fn fmt_pct(pct: f64) -> String {
-    let v = pct.clamp(0.0, 100.0);
-    if v <= 0.0 {
-        "0%".to_string()
-    } else if v < 1.0 {
-        "<1%".to_string()
-    } else if is_low(v) {
-        let tenths = (v * 10.).round() as u32;
-        match tenths {
-            100 => "<10%".to_string(),
-            n if n % 10 == 0 => format!("{}%", n / 10),
-            n => format!("{}.{}%", n / 10, n % 10),
+impl QuotaMode {
+    pub fn format_pct(self, remaining: f64) -> String {
+        let remaining = remaining.clamp(0., 100.);
+        let used = self == Self::Used;
+        // Round one reading once. Complementing that reading keeps both views
+        // consistent at half-percent ties and around the warning threshold.
+        if remaining == 0. || remaining == 100. {
+            return format!("{}%", self.percent(remaining) as u32);
         }
-    } else if v > 99.0 && v < 100.0 {
-        ">99%".to_string()
-    } else {
-        format!("{}%", v.round() as u32)
+        if remaining < 1. || remaining > 99. {
+            return if self.percent(remaining) < 1. {
+                "<1%"
+            } else {
+                ">99%"
+            }
+            .into();
+        }
+        if is_low(remaining) {
+            let tenths = (remaining * 10.).round() as u32;
+            if tenths == 100 {
+                return if used { ">90%" } else { "<10%" }.into();
+            }
+            let n = if used { 1000 - tenths } else { tenths };
+            if n % 10 != 0 {
+                return format!("{}.{}%", n / 10, n % 10);
+            }
+            return format!("{}%", n / 10);
+        }
+        format!("{}%", self.percent(remaining.round()) as u32)
     }
 }
 
@@ -272,7 +284,14 @@ pub fn fmt_reset(resets_at_ms: Option<u64>) -> String {
     fmt_reset_lang(resets_at_ms, Lang::Zh)
 }
 
-pub fn localize_label(label: &str, lang: Lang) -> String {
+pub fn localize_label(label: &str, lang: Lang, mode: QuotaMode) -> String {
+    if mode == QuotaMode::Used {
+        match (label, lang) {
+            ("上下文剩余", Lang::Zh) => return "已用上下文".into(),
+            ("剩余积分", Lang::En) => return "Credits left".into(),
+            _ => {}
+        }
+    }
     if lang == Lang::Zh {
         return label.to_string();
     }
@@ -397,10 +416,15 @@ pub fn overall_min_remaining(snapshots: &[ProviderSnapshot]) -> Option<f64> {
 pub struct LowAlerts(Vec<&'static str>);
 
 impl LowAlerts {
-    pub fn update(&mut self, snaps: &[ProviderSnapshot], lang: Lang) -> Option<String> {
+    pub fn update(
+        &mut self,
+        snaps: &[ProviderSnapshot],
+        lang: Lang,
+        mode: QuotaMode,
+    ) -> Option<String> {
         let mut messages = Vec::new();
         for snap in snaps {
-            if let Some(warning) = snap.warning(lang) {
+            if let Some(warning) = snap.warning(lang, mode) {
                 if !self.0.contains(&snap.id) {
                     self.0.push(snap.id);
                     messages.push(warning);
@@ -419,7 +443,7 @@ impl LowAlerts {
 }
 
 /// Build a concise tooltip string that fits within Windows' 127-char NOTIFYICONDATAW.szTip limit.
-pub fn build_tooltip(snapshots: &[ProviderSnapshot], lang: Lang) -> String {
+pub fn build_tooltip(snapshots: &[ProviderSnapshot], lang: Lang, mode: QuotaMode) -> String {
     if snapshots.is_empty() {
         return match lang {
             Lang::Zh => "Token 额度监控 — 暂无可用供应商".to_string(),
@@ -427,9 +451,20 @@ pub fn build_tooltip(snapshots: &[ProviderSnapshot], lang: Lang) -> String {
         };
     }
     let mut parts = Vec::new();
+    if snapshots
+        .iter()
+        .any(|s| s.lines.iter().any(|l| l.value_text.is_none()))
+    {
+        parts.push(mode.label(lang).to_string());
+    }
     for snap in snapshots {
-        if let Some(warning) = snap.warning(lang) {
-            let low = if lang == Lang::Zh { "额度低" } else { "Low" };
+        if let Some(warning) = snap.warning(lang, mode) {
+            let low = match (mode, lang) {
+                (QuotaMode::Used, Lang::Zh) => "用量高",
+                (QuotaMode::Used, Lang::En) => "High usage",
+                (_, Lang::Zh) => "额度低",
+                (_, Lang::En) => "Low",
+            };
             parts.push(format!("{low} · {warning}"));
         }
     }
@@ -454,31 +489,43 @@ pub fn build_tooltip(snapshots: &[ProviderSnapshot], lang: Lang) -> String {
                 Lang::Zh => (
                     match l0.secondary_remaining_pct {
                         Some(w) => {
-                            format!("自带5h {} · 周{}", fmt_pct(l0.remaining_pct), fmt_pct(w))
+                            format!(
+                                "自带5h {} · 周{}",
+                                mode.format_pct(l0.remaining_pct),
+                                mode.format_pct(w)
+                            )
                         }
-                        None => format!("自带 {}", fmt_pct(l0.remaining_pct)),
+                        None => format!("自带 {}", mode.format_pct(l0.remaining_pct)),
                     },
                     match l1.secondary_remaining_pct {
                         Some(w) => {
-                            format!("三方5h {} · 周{}", fmt_pct(l1.remaining_pct), fmt_pct(w))
+                            format!(
+                                "三方5h {} · 周{}",
+                                mode.format_pct(l1.remaining_pct),
+                                mode.format_pct(w)
+                            )
                         }
-                        None => format!("三方 {}", fmt_pct(l1.remaining_pct)),
+                        None => format!("三方 {}", mode.format_pct(l1.remaining_pct)),
                     },
                 ),
                 Lang::En => (
                     match l0.secondary_remaining_pct {
                         Some(w) => {
-                            format!("Built-in {} (Wk {})", fmt_pct(l0.remaining_pct), fmt_pct(w))
+                            format!(
+                                "Built-in {} (Wk {})",
+                                mode.format_pct(l0.remaining_pct),
+                                mode.format_pct(w)
+                            )
                         }
-                        None => format!("Built-in {}", fmt_pct(l0.remaining_pct)),
+                        None => format!("Built-in {}", mode.format_pct(l0.remaining_pct)),
                     },
                     match l1.secondary_remaining_pct {
                         Some(w) => format!(
                             "3rd-party {} (Wk {})",
-                            fmt_pct(l1.remaining_pct),
-                            fmt_pct(w)
+                            mode.format_pct(l1.remaining_pct),
+                            mode.format_pct(w)
                         ),
-                        None => format!("3rd-party {}", fmt_pct(l1.remaining_pct)),
+                        None => format!("3rd-party {}", mode.format_pct(l1.remaining_pct)),
                     },
                 ),
             };
@@ -493,17 +540,21 @@ pub fn build_tooltip(snapshots: &[ProviderSnapshot], lang: Lang) -> String {
                         format!(
                             "{} {} (周{})",
                             s.display_name(lang),
-                            fmt_pct(l.remaining_pct),
-                            fmt_pct(w)
+                            mode.format_pct(l.remaining_pct),
+                            mode.format_pct(w)
                         )
                     }
                     (Some(w), Lang::En) => format!(
                         "{} {} (Wk {})",
                         s.display_name(lang),
-                        fmt_pct(l.remaining_pct),
-                        fmt_pct(w)
+                        mode.format_pct(l.remaining_pct),
+                        mode.format_pct(w)
                     ),
-                    (None, _) => format!("{} {}", s.display_name(lang), fmt_pct(l.remaining_pct)),
+                    (None, _) => format!(
+                        "{} {}",
+                        s.display_name(lang),
+                        mode.format_pct(l.remaining_pct)
+                    ),
                 }
             };
             if let Some(extra) = s.lines.iter().skip(1).find_map(|x| x.value_text.as_deref()) {
@@ -544,10 +595,13 @@ mod tests {
             lines: vec![],
         }];
         assert_eq!(
-            build_tooltip(&data, Lang::En),
+            build_tooltip(&data, Lang::En, QuotaMode::Remaining),
             "GLM (Z.ai): Sign in required"
         );
-        assert_eq!(build_tooltip(&data, Lang::Zh), "GLM / 智谱: 需登录");
+        assert_eq!(
+            build_tooltip(&data, Lang::Zh, QuotaMode::Remaining),
+            "GLM / 智谱: 需登录"
+        );
     }
 
     #[test]
@@ -606,17 +660,54 @@ mod tests {
     }
 
     #[test]
+    fn both_modes_share_one_reading() {
+        for (rem, left, used) in [
+            (0., "0%", "100%"),
+            (0.2, "<1%", ">99%"),
+            (9.8, "9.8%", "90.2%"),
+            (9.99, "<10%", ">90%"),
+            (10., "10%", "90%"),
+            (42.5, "43%", "57%"),
+            (99.8, ">99%", "<1%"),
+            (100., "100%", "0%"),
+        ] {
+            assert_eq!(QuotaMode::Remaining.format_pct(rem), left);
+            assert_eq!(QuotaMode::Used.format_pct(rem), used);
+        }
+        let data = [alert_sample(84., Some(4.))];
+        let mut alerts = LowAlerts::default();
+        assert_eq!(
+            alerts.update(&data, Lang::En, QuotaMode::Used).unwrap(),
+            "Codex · Weekly 96%"
+        );
+        assert!(alerts
+            .update(&data, Lang::En, QuotaMode::Remaining)
+            .is_none());
+        let tip = build_tooltip(&data, Lang::Zh, QuotaMode::Used);
+        assert!(tip.starts_with("已用额度\n用量高"));
+        assert!(tip.contains("Codex 16% (周96%)"));
+        assert_eq!(
+            localize_label("上下文剩余", Lang::Zh, QuotaMode::Used),
+            "已用上下文"
+        );
+        assert_eq!(
+            localize_label("剩余积分", Lang::Zh, QuotaMode::Used),
+            "剩余积分"
+        );
+    }
+
+    #[test]
     fn low_threshold_is_strict_and_never_rounds_up_to_ten() {
         for pct in [0., 0.1, 9.49, 9.5, 9.999] {
             assert!(is_low(pct));
-            assert_ne!(fmt_pct(pct), "10%");
+            assert_ne!(QuotaMode::Remaining.format_pct(pct), "10%");
         }
         for pct in [10., 100., -1., f64::NAN, f64::INFINITY] {
             assert!(!is_low(pct));
         }
-        assert_eq!(fmt_pct(9.8), "9.8%");
-        assert_eq!(fmt_pct(9.99), "<10%");
-        assert_eq!(fmt_pct(10.), "10%");
+        assert_eq!(QuotaMode::Remaining.format_pct(9.8), "9.8%");
+        assert_eq!(QuotaMode::Remaining.format_pct(9.99), "<10%");
+        assert_eq!(QuotaMode::Remaining.format_pct(10.), "10%");
     }
 
     #[test]
@@ -624,22 +715,41 @@ mod tests {
         let mut alerts = LowAlerts::default();
         let mut data = [alert_sample(0., None)];
         data[0].lines[0].value_text = Some("0 积分".into());
-        assert!(alerts.update(&data, Lang::Zh).is_none());
+        assert!(alerts
+            .update(&data, Lang::Zh, QuotaMode::Remaining)
+            .is_none());
         data[0] = alert_sample(82., Some(8.));
         data[0].status = ProviderStatus::Stale;
-        assert!(alerts.update(&data, Lang::Zh).is_none());
+        assert!(alerts
+            .update(&data, Lang::Zh, QuotaMode::Remaining)
+            .is_none());
         data[0].status = ProviderStatus::Ok;
-        assert_eq!(alerts.update(&data, Lang::En).unwrap(), "Codex · Weekly 8%");
-        assert!(alerts.update(&data, Lang::Zh).is_none());
+        assert_eq!(
+            alerts
+                .update(&data, Lang::En, QuotaMode::Remaining)
+                .unwrap(),
+            "Codex · Weekly 8%"
+        );
+        assert!(alerts
+            .update(&data, Lang::Zh, QuotaMode::Remaining)
+            .is_none());
         data[0].status = ProviderStatus::Error;
-        assert!(alerts.update(&data, Lang::Zh).is_none());
+        assert!(alerts
+            .update(&data, Lang::Zh, QuotaMode::Remaining)
+            .is_none());
         data[0] = alert_sample(0., Some(5.));
-        assert!(alerts.update(&data, Lang::Zh).is_none());
+        assert!(alerts
+            .update(&data, Lang::Zh, QuotaMode::Remaining)
+            .is_none());
         data[0] = alert_sample(10., Some(10.));
-        assert!(alerts.update(&data, Lang::Zh).is_none());
+        assert!(alerts
+            .update(&data, Lang::Zh, QuotaMode::Remaining)
+            .is_none());
         data[0] = alert_sample(0., Some(10.));
         assert_eq!(
-            alerts.update(&data, Lang::Zh).unwrap(),
+            alerts
+                .update(&data, Lang::Zh, QuotaMode::Remaining)
+                .unwrap(),
             "Codex · 5h 额度 0%"
         );
     }
@@ -658,11 +768,13 @@ mod tests {
         let data = [ag, alert_sample(9., None)];
         let mut alerts = LowAlerts::default();
         assert_eq!(
-            alerts.update(&data, Lang::En).unwrap(),
+            alerts
+                .update(&data, Lang::En, QuotaMode::Remaining)
+                .unwrap(),
             "Antigravity · Third-party · Weekly 3%\nCodex · 5-Hour 9%"
         );
-        let tip = build_tooltip(&data, Lang::Zh);
-        assert!(tip.starts_with("额度低 · Antigravity · 第三方模型 · 周 3%"));
+        let tip = build_tooltip(&data, Lang::Zh, QuotaMode::Remaining);
+        assert!(tip.starts_with("剩余额度\n额度低 · Antigravity · 第三方模型 · 周 3%"));
         assert!(tip.encode_utf16().count() <= 127);
     }
 

@@ -1,4 +1,4 @@
-use crate::config::{AppConfig, Lang, Theme};
+use crate::config::{AppConfig, Lang, QuotaMode, Theme};
 use crate::model::{LowAlerts, ProviderSnapshot};
 use crate::providers::{is_installed, ALL_PROVIDERS};
 use std::cell::{Cell, RefCell};
@@ -34,6 +34,8 @@ pub const ID_MENU_THEME_PHANTOM_COMIC: usize = 1005;
 pub const ID_MENU_LANG_ZH: usize = 1006;
 pub const ID_MENU_LANG_EN: usize = 1007;
 pub const ID_MENU_UPDATE: usize = 1008;
+pub const ID_MENU_REMAINING: usize = 1009;
+pub const ID_MENU_USED: usize = 1010;
 pub const ID_MENU_PROVIDER_BASE: usize = 1100;
 
 const RUN_SUBKEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
@@ -58,17 +60,17 @@ impl TrayIcon {
             menu_open: Cell::new(false),
             alerts: RefCell::default(),
         };
-        tray.update(tooltip, pct, true, false);
+        tray.update(tooltip, pct, true, false, QuotaMode::Remaining);
         tray
     }
 
-    pub fn warn_if_needed(&self, snaps: &[ProviderSnapshot], lang: Lang) {
-        let notice = self.alerts.borrow_mut().update(snaps, lang);
+    pub fn warn_if_needed(&self, snaps: &[ProviderSnapshot], cfg: AppConfig) {
+        let notice = self
+            .alerts
+            .borrow_mut()
+            .update(snaps, cfg.lang, cfg.quota_mode);
         let Some(body) = notice else { return };
-        let title = match lang {
-            Lang::Zh => "TokenTray · 额度提醒",
-            Lang::En => "TokenTray · Low quota",
-        };
+        let title = format!("TokenTray · {}", cfg.quota_mode.label(cfg.lang));
         let mut nid = make_nid(self.hwnd, self.hicon.get(), "");
         nid.uFlags = NIF_INFO;
         nid.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
@@ -86,9 +88,16 @@ impl TrayIcon {
         }
     }
 
-    pub fn update(&self, tooltip: &str, pct: Option<f64>, restore: bool, low: bool) {
+    pub fn update(
+        &self,
+        tooltip: &str,
+        pct: Option<f64>,
+        restore: bool,
+        low: bool,
+        mode: QuotaMode,
+    ) {
         let size = crate::dpi::tray_icon_size(self.hwnd);
-        let icon = create_ring_icon_sized(size, pct, low);
+        let icon = create_ring_icon_sized(size, pct, low, mode);
         let mut nid = make_nid(
             self.hwnd,
             if icon.is_null() {
@@ -227,6 +236,14 @@ impl TrayIcon {
                 DestroyMenu(sub_providers);
             }
             AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
+            for (mode, id) in [
+                (QuotaMode::Remaining, ID_MENU_REMAINING),
+                (QuotaMode::Used, ID_MENU_USED),
+            ] {
+                let label = to_wide(mode.label(cfg.lang));
+                AppendMenuW(menu, chk(cfg.quota_mode == mode), id, label.as_ptr());
+            }
+            AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
             AppendMenuW(
                 menu,
                 chk(cfg.theme == Theme::Glass),
@@ -320,12 +337,7 @@ fn make_nid(hwnd: HWND, hicon: HICON, tooltip: &str) -> NOTIFYICONDATAW {
 }
 
 /// Render a glass badge into a top-down, premultiplied BGRA icon.
-#[cfg(test)]
-fn create_ring_icon(pct: Option<f64>, low: bool) -> HICON {
-    create_ring_icon_sized(32, pct, low)
-}
-
-fn create_ring_icon_sized(size: i32, pct: Option<f64>, low: bool) -> HICON {
+fn create_ring_icon_sized(size: i32, pct: Option<f64>, low: bool, mode: QuotaMode) -> HICON {
     let size = size.clamp(16, 64);
     const GRID: i32 = 4;
     const RADIUS: f32 = 10.75;
@@ -348,7 +360,7 @@ fn create_ring_icon_sized(size: i32, pct: Option<f64>, low: bool) -> HICON {
             } else {
                 mix([255., 78., 99.], [255., 119., 91.], p / 20.)
             };
-            (p / 100., color)
+            (mode.percent(value) as f32 / 100., color)
         }
     };
     let accent = if low { [255., 170., 119.] } else { accent };
@@ -549,8 +561,12 @@ fn ring_icons_are_owned() {
         (Some(100.0), false),
         (Some(82.0), true),
     ] {
-        let icon = create_ring_icon(pct, low);
-        assert!(!icon.is_null());
-        assert_ne!(unsafe { DestroyIcon(icon) }, 0);
+        for mode in [QuotaMode::Remaining, QuotaMode::Used] {
+            for size in [16, 20, 24, 32, 48, 64] {
+                let icon = create_ring_icon_sized(size, pct, low, mode);
+                assert!(!icon.is_null());
+                assert_ne!(unsafe { DestroyIcon(icon) }, 0);
+            }
+        }
     }
 }
