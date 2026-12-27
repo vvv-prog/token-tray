@@ -1,6 +1,6 @@
 # macOS development log
 
-## 0.4.11 · build 21 · unreleased
+## 0.4.11 · build 21 · 2026-12-28 · [preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.11)
 
 - Embed light glass and dark graphite icons in the executable. An optional desktop launcher follows the running app’s effective appearance. The system icon preference, provider rotation and signed app layout stay unchanged. The Finder icon of the installed bundle itself does not switch.
 - Verified on macOS 27.2.1 arm64 with the default icon style. Finder displayed graphite, then glass, then graphite after restoring automatic appearance. Relaunch via the desktop shortcut succeeded. All 52 ordinary tests and the separate archive test passed with the same ZIP reader as 0.4.10.
