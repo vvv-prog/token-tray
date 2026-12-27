@@ -28,11 +28,22 @@ The quota panel, installed list and catalog now use distinct monochrome marks fo
 
 ## Getting started
 
-1. Download the arm64 ZIP and SHA256SUMS.txt into the same directory. Run `shasum -a 256 -c SHA256SUMS.txt` there.
-2. Extract the ZIP, move TokenTray.app to Applications and open it. Look for the quota indicator in the menu bar. The app has no Dock window.
-3. Click **Remaining** for quotas or **CLI Manager** for versions. **Installed** lists installed tools and **Catalog** lists other supported commands. Use **•••** for visibility, remaining versus used, and update policy.
+### Install and open on macOS
 
-This preview uses an ad hoc signature and has no Apple notarization. macOS may block the downloaded app. You can review the code and build locally below. The deployment target is macOS 13. The preview was tested on Apple Silicon with macOS 27.2.1 only.
+This Apple Silicon preview is ad hoc signed and has no Apple notarization. Only continue if you trust the source.
+
+1. Download the **arm64 ZIP** and **SHA256SUMS.txt** from the same [TokenTray release](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.2). In Terminal, run `shasum -a 256 -c SHA256SUMS.txt` in the folder containing both files. Check that the ZIP reports **OK**.
+2. Quit any older copy. Double-click the ZIP in Finder, drag **TokenTray.app** to **Applications**, then double-click it there.
+3. If macOS cannot verify the developer or check the app for malicious software, dismiss the alert without moving the app to the Trash. Go to **Apple menu  → System Settings → Privacy & Security**. Scroll to **Security**, find **TokenTray** and click **Open Anyway**. Authenticate if prompted and confirm **Open**.
+4. Click the quota indicator in the **menu bar** at the top of your screen. TokenTray has no Dock icon.
+
+**No Open Anyway button?** Try opening the app once more, then return to Settings within about an hour. On a managed Mac, contact your administrator. Do not disable Gatekeeper.
+
+**Stop** if the checksum fails, the app is damaged, or macOS reports malware or says the app will harm your Mac. Do not override these warnings. [Apple’s guide](https://support.apple.com/en-us/102445)
+
+Click **Remaining** for quotas or **CLI Manager** for versions. **Installed** lists installed tools and **Catalog** lists other supported commands. Use **•••** for visibility, remaining versus used, and update policy.
+
+You can review the code and build locally below. The deployment target is macOS 13. The preview was tested on Apple Silicon with macOS 27.2.1 only.
 
 ## What runs on your Mac
 
@@ -45,7 +56,18 @@ This preview uses an ad hoc signature and has no Apple notarization. macOS may b
 
 ## 简体中文
 
-[下载 Apple Silicon 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.2)。解压后将 TokenTray.app 移到「应用程序」并打开，点击菜单栏图标查看额度或管理 CLI。应用使用临时签名，未经 Apple 公证，系统可能阻止直接打开。也可按下方步骤从源码构建。
+### 在 Mac 上安装和首次打开
+
+此预览版适用于 Apple Silicon，使用临时签名，未经 Apple 公证。请先确认下载来源可信。
+
+1. 从[同一版 TokenTray 的发布页](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.2)下载 **arm64 ZIP** 和 **SHA256SUMS.txt**。在「终端」中进入存放这两个文件的文件夹，运行 `shasum -a 256 -c SHA256SUMS.txt`，确认 ZIP 文件名后显示 **OK**。
+2. 如已安装旧版，请先退出。在「访达」中双击 ZIP 解压，将 **TokenTray.app** 拖入「应用程序」，再从那里双击打开。
+3. 如果系统提示无法验证开发者，或无法检查 App 是否含有恶意软件，请先关闭提示，保留应用。打开 **苹果菜单  → 系统设置 → 隐私与安全性**，向下滚动到「安全性」，找到 **TokenTray**，点按 **「仍要打开」**。按提示验证身份，再点按「打开」。
+4. 打开后，点击屏幕顶部**菜单栏**中的额度图标即可使用。程序坞中不会显示图标。
+
+**找不到「仍要打开」？** 再双击一次应用，然后在约一小时内返回上述设置。如果 Mac 由单位管理，请联系管理员。无需关闭系统安全功能。
+
+**如果校验失败、应用已损坏，或系统提示检测到恶意软件或应用将损坏电脑，请停止安装，不要强行打开。** [查看 Apple 官方说明](https://support.apple.com/zh-cn/102445)
 
 - 默认读取本机 Codex 近期记录。检测到 Grok 或 Antigravity 后，会调用已登录的 CLI 联网读取额度。请只使用可信安装来源。可从右上角「••• → 显示 CLI」关闭单项查询。
 - 「CLI 管理」首次打开会联网检查版本。可切换「已安装」和「工具库」，查看更新、安装说明和批量更新入口。15 个命令中只有 Codex、Grok 和 Antigravity 提供额度数据。
