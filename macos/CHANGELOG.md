@@ -2,10 +2,12 @@
 
 ## 0.4.11 · build 21 · unreleased
 
+- Run up to two quota readers at once and display results as they arrive. Coalesce duplicate requests within a batch and discard hidden results. Automatic retries after consecutive failures use 1, 2, 4 and then 6 five-minute ticks per provider. Manual refresh bypasses the delay.
+- On Apple Silicon running macOS 27.2.1, an AppKit refresh of Codex, Antigravity and Kimi Code took 6.773 and 4.812 seconds on the serial baseline and 2.843 and 2.959 seconds on this build (ABBA order). All three returned fresh results each time. Grok was unavailable. Backoff was checked with simulated ticks.
 - Keep quota providers together above installation-only rows, including while checks are pending or unavailable. CLI Manager keeps its own ordering.
 - Choose quota readers by command name so tools anywhere in the catalog can participate in rotation. The AppKit test uses four simulated readings with gaps between tools.
 - Detect Kimi Code in its standalone install directory and read available five-hour, weekly and monthly limits using its ephemeral local server. The code share of monthly usage is not a separate quota. Keep stale values gray after failure.
-- Kimi Code CLI 2.11.1 on Apple Silicon returned two windows via the refresh button and a directly invoked timer callback. Verified rotation between a synthetic peer and the real Kimi reading. The temporary service exited. All 48 tests, Clippy, ten-language smoke checks and the packaged update test passed. A full five-minute wait and older Kimi versions were not tested.
+- Kimi Code CLI 2.11.1 on Apple Silicon returned two windows via the refresh button and a directly invoked timer callback. Verified rotation between a synthetic peer and the real Kimi reading. The temporary service exited. All 51 tests, Clippy, ten-language smoke checks and the packaged update test passed. A full five-minute wait and older Kimi versions were not tested.
 
 ## 0.4.10 · build 20 · 2026-12-28 · [preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.10)
 

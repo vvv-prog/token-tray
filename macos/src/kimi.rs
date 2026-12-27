@@ -95,7 +95,7 @@ fn read_usage(stdout: impl Read) -> Option<Report> {
     parse(&serde_json::from_slice(&bytes).ok()?, now())
 }
 
-// The app serializes quota queries. Keep a handle so quitting during a
+// The app serializes Kimi queries. Keep a handle so quitting during a
 // request also terminates the temporary server, never an existing Kimi CLI.
 static SERVER: Mutex<Option<Child>> = Mutex::new(None);
 extern "C" fn stop() {

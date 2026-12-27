@@ -12,6 +12,7 @@ mod kimi;
 mod lang;
 mod manager;
 mod marks;
+mod quota_queue;
 mod releases;
 mod self_update;
 mod settings;
@@ -102,8 +103,7 @@ struct State {
     last_quota: Option<status::Reading>,
     quota_deadline: Option<i64>,
     rotation_pending: bool,
-    pending: std::collections::VecDeque<usize>,
-    active: Option<usize>,
+    queries: quota_queue::Queue,
     manager: manager::Manager,
     app_status: Option<&'static str>,
     app_checks: app_notice::Checks,
@@ -153,7 +153,7 @@ define_class!(
     #[unsafe(method(press:))]
     fn press(&self,b:&NSButton){tray::press(b)}
     #[unsafe(method(tick:))]
-    fn tick(&self,_:&AnyObject){refresh();app_menu::poll(false)}
+    fn tick(&self,_:&AnyObject){refresh_quotas(false);app_menu::poll(false)}
  }
 );
 fn automatic() -> bool {
@@ -204,7 +204,7 @@ fn schedule(force: bool) {
     }
     let start = APP.with(|a| {
         let mut s = a.get().unwrap().borrow_mut();
-        if s.manager.running || s.active.is_some() {
+        if s.manager.running || s.queries.busy() {
             return false;
         }
         s.manager.running = true;
@@ -304,66 +304,70 @@ fn toggle(i: usize) {
         update(|_| {});
         return;
     }
-    update(|s| {
-        s.pending.retain(|&id| id != i);
+    drive_queries(|s| {
         s.reports[i] = None;
-        if show && s.active != Some(i) {
-            s.pending.push_back(i)
+        if show {
+            s.queries.request(i, true);
+        } else {
+            s.queries.hide(i);
         }
     });
-    next_query();
 }
+
 fn refresh() {
-    update(|s| {
-        if s.active.is_some() {
-            return;
+    refresh_quotas(true);
+}
+
+fn refresh_quotas(manual: bool) {
+    drive_queries(|s| {
+        if !s.queries.busy() {
+            s.found = scan();
         }
-        s.found = scan();
-        s.pending.clear();
         for (i, &(command, _)) in TOOLS.iter().enumerate() {
             if quota_reader(command).is_some()
                 && s.found.iter().any(|(id, _)| *id == i)
                 && visible(i)
             {
-                s.pending.push_back(i);
+                s.queries.request(i, manual);
             } else {
-                s.reports[i] = None
+                s.queries.hide(i);
+                s.reports[i] = None;
             }
         }
     });
-    next_query();
 }
-// One short-lived worker at a time. A hidden source cannot reappear on completion.
-fn next_query() {
-    let next = APP.with(|a| {
-        let mut s = a.get().unwrap().borrow_mut();
-        if s.active.is_some() {
-            return None;
-        }
-        s.active = s.pending.pop_front();
-        if s.active.is_some() && s.tray.pop.isShown() {
-            s.paint(Main::new().unwrap());
-        }
-        s.active.map(|i| {
+
+fn drive_queries(change: impl FnOnce(&mut State)) {
+    let mut idle = false;
+    update(|s| {
+        change(s);
+        while let Some(i) = s.queries.take() {
             let read = quota_reader(TOOLS[i].0).expect("only quota readers enter the queue");
-            (i, read, s.reports[i].clone())
-        })
-    });
-    if let Some((i, read, previous)) = next {
-        std::thread::spawn(move || {
-            let r = read(previous);
-            dispatch2::DispatchQueue::main().exec_async(move || {
-                update(|s| {
-                    s.active = None;
-                    s.reports[i] = visible(i).then_some(r);
+            let previous = s.reports[i].clone();
+            std::thread::spawn(move || {
+                let report = read(previous);
+                dispatch2::DispatchQueue::main().exec_async(move || {
+                    complete_query(i, report);
                 });
-                next_query();
             });
-        });
-    } else {
-        schedule(false)
+        }
+        idle = !s.queries.busy();
+    });
+    if idle {
+        schedule(false);
     }
 }
+
+fn complete_query(i: usize, report: Report) {
+    drive_queries(|s| {
+        let at = now();
+        let success = report.lines.iter().any(|l| report.fresh(l, at));
+        if s.queries.finish(i, success) && visible(i) {
+            s.reports[i] = Some(report);
+        }
+    });
+}
+
 fn rect(x: f64, y: f64, w: f64, h: f64) -> NSRect {
     NSRect::new(NSPoint::new(x, y), NSSize::new(w, h))
 }
@@ -864,8 +868,7 @@ fn main() {
                 last_quota: None,
                 quota_deadline: None,
                 rotation_pending: false,
-                pending: Default::default(),
-                active: None,
+                queries: Default::default(),
                 manager: Default::default(),
                 app_status: None,
                 app_checks: Default::default(),

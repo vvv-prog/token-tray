@@ -264,7 +264,7 @@ impl State {
             }
             self.button(
                 v,
-                self.app_status.unwrap_or(if self.active.is_some() {
+                self.app_status.unwrap_or(if self.queries.busy() {
                     "正在刷新…"
                 } else {
                     "刷新额度"
@@ -272,7 +272,7 @@ impl State {
                 4,
                 rect(12., 10., WIDTH - 24., 30.),
                 true,
-                self.active.is_none() && self.app_status.is_none(),
+                !self.queries.busy() && self.app_status.is_none(),
             );
         }
         let size = NSSize::new(WIDTH, h);
@@ -904,6 +904,35 @@ pub fn smoke(m: Main, online: bool) {
         assert!(pop.isShown());
         println!("Menu bar dismissal and status item toggle OK");
     }
+    if std::env::args().any(|a| a == "--test-quota-cycle") {
+        let started = std::time::Instant::now();
+        click(4);
+        refresh();
+        let mut count = 0;
+        loop {
+            pump();
+            let ready = state(|s| {
+                s.reports
+                    .iter()
+                    .flatten()
+                    .filter(|r| r.lines.iter().any(|l| r.fresh(l, now())))
+                    .count()
+            });
+            if ready > count {
+                count = ready;
+                println!(
+                    "cycle {count} ready after {} ms",
+                    started.elapsed().as_millis()
+                );
+            }
+            if !state(|s| s.queries.busy()) {
+                break;
+            }
+            assert!(started.elapsed().as_secs() < 60);
+        }
+        assert!(count >= 2);
+        return;
+    }
     let kimi_index = TOOLS.iter().position(|t| t.0 == "kimi").unwrap();
     let live_test = std::env::args().find_map(|arg| match arg.as_str() {
         "--test-codex-refresh" => Some(0),
@@ -926,8 +955,8 @@ pub fn smoke(m: Main, online: bool) {
                     let _: () = msg_send![&*target, tick:&*button];
                 }
             }
-            assert_eq!(state(|s| s.active), Some(index));
-            while state(|s| s.active.is_some()) {
+            assert!(state(|s| s.queries.busy()));
+            while state(|s| s.queries.busy()) {
                 assert!(now() - started < 25);
                 pump();
             }
