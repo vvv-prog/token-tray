@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Track AI coding quotas, reset times and CLI updates in the Windows system tray or Mac menu bar.</strong><br>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0"><img alt="Windows v0.2.0" src="https://img.shields.io/badge/Windows-v0.2.0-2563a0?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.1"><img alt="Windows v0.2.1" src="https://img.shields.io/badge/Windows-v0.2.1-2563a0?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4"><img alt="macOS v0.4.4 Preview" src="https://img.shields.io/badge/macOS-v0.4.4%20Preview-566c7f?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/vvv-prog/token-tray/total?style=flat-square&amp;color=2da44e&amp;cacheSeconds=300"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
@@ -14,11 +14,11 @@
 
 | Platform | Current version | Download | Coverage |
 |---|---|---|---|
-| Windows x64 · Installer (recommended for most users) | Not yet released | [Check Releases](https://github.com/vvv-prog/token-tray/releases) for `token-tray-setup-x64.exe` | 8 quota providers, 14 CLIs |
-| Windows x64 · Portable | [v0.2.0 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 quota providers, 14 CLIs |
+| Windows x64 · Installer (recommended for most users) | [v0.2.1 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.1) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 quota providers, 14 CLIs |
+| Windows x64 · Portable | [v0.2.1 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.1) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 quota providers, 14 CLIs |
 | macOS · Apple Silicon | [v0.4.4 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/TokenTray-0.4.4-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/SHA256SUMS.txt) | 3 quota providers, 15 command names |
 
-**Installer** for everyday use. After setup, delete the downloaded installer and launch TokenTray from Start. **Portable** needs no installation. Keep the downloaded EXE in a fixed location. Startup is off by default. Opt in during setup or right-click the tray icon and choose **Launch at startup**.
+**Installer** — Launch TokenTray from the Start menu. You can delete the installer after setup. **Portable** — Run the downloaded EXE directly and keep it in a fixed location. Startup is off by default. Opt in during setup or right-click the tray icon and choose **Launch at startup**.
 
 Windows and macOS ship separately. GitHub’s **Latest** points to Windows stable. Use the Mac preview link above for Apple Silicon. Both apps use Rust and native controls. Automatic CLI updates are opt-in and depend on the installation channel.
 
@@ -69,7 +69,7 @@ The setup, themes, providers and updater described below apply to Windows. For m
   <sub>Two tabs in one tray app · Sample data at 150% scaling</sub>
 </p>
 
-Already using TokenTray? Right-click the tray icon and choose **Check for updates** to upgrade to [v0.2.0](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0). Your quota settings carry over. Daily CLI updates are off by default.
+Already using TokenTray? Right-click the tray icon and choose **Check for updates** to upgrade to [v0.2.1](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.1). Your quota settings carry over. Daily CLI updates are off by default.
 
 ### Why TokenTray?
 
@@ -82,7 +82,7 @@ Switching between Claude Code, Codex and Cursor? Click the tray icon to see whic
 
 ### First run
 
-**Installer (once released)** — Run `token-tray-setup-x64.exe` to install for your account in `%LOCALAPPDATA%\Programs\TokenTray-Installed` without admin rights. Setup creates a Start menu shortcut and offers a desktop shortcut and launch at sign-in. Keep portable copies outside this folder.
+**Installer** — Run `token-tray-setup-x64.exe` to install for your account in `%LOCALAPPDATA%\Programs\TokenTray-Installed` without admin rights. Setup creates a Start menu shortcut and offers a desktop shortcut and launch at sign-in. Keep portable copies outside this folder.
 
 Both editions share your settings. Only one copy runs at a time. Before switching, disable startup in the original copy and quit it. Setup preserves an existing TokenTray startup command and hides the startup option if the entry is occupied.
 
@@ -253,7 +253,7 @@ cargo build --release --offline --locked
 
 Run `./packaging/package.ps1` to download and verify Inno Setup 6.7.3 and generate the installer and two checksum files in `target\release`. Run `./packaging/test.ps1` for isolated installation and removal tests. The portable checksum stays in a single-entry `SHA256SUMS.txt` for existing updaters.
 
-Local builds can contain user paths. Use the release workflow for distribution. A tag matching the package version creates a draft and checks SHA-256 digests for all six assets (both executables, both checksum files, license and dependency notices). Review before publishing. Once the first installer is published and verified under Latest, update both README files with the new status, version and direct links to `releases/latest/download/token-tray-setup-x64.exe` and `releases/latest/download/SHA256SUMS-setup.txt`.
+Local builds can contain user paths. Use the release workflow for distribution. A tag matching the package version creates a draft and checks SHA-256 digests for all six assets (both executables, both checksum files, license and dependency notices). Review before publishing.
 
 ## Contributors
 
