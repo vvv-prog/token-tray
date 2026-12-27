@@ -1,9 +1,9 @@
 # macOS development log
 
-## 0.4.5 · build 15 · 2026-12-27 · unpublished
+## 0.4.5 · build 15 · 2026-12-27 · [preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.5)
 
 - Ported the Mac changes from 30d7783 to 7f04d94. The Mac crate embeds its own ten-language catalog and keeps existing manual choices. Explicit Chinese scripts take precedence over region. Taiwan, Hong Kong and Macao default to Traditional Chinese. Other Chinese locales default to Simplified Chinese. Portuguese uses Brazilian translations.
 - Menu, quota panel, CLI management, prompts, update progress and human-readable CLI text follow the selected language. Machine output, stored receipts and command syntax remain compatible. Technical diagnostics may retain their source language.
 - Added AppKit control sizing, isolated menu switching, preference restart checks and a timeout recovery test. The local arm64 run passed 36 tests, Clippy and the separate packaged updater check.
 - Mac development uses local validation. Run hosted Mac CI manually only for Mac work developed on Windows. A matching macos-v tag creates an empty prerelease draft on Linux. Attach the verified package with draft-assets.sh. The draft does not change Latest.
-- Apple Silicon, macOS 13+. Ad hoc signature only. No Developer ID or notarization. Review display scaling, live providers, login and notification delivery before public release.
+- Apple Silicon, macOS 13+. Ad hoc signature only. No Developer ID or notarization. Additional display scales, live Grok and Antigravity accounts, login scheduling and notification delivery remain unverified.

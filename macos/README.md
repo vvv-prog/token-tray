@@ -1,6 +1,6 @@
 # TokenTray for macOS
 
-A native Rust and AppKit menu bar utility for Apple Silicon. The 0.4.4 preview supports English and Simplified Chinese. [Download the macOS 0.4.4 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4) · [Windows](../README.md)
+A native Rust and AppKit menu bar utility for Apple Silicon. The 0.4.5 preview supports ten interface languages. [Download the macOS 0.4.5 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.5) · [Windows](../README.md)
 
 <p align="center">
   <picture>
@@ -16,9 +16,9 @@ A native Rust and AppKit menu bar utility for Apple Silicon. The 0.4.4 preview s
 
 ## Updating TokenTray
 
-**Already on 0.4.3?** Choose **••• → Check for TokenTray Updates… → Download and Restart**. If you use the public 0.4.2 release or earlier, download the ZIP once and follow the manual steps below.
+**Already on 0.4.3 or 0.4.4?** Choose **••• → Check for TokenTray Updates… → Download and Restart**. If you use the public 0.4.2 release or earlier, download the ZIP once and follow the manual steps below.
 
-**New in 0.4.4** · TokenTray checks GitHub at launch and about every 12 hours while running. A newer Mac release, including a preview, appears under **•••** with its version number. Allow macOS notifications for a one-time alert per version. Click the alert to review the update. The app downloads and restarts only after you confirm.
+**Update notifications** · TokenTray checks GitHub at launch and about every 12 hours while running. A newer Mac release, including a preview, appears under **•••** with its version number. Allow macOS notifications for a one-time alert per version. Click the alert to review the update. The app downloads and restarts only after you confirm.
 
 - Turn off **••• → Automatically check for TokenTray updates** to use manual checks only. To disable this GitHub request before first launch, run `defaults write io.github.vvv-prog.TokenTray DisableAppUpdateChecks -bool true`. This setting is independent of automatic CLI updates.
 - If notifications are disabled, the version is still visible under **•••**. To allow banners, use **System Settings → Notifications → TokenTray**. A version already shown in a manual update prompt does not generate another alert. After quitting, the optional CLI helper only checks CLI tools.
@@ -27,11 +27,9 @@ A native Rust and AppKit menu bar utility for Apple Silicon. The 0.4.4 preview s
 - TokenTray swaps the app in place, preserving settings and the path used by existing CLI links. It waits up to 30 seconds for the new app to confirm startup. If startup fails it attempts to restore the old version. After a successful swap the previous app is in a hidden `.tokentray-update-…/previous/` directory next to the app. Use Finder’s **Command-Shift-Period** to show hidden items.
 - Automatic CLI updates and the background helper do not update TokenTray itself. If a check fails or the app cannot be replaced, use the manual steps below.
 
-### Interface introduced in 0.4.2
+### Interface languages
 
-**0.4.5 development build** · Choose English, Simplified or Traditional Chinese, Japanese, Korean, German, French, Spanish, Brazilian Portuguese or Russian under **••• → Language / 语言**. Changes apply immediately and persist across launches. System default reads the first preferred language on selection and startup. Unsupported languages use English. [Mac language resources](i18n/README.md).
-
-**Version 0.4.4.** TokenTray starts in Simplified Chinese when the preferred system language is Chinese, and English otherwise. Choose **••• → Language / 语言 → English, 简体中文 or System default** to switch immediately. The choice is saved on this Mac. The screenshots show the English interface.
+**New in 0.4.5** · Choose English, Simplified or Traditional Chinese, Japanese, Korean, German, French, Spanish, Brazilian Portuguese or Russian under **••• → Language / 语言**. Changes apply immediately and persist across launches. System default reads the first preferred language on selection and startup. Unsupported languages use English. [Mac language resources](i18n/README.md).
 
 The quota panel, installed list and catalog now use distinct monochrome marks for all 15 command names. The marks follow the system appearance and load from the executable without network requests. Thirteen are based on [LobeHub Icons](https://github.com/lobehub/lobe-icons), with simplified marks for Aider and ego. See [third-party notices](THIRD-PARTY-NOTICES.txt) for attribution. Product marks belong to their owners.
 
@@ -47,7 +45,7 @@ The quota panel, installed list and catalog now use distinct monochrome marks fo
 
 This Apple Silicon preview is ad hoc signed and has no Apple notarization. Only continue if you trust the source.
 
-1. Download the **arm64 ZIP** and **SHA256SUMS.txt** from the same [TokenTray release](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4). In Terminal, run `shasum -a 256 -c SHA256SUMS.txt` in the folder containing both files. Check that the ZIP reports **OK**.
+1. Download the **arm64 ZIP** and **SHA256SUMS.txt** from the same [TokenTray release](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.5). In Terminal, run `shasum -a 256 -c SHA256SUMS.txt` in the folder containing both files. Check that the ZIP reports **OK**.
 2. Quit any older copy. Double-click the ZIP in Finder, drag **TokenTray.app** to **Applications**, then double-click it there.
 3. If macOS cannot verify the developer or check the app for malicious software, dismiss the alert without moving the app to the Trash. Go to **Apple menu  → System Settings → Privacy & Security**. Scroll to **Security**, find **TokenTray** and click **Open Anyway**. Authenticate if prompted and confirm **Open**.
 4. Click the quota indicator in the **menu bar** at the top of your screen. TokenTray has no Dock icon.
@@ -71,9 +69,9 @@ You can review the code and build locally below. The deployment target is macOS 
 
 ## 简体中文
 
-**正在使用 0.4.3？** 点开 **••• → 检查 TokenTray 更新… → 下载并重启**。使用 GitHub 公开版 0.4.2 或更早版本时，请按下方步骤手动安装一次。
+**正在使用 0.4.3 或 0.4.4？** 点开 **••• → 检查 TokenTray 更新… → 下载并重启**。使用 GitHub 公开版 0.4.2 或更早版本时，请按下方步骤手动安装一次。
 
-**0.4.4 新功能**　TokenTray 启动时检查 GitHub，运行期间约每 12 小时再检查一次。发现 Mac 新版（含预览版）后，**•••** 菜单会显示版本号。允许 macOS 通知后，每个版本只提醒一次。点击通知可以查看更新，确认后才会下载并重启。
+**更新提醒**　TokenTray 启动时检查 GitHub，运行期间约每 12 小时再检查一次。发现 Mac 新版（含预览版）后，**•••** 菜单会显示版本号。允许 macOS 通知后，每个版本只提醒一次。点击通知可以查看更新，确认后才会下载并重启。
 
 - 在「•••」中取消勾选「自动检查 TokenTray 更新」，即可仅保留手动检查。若要在首次启动前关闭此项 GitHub 请求，可执行 `defaults write io.github.vvv-prog.TokenTray DisableAppUpdateChecks -bool true`。这项设置与 CLI 自动更新相互独立。
 - 系统未允许通知时，菜单仍会显示新版提示。可前往「系统设置 → 通知 → TokenTray」允许通知。手动检查已展示的版本不会再发系统提醒。退出应用后，后台助手只检查 CLI。
@@ -86,7 +84,7 @@ You can review the code and build locally below. The deployment target is macOS 
 
 此预览版适用于 Apple Silicon，使用临时签名，未经 Apple 公证。请先确认下载来源可信。
 
-1. 从[同一版 TokenTray 的发布页](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4)下载 **arm64 ZIP** 和 **SHA256SUMS.txt**。在「终端」中进入存放这两个文件的文件夹，运行 `shasum -a 256 -c SHA256SUMS.txt`，确认 ZIP 文件名后显示 **OK**。
+1. 从[同一版 TokenTray 的发布页](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.5)下载 **arm64 ZIP** 和 **SHA256SUMS.txt**。在「终端」中进入存放这两个文件的文件夹，运行 `shasum -a 256 -c SHA256SUMS.txt`，确认 ZIP 文件名后显示 **OK**。
 2. 如已安装旧版，请先退出。在「访达」中双击 ZIP 解压，将 **TokenTray.app** 拖入「应用程序」，再从那里双击打开。
 3. 如果系统提示无法验证开发者，或无法检查 App 是否含有恶意软件，请先关闭提示，保留应用。打开 **苹果菜单  → 系统设置 → 隐私与安全性**，向下滚动到「安全性」，找到 **TokenTray**，点按 **「仍要打开」**。按提示验证身份，再点按「打开」。
 4. 打开后，点击屏幕顶部**菜单栏**中的额度图标即可使用。程序坞中不会显示图标。
@@ -100,9 +98,7 @@ You can review the code and build locally below. The deployment target is macOS 
 - 新安装默认关闭 CLI 自动更新。开启后，应用运行期间约每 6 小时检查一次，手动检查也可触发更新。可按工具选择自动、仅通知、手动或锁定版本。隐藏额度与更新策略互相独立。
 - 安装包不会添加登录项、创建定时任务、替换终端命令或停用其他管理器。已有 CLI Manager 配置会被复用，请避免重复调度。
 
-**0.4.5 开发版**　从「••• → 语言 / Language」选择简体中文、繁体中文、英语、日语、韩语、德语、法语、西班牙语、巴西葡语或俄语。切换立即生效，重启保留选择。启动或重新选择「跟随系统」时读取第一首选语言，未支持的语言回退到英语。 [Mac 语言资源](i18n/README.md)。
-
-**0.4.4 公开预览版**　同一个应用支持英文和简体中文。首次启动时，中文系统默认使用简体中文，其他系统使用英文。在「••• → 语言 / Language」中可以选择跟随系统、English 或简体中文，切换后立即生效并记住选择。页面截图使用英文界面。
+**0.4.5 支持十种界面语言**　从「••• → 语言 / Language」选择简体中文、繁体中文、英语、日语、韩语、德语、法语、西班牙语、巴西葡语或俄语。切换立即生效，重启保留选择。启动或重新选择「跟随系统」时读取第一首选语言，未支持的语言回退到英语。 [Mac 语言资源](i18n/README.md)。
 
 额度页、已安装列表和工具库统一使用 15 个单色品牌标志，自动适配深浅外观。图标内嵌在应用中，无需联网加载。[图标来源与许可](THIRD-PARTY-NOTICES.txt)
 
