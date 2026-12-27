@@ -7,21 +7,26 @@ permissions:
   contents: read
 
 jobs:
-  verify:
-    uses: ./.github/workflows/macos-ci.yml
   mac-draft:
     if: github.event_name == 'push' && github.repository == 'vvv-prog/token-tray' && startsWith(github.ref, 'refs/tags/macos-v')
-    needs: verify
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
-          name: macos-arm64
-          path: artifacts
+          persist-credentials: false
+      - name: Match the tag to the Mac crate and bundle
+        run: |
+          python3 - <<'PYTHON'
+          import os, plistlib, tomllib
+          from pathlib import Path
+          version = tomllib.loads(Path("macos/Cargo.toml").read_text())["package"]["version"]
+          bundle = plistlib.loads(Path("macos/Info.plist").read_bytes())
+          if bundle["CFBundleShortVersionString"] != version or os.environ["GITHUB_REF_NAME"] != "macos-v" + version:
+              raise SystemExit("macOS tag, Cargo version and bundle version must match")
+          PYTHON
       - name: Draft a macOS prerelease for a tagged main commit
-        working-directory: artifacts
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -31,13 +36,5 @@ jobs:
           [[ "$GITHUB_REF_NAME" =~ ^macos-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           status=$(gh api "repos/$GH_REPO/compare/$GITHUB_SHA...main" --jq .status)
           [[ "$status" == identical || "$status" == ahead ]]
-          zip="TokenTray-${GITHUB_REF_NAME#macos-v}-macos-arm64.zip"
-          test "$(sha256sum "$zip")" = "$(cat SHA256SUMS.txt)"
-          files=("$zip" SHA256SUMS.txt LICENSE THIRD-PARTY-NOTICES.txt)
-          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease --latest=false --notes "Apple Silicon · Ad hoc signed. No Developer ID signature or Apple notarization." "${files[@]}"
-          draft=$(gh api "repos/$GH_REPO/releases?per_page=100" | jq -e --arg tag "$GITHUB_REF_NAME" '.[] | select(.tag_name==$tag and .draft and .prerelease)')
-          jq -e '.assets|length==4' <<< "$draft"
-          for file in "${files[@]}"; do
-            hash=$(sha256sum "$file" | cut -d' ' -f1)
-            jq -e --arg file "$file" --arg hash "sha256:$hash" '.assets[] | select(.name==$file and .state=="uploaded" and .digest==$hash)' <<< "$draft" >/dev/null
-          done
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease --latest=false \
+            --notes "Apple Silicon · Ad hoc signed. No Developer ID signature or Apple notarization. Attach the verified build before publishing."

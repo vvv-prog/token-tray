@@ -1,11 +1,6 @@
 name: macOS CI
 on:
-  push:
-    branches: ['**']
-    paths: ['macos/**', '.github/workflows/macos-*.yml']
-  pull_request:
-    paths: ['macos/**', '.github/workflows/macos-*.yml']
-  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read

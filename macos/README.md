@@ -143,6 +143,16 @@ open dist/TokenTray.app
 
 Use a fresh output directory for repeat builds, for example `sh build.sh dist-next`. The build copies the license and dependency notices into the bundle. The command `dist/TokenTray.app/Contents/MacOS/TokenTray --smoke --check-manager` opens the UI and uses real version services without installing updates.
 
+## Mac release checks / Mac 发布检查
+
+Mac development uses local Apple Silicon verification. Pushes, pull requests and tags do not start a hosted Mac. Only when developing the Mac version on Windows, run **macOS CI** manually against the development branch and verify that the successful run covers its final commit. The manual workflow becomes available once it is on the default branch.
+
+Mac 开发以本机编译、测试和打包为准。仅当在 Windows 上开发 Mac 版时，开发助手需在 Actions 中手动运行 macOS CI，核对分支和提交。工作流进入默认分支后也可使用 `gh workflow run macos-ci.yml --ref <branch>`。
+
+After approval, a matching `macos-vX.Y.Z` tag on a main-line commit creates an empty prerelease draft on Linux. From macos, run `bash draft-assets.sh DIRECTORY` to verify the ZIP, SHA256SUMS.txt, LICENSE and THIRD-PARTY-NOTICES.txt locally. Add `--upload` only to attach the verified files to the approved empty draft. Requires gh and jq for upload. Check the release notes and all four digests before separately approving publication. Keep Windows Latest.
+
+经确认后，符合主线版本的 Mac 标签仅创建空的预发布草稿。先用 `bash draft-assets.sh 产物目录` 本地校验四个附件，获准后加 `--upload` 上传到草稿并核对摘要。发布前另行确认，保留 Windows Latest。
+
 [Project license](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.txt) · [Report a security issue](../SECURITY.md)
 
 ### Packaging future Mac updates
