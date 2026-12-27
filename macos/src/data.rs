@@ -25,7 +25,7 @@ pub fn stamp(t: i64) -> String {
         d.minute()
     )
 }
-fn timestamp(v: &Value) -> Option<i64> {
+pub(crate) fn timestamp(v: &Value) -> Option<i64> {
     v.as_i64()
         .or_else(|| Some(Date::parse(v.as_str()?, &Rfc3339).ok()?.unix_timestamp()))
 }
@@ -62,7 +62,7 @@ impl std::fmt::Debug for Report {
     }
 }
 impl Report {
-    fn add(&mut self, label: &str, left: f64, reset: Option<i64>) {
+    pub(crate) fn add(&mut self, label: &str, left: f64, reset: Option<i64>) {
         if (0.0..=100.).contains(&left) {
             self.lines.push(Line {
                 label: label.into(),
@@ -216,11 +216,15 @@ pub fn find(tool: &str) -> Option<PathBuf> {
         "/usr/local/bin".into(),
         home().join(".cargo/bin"),
     ];
-    dirs.into_iter().map(|d| d.join(tool)).find(|p| {
-        use std::os::unix::fs::PermissionsExt;
-        p.metadata()
-            .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
-    })
+    let kimi = (tool == "kimi").then(|| home().join(".kimi-code/bin"));
+    kimi.into_iter()
+        .chain(dirs)
+        .map(|d| d.join(tool))
+        .find(|p| {
+            use std::os::unix::fs::PermissionsExt;
+            p.metadata()
+                .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        })
 }
 fn parse_cli(tool: &str, v: &Value) -> Report {
     let mut r = Report {

@@ -149,3 +149,4 @@ Usage|用法|使用方法|사용법|Verwendung|Utilisation|Uso|Uso|Исполь�
 macOS did not accept the TokenTray update notification.|macOS 未接受 TokenTray 更新通知。|macOS が TokenTray の更新通知を拒否しました。|macOS가 TokenTray 업데이트 알림을 거부했습니다.|macOS hat die Update-Mitteilung von TokenTray abgelehnt.|macOS a refusé la notification de mise à jour de TokenTray.|macOS rechazó la notificación de actualización de TokenTray.|O macOS recusou a notificação de atualização do TokenTray.|macOS отклонила уведомление об обновлении TokenTray.
 Last updated|上次更新|最終更新|마지막 업데이트|Zuletzt aktualisiert|Dernière mise à jour|Última actualización|Última atualização|Последнее обновление
 Refresh failed|查詢失敗|取得失敗|조회 실패|Abruf fehlgeschlagen|Échec de la mise à jour|Error al actualizar|Falha ao atualizar|Сбой обновления
+Monthly|本月|月間|월간|Monatlich|Mensuel|Mensual|Mensal|За месяц

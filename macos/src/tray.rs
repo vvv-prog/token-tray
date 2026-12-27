@@ -89,7 +89,7 @@ fn name(i: usize) -> &'static str {
         "qwen" => "Qwen Code",
         "copilot" => "GitHub Copilot CLI",
         "opencode" => "OpenCode",
-        "kimi" => "Kimi CLI",
+        "kimi" => "Kimi Code CLI",
         "aider" => "Aider",
         "cline" => "Cline CLI",
         "goose" => "Goose CLI",
@@ -903,8 +903,18 @@ pub fn smoke(m: Main, online: bool) {
         assert!(pop.isShown());
         println!("Menu bar dismissal and status item toggle OK");
     }
-    if std::env::args().any(|a| a == "--test-codex-refresh") {
-        assert!(visible(0) && !visible(1) && !visible(2));
+    let kimi_index = TOOLS.iter().position(|t| t.0 == "kimi").unwrap();
+    let live_test = std::env::args().find_map(|arg| match arg.as_str() {
+        "--test-codex-refresh" => Some(0),
+        "--test-kimi-refresh" => Some(kimi_index),
+        _ => None,
+    });
+    if let Some(index) = live_test {
+        assert!(visible(index));
+        assert!(TOOLS
+            .iter()
+            .enumerate()
+            .all(|(i, tool)| i == index || quota_reader(tool.0).is_none() || !visible(i)));
         for manual in [true, false] {
             let started = now();
             if manual {
@@ -915,20 +925,52 @@ pub fn smoke(m: Main, online: bool) {
                     let _: () = msg_send![&*target, tick:&*button];
                 }
             }
-            assert_eq!(state(|s| s.active), Some(0));
+            assert_eq!(state(|s| s.active), Some(index));
             while state(|s| s.active.is_some()) {
                 assert!(now() - started < 25);
                 pump();
             }
             state(|s| {
-                let report = s.reports[0].as_ref().unwrap();
+                let report = s.reports[index].as_ref().unwrap();
                 assert_eq!(report.source, Source::Online);
                 assert!(
                     report.at >= started && report.lines.iter().any(|l| report.fresh(l, now()))
                 );
                 assert!(!button.appearsDisabled());
             });
-            println!("Codex online refresh OK (manual={manual})");
+            println!(
+                "{} online refresh OK (manual={manual})",
+                display_name(index)
+            );
+        }
+        if index == kimi_index {
+            // Pair the real result with a synthetic peer, without querying any other service.
+            update(|s| {
+                let mut peer = s.reports[index].clone().unwrap();
+                peer.name = "Fixture".into();
+                s.reports[0] = Some(peer);
+            });
+            for expected in [0, index] {
+                let started = std::time::Instant::now();
+                while state(|s| s.last_quota.as_ref().unwrap().provider) != expected {
+                    assert!(started.elapsed().as_secs() < 8);
+                    pump();
+                }
+                assert_eq!(button.image(), marks::status_icon(expected, m));
+            }
+            state(|s| {
+                let r = s.reports[index].as_ref().unwrap();
+                let lowest = r
+                    .lines
+                    .iter()
+                    .filter(|l| r.fresh(l, now()))
+                    .map(|l| l.left)
+                    .reduce(f64::min)
+                    .unwrap();
+                assert_eq!(s.last_quota.as_ref().unwrap().line.left, lowest);
+                assert!(button.toolTip().unwrap().to_string().contains("Kimi Code"));
+                println!("Kimi Code rotation OK, {} quota windows", r.lines.len());
+            });
         }
     }
     if online {
@@ -971,13 +1013,12 @@ pub fn smoke(m: Main, online: bool) {
     assert_eq!(languages.itemAtIndex(lang::choice()).unwrap().state(), 1);
     if switching {
         let original = lang::choice();
-        // A fourth synthetic reading in a nonadjacent slot exercises rotation
-        // independently of which CLIs currently have real quota integrations.
+        // Include Kimi after a gap of tools with no numeric readings.
         let fixtures = [
             (0, "5 小时", 89.),
             (1, "本周", 87.565),
             (2, "Claude / GPT · 周", 100.),
-            (7, "本周", 61.),
+            (kimi_index, "本月", 61.),
         ];
         update(|s| {
             s.found = fixtures
@@ -987,7 +1028,7 @@ pub fn smoke(m: Main, online: bool) {
             for (i, label, left) in fixtures {
                 s.reports[i] = Some(Report {
                     source: Source::Online,
-                    name: TOOLS[i].1.into(),
+                    name: display_name(i).into(),
                     at: now(),
                     lines: vec![Line {
                         label: label.into(),
@@ -1011,7 +1052,7 @@ pub fn smoke(m: Main, online: bool) {
                 .toolTip()
                 .unwrap()
                 .to_string()
-                .contains(TOOLS[provider].1));
+                .contains(display_name(provider)));
             assert_eq!(button.image(), marks::status_icon(provider, m));
             assert_eq!(button.image().unwrap().size(), NSSize::new(17., 17.));
             assert_eq!(button.title().to_string().trim(), pct(left, used_mode()));

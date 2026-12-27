@@ -284,7 +284,11 @@ fn inspect(name: &'static str, path: PathBuf, cfg: &Value, online: bool) -> Row 
     }
     if name == "agy" && numeric(&row.local).is_none_or(|v| v.len() != 3) {
         row.status = "版本未知".into()
-    } else if name == "cursor-agent" || (name == "opencode" && !row.local.starts_with("1.")) {
+    } else if (name == "kimi"
+        && (row.local.starts_with("2.") || row.path == home().join(".kimi-code/bin/kimi")))
+        || name == "cursor-agent"
+        || (name == "opencode" && !row.local.starts_with("1."))
+    {
         row.status = "仅本机版本".into()
     } else if online {
         row.latest = latest(name, &row.path);

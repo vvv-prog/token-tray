@@ -8,6 +8,7 @@ mod data;
 #[path = "../i18n/mod.rs"]
 mod i18n;
 mod jobs;
+mod kimi;
 mod lang;
 mod manager;
 mod marks;
@@ -58,6 +59,13 @@ fn ui(s: &str) -> Retained<NSString> {
 fn used_mode() -> bool {
     NSUserDefaults::standardUserDefaults().boolForKey(&ns("Used"))
 }
+fn display_name(i: usize) -> &'static str {
+    if TOOLS[i].0 == "kimi" {
+        "Kimi Code"
+    } else {
+        TOOLS[i].1
+    }
+}
 fn visible(i: usize) -> bool {
     let prefs = NSUserDefaults::standardUserDefaults();
     let key = ns(TOOLS[i].1);
@@ -79,6 +87,7 @@ type QuotaReader = fn(Option<Report>) -> Report;
 fn quota_reader(command: &str) -> Option<QuotaReader> {
     match command {
         "codex" => Some(codex::refresh),
+        "kimi" => Some(kimi::refresh),
         "grok" => Some(|_| query("grok")),
         "agy" => Some(|_| query("agy")),
         _ => None,
@@ -400,7 +409,7 @@ const WIDTH: f64 = 420.;
 const META: f64 = 254.;
 const TRACK: f64 = 62.;
 fn heading(view: &NSView, index: usize, top: f64, primary: bool) {
-    let name = TOOLS[index].1;
+    let name = display_name(index);
     marks::add(view, index, 18., top - 18.);
     label(
         view,
@@ -752,7 +761,7 @@ impl State {
             };
             let it = add(
                 &sources,
-                &format!("{} · {kind}", TOOLS[i].1),
+                &format!("{} · {kind}", display_name(i)),
                 TOOL_TAG + i as isize,
                 true,
             );

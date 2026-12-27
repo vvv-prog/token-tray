@@ -95,6 +95,7 @@ fn translate(s: &str) -> Cow<'_, str> {
         "Claude / GPT · 周"=>"Claude/GPT · 7d",
         "Claude / GPT · 5h"=>"Claude/GPT · 5h",
         "本周"=>"Weekly",
+        "本月"=>"Monthly",
         "5 小时"=>"5 hours",
         "当前"=>"Current",
         "本地"=>"Local",
