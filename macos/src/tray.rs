@@ -754,6 +754,39 @@ pub fn smoke(m: Main, online: bool) {
         button.bounds(),
         button.window().is_some()
     );
+    let switching = std::env::args().any(|s| s == "--test-language-switch");
+    if switching {
+        // Age a real status button without waiting a full quota interval.
+        let at = now() - 899;
+        update(|s| {
+            s.reports[0] = Some(Report {
+                name: "Codex".into(),
+                at,
+                lines: vec![Line {
+                    label: "本周".into(),
+                    left: 8.,
+                    reset: None,
+                }],
+                note: String::new(),
+            });
+        });
+        let title = button.title();
+        assert_eq!(title.to_string().trim(), pct(8., used_mode()));
+        assert!(!button.appearsDisabled());
+        let start = std::time::Instant::now();
+        while !button.appearsDisabled() {
+            assert!(start.elapsed().as_secs() < 6, "quota did not expire");
+            pump();
+        }
+        assert!(button.isEnabled());
+        assert_eq!(button.title(), title);
+        let tip = button.toolTip().unwrap().to_string();
+        assert!(tip.contains(&stamp(at)) && tip.contains(lang::text("记录已过期").as_ref()));
+        update(|s| s.reports[0] = Some(Report::default()));
+        assert_eq!(button.title(), title);
+        assert_eq!(button.toolTip().unwrap().to_string(), tip);
+        println!("Stale quota retained, dimmed and timestamped");
+    }
     unsafe { button.performClick(None) };
     for _ in 0..5 {
         pump()
@@ -810,7 +843,7 @@ pub fn smoke(m: Main, online: bool) {
         .unwrap();
     assert_eq!(languages.numberOfItems(), 11);
     assert_eq!(languages.itemAtIndex(lang::choice()).unwrap().state(), 1);
-    if std::env::args().any(|s| s == "--test-language-switch") {
+    if switching {
         let original = lang::choice();
         update(|s| {
             s.found = (0..3).map(|i| (i, "fixture".into())).collect();
@@ -841,6 +874,12 @@ pub fn smoke(m: Main, online: bool) {
                     0
                 );
             }
+            assert!(!button.appearsDisabled());
+            assert!(button
+                .toolTip()
+                .unwrap()
+                .to_string()
+                .contains(lang::pair("上次更新", "Last updated")));
             let check = NSMenu::new(m);
             state(|s| s.populate(m, &check));
             let expected = match choice {

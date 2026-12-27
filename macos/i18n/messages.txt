@@ -147,3 +147,4 @@ cannot read version; supply an explicit version|無法讀取版本，請指定�
 invalid settings command|設定指令無效|設定コマンドが無効です|설정 명령 오류|Ungültiger Einstellungsbefehl|Commande de réglage invalide|Comando de configuración no válido|Comando de configuração inválido|Неверная команда настройки
 Usage|用法|使用方法|사용법|Verwendung|Utilisation|Uso|Uso|Использование
 macOS did not accept the TokenTray update notification.|macOS 未接受 TokenTray 更新通知。|macOS が TokenTray の更新通知を拒否しました。|macOS가 TokenTray 업데이트 알림을 거부했습니다.|macOS hat die Update-Mitteilung von TokenTray abgelehnt.|macOS a refusé la notification de mise à jour de TokenTray.|macOS rechazó la notificación de actualización de TokenTray.|O macOS recusou a notificação de atualização do TokenTray.|macOS отклонила уведомление об обновлении TokenTray.
+Last updated|上次更新|最終更新|마지막 업데이트|Zuletzt aktualisiert|Dernière mise à jour|Última actualización|Última atualização|Последнее обновление

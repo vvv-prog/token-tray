@@ -13,6 +13,7 @@ mod marks;
 mod releases;
 mod self_update;
 mod settings;
+mod status;
 mod tray;
 use data::*;
 use objc2::{
@@ -79,6 +80,8 @@ struct State {
     target: Retained<Handler>,
     found: Vec<(usize, std::path::PathBuf)>,
     reports: [Option<Report>; PROVIDERS],
+    last_quota: Option<status::Reading>,
+    quota_deadline: Option<i64>,
     pending: std::collections::VecDeque<usize>,
     active: Option<usize>,
     manager: manager::Manager,
@@ -481,41 +484,71 @@ fn panel(m: Main, index: usize, r: &Report, t: i64, used: bool) -> Retained<NSVi
     view
 }
 impl State {
-    fn render(&self, m: Main) {
-        let t = now();
-        let used = used_mode();
-        let mode = if used {
-            lang::pair("已用", "used")
-        } else {
-            lang::pair("剩余", "remaining")
-        };
-        let mut lowest: Option<(&str, &Line)> = None;
-        for r in self.reports.iter().flatten() {
-            for l in &r.lines {
-                if r.fresh(l, t) && lowest.is_none_or(|(_, x)| l.left < x.left) {
-                    lowest = Some((&r.name, l))
-                }
-            }
+    // Change the appearance at expiry without polling the providers again.
+    fn watch_expiry(&mut self, at: i64, t: i64) {
+        if self.quota_deadline.is_some_and(|pending| pending <= at) {
+            return;
         }
+        let delay = std::time::Duration::from_secs((at - t) as u64);
+        let Ok(when) = dispatch2::DispatchTime::try_from(delay) else {
+            return;
+        };
+        if dispatch2::DispatchQueue::main()
+            .after(when, move || {
+                update(|s| {
+                    if s.quota_deadline == Some(at) {
+                        s.quota_deadline = None;
+                    }
+                });
+            })
+            .is_ok()
+        {
+            self.quota_deadline = Some(at);
+        }
+    }
+    fn render(&mut self, m: Main) {
+        let t = now();
+        let deadline = status::select(&self.reports, &mut self.last_quota, t);
+        if let Some(at) = deadline {
+            self.watch_expiry(at, t);
+        }
+        let stale = self.last_quota.is_some() && deadline.is_none();
         let button = self.item.button(m).unwrap();
-        let (text, tip, icon) = match lowest {
-            Some((name, l)) => (
-                format!(" {}", pct(l.left, used)),
-                format!(
-                    "{name} · {}  {mode} {}",
-                    lang::text(&l.label),
-                    pct(l.left, used)
-                ),
-                if l.left < 10. {
-                    "exclamationmark.triangle.fill"
-                } else {
-                    "chart.pie.fill"
-                },
-            ),
-            None => (" —".into(), "TokenTray · 暂无近期额度".into(), "chart.pie"),
+        let (text, tip, icon) = if let Some(r) = &self.last_quota {
+            let used = used_mode();
+            let mode = if used {
+                lang::pair("已用", "used")
+            } else {
+                lang::pair("剩余", "remaining")
+            };
+            let value = pct(r.line.left, used);
+            let mut tip = format!("{} · {}  {mode} {value}", r.name, lang::text(&r.line.label));
+            if stale {
+                tip.push_str(&format!(" · {}", lang::text("记录已过期")));
+            }
+            tip.push_str(&format!(
+                "\n{}  {}",
+                lang::pair("上次更新", "Last updated"),
+                stamp(r.at)
+            ));
+            let icon = if stale {
+                "chart.pie"
+            } else if r.line.left < 10. {
+                "exclamationmark.triangle.fill"
+            } else {
+                "chart.pie.fill"
+            };
+            (format!(" {value}"), tip, icon)
+        } else {
+            (
+                " —".into(),
+                lang::text("TokenTray · 暂无近期额度").into_owned(),
+                "chart.pie",
+            )
         };
         button.setTitle(&ns(&text));
-        button.setToolTip(Some(&ui(&tip)));
+        button.setAppearsDisabled(stale);
+        button.setToolTip(Some(&ns(&tip)));
         button.setImage(
             NSImage::imageWithSystemSymbolName_accessibilityDescription(
                 &ns(icon),
@@ -737,6 +770,8 @@ fn main() {
                 target,
                 found: vec![],
                 reports: Default::default(),
+                last_quota: None,
+                quota_deadline: None,
                 pending: Default::default(),
                 active: None,
                 manager: Default::default(),

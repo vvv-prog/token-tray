@@ -52,8 +52,13 @@ impl Report {
             })
         }
     }
+    pub fn expires_at(&self, line: &Line) -> i64 {
+        // A record exactly 15 minutes old is still current.
+        let limit = self.at.saturating_add(15 * 60 + 1);
+        line.reset.map_or(limit, |reset| reset.min(limit))
+    }
     pub fn fresh(&self, line: &Line, t: i64) -> bool {
-        (0..=900).contains(&(t - self.at)) && line.reset.is_none_or(|r| r > t)
+        self.at <= t && t < self.expires_at(line)
     }
 }
 fn parse_event(bytes: &[u8]) -> Option<Report> {

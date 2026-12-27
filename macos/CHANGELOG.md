@@ -1,5 +1,10 @@
 # macOS development log
 
+## 0.4.6 · build 16 · unpublished
+
+- The menu bar keeps the last quota in gray when no current reading is available. Hover to see the source, quota window and last update time in your chosen language. A stale quota stays clickable and never triggers the low-quota warning.
+- The menu bar changes at the 15-minute freshness limit or the quota reset, without an extra network request. New readings restore the normal appearance. Hiding a source clears its saved value.
+
 ## 0.4.5 · build 15 · 2026-12-27 · [preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.5)
 
 - Ported the Mac changes from 30d7783 to 7f04d94. The Mac crate embeds its own ten-language catalog and keeps existing manual choices. Explicit Chinese scripts take precedence over region. Taiwan, Hong Kong and Macao default to Traditional Chinese. Other Chinese locales default to Simplified Chinese. Portuguese uses Brazilian translations.
