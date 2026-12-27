@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>在 Windows 托盘和 Mac 菜单栏查看 AI 编程额度、重置时间和 CLI 更新。</strong><br>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.1"><img alt="Windows v0.2.1" src="https://img.shields.io/badge/Windows-v0.2.1-2563a0?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.2"><img alt="Windows v0.2.2" src="https://img.shields.io/badge/Windows-v0.2.2-2563a0?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4"><img alt="macOS v0.4.4 Preview" src="https://img.shields.io/badge/macOS-v0.4.4%20Preview-566c7f?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="累计下载次数" src="https://img.shields.io/github/downloads/vvv-prog/token-tray/total?style=flat-square&amp;color=2da44e&amp;cacheSeconds=300"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
@@ -14,8 +14,8 @@
 
 | 平台 | 当前版本 | 下载 | 额度与 CLI |
 |---|---|---|---|
-| Windows x64 · 安装版（推荐一般用户） | [v0.2.1 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.1) | [下载安装包](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 家额度来源，14 款 CLI |
-| Windows x64 · 便携版 | [v0.2.1 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.1) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 家额度来源，14 款 CLI |
+| Windows x64 · 安装版（推荐一般用户） | [v0.2.2 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.2) | [下载安装包](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 家额度来源，14 款 CLI |
+| Windows x64 · 便携版 | [v0.2.2 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.2) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 家额度来源，14 款 CLI |
 | macOS · Apple Silicon | [v0.4.4 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4) | [下载 ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/TokenTray-0.4.4-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/SHA256SUMS.txt) | 3 家额度来源，检测 15 个命令名 |
 
 **安装版**适合日常使用。安装后可删除安装包，从开始菜单启动。**便携版**免安装，请将下载的 EXE 保留在固定位置。开机自启默认关闭，可在首次安装时勾选，也可右键托盘图标切换 **开机自启**。
@@ -69,7 +69,7 @@ Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 
   <sub>同一个托盘图标，两个页面 · 模拟数据，150% 缩放</sub>
 </p>
 
-已安装旧版？右键托盘图标，选择 **检查更新**，确认后即可升级至 [v0.2.1](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.1)。原有额度设置会保留，CLI 每日自动更新默认关闭。
+已安装旧版？右键托盘图标，选择 **检查更新**，确认后即可升级至 [v0.2.2](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.2)。原有额度设置会保留，CLI 每日自动更新默认关闭。
 
 ### 为什么用 TokenTray
 
@@ -83,6 +83,8 @@ Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 
 ### 首次使用
 
 **安装版** 运行 `token-tray-setup-x64.exe`，仅为当前用户安装到 `%LOCALAPPDATA%\Programs\TokenTray-Installed`，无需管理员权限。自动添加开始菜单快捷方式，可选桌面快捷方式及开机自启。请勿将便携版放入此目录。
+
+如遇同名快捷方式，安装程序会保留原件，自动使用 `TokenTray (Installed)` 或带编号的名称。卸载时会保留用户修改过的快捷方式和无法确认归属的旧链接。
 
 两种版本共用用户配置，同一时间只能运行一个副本。切换前请在原副本中关闭开机自启并退出。若已有其他 TokenTray 自启命令，安装程序会保留它并隐藏自启选项。
 

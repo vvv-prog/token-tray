@@ -53,16 +53,11 @@ try {
     if ((Get-Content $exe) -ne 'portable') { throw 'Portable file replaced' }
     Remove-Item -LiteralPath $exe
     Remove-Item -LiteralPath "$root\app"
-    New-Item -ItemType Directory "$root\Menu" -Force | Out-Null
-    Set-Content $menu 'other shortcut'
-    Invoke-TestSetup $setup -Reject
-    if ((Get-Content $menu) -ne 'other shortcut') { throw 'Foreign shortcut replaced' }
-    Remove-Item -LiteralPath $menu
     Invoke-TestSetup $setup
     Assert-Installed '0.1.0'
     if ((Read-TestStartup) -or (Test-Path $desktop)) { throw 'Unexpected default task' }
     Remove-TestInstall
-    Write-Host 'PASS portable and shortcut conflicts, defaults and system uninstall'
+    Write-Host 'PASS portable conflict, defaults and system uninstall'
 
     Invoke-TestSetup $setup '/TASKS=desktop,startup'
     Assert-Installed '0.1.0'
@@ -102,6 +97,59 @@ try {
         throw 'Foreign startup changed'
     }
     Write-Host 'PASS foreign startup preserved'
+
+    # Real shell links, including a portable copy, a missing target, and
+    # a pre-existing desktop link pointing at the future install location.
+    $shell = New-Object -ComObject WScript.Shell
+    function Set-TestLink($path, $target) {
+        $link = $shell.CreateShortcut($path)
+        $link.TargetPath = $target
+        $link.Save()
+    }
+    $portable = "$root\portable.exe"
+    Copy-Item target/release/token-tray.exe $portable
+    $second = "$root\Menu\TokenTray (Installed).lnk"
+    $third = "$root\Menu\TokenTray (Installed 2).lnk"
+    $ownedMenu = "$root\Menu\TokenTray (Installed 3).lnk"
+    $ownedDesktop = "$root\Desktop\TokenTray (Installed).lnk"
+    New-Item -ItemType Directory -Force "$root\Menu","$root\Desktop" | Out-Null
+    Set-TestLink $menu $portable
+    Set-TestLink $second "$root\missing.exe"
+    Set-Content $third 'unknown shortcut'
+    Set-TestLink $desktop $exe
+    $originals = Get-FileHash -LiteralPath @($menu,$second,$third,$desktop,$portable)
+    function Assert-Originals {
+        foreach ($item in $originals) {
+            if ((Get-FileHash -LiteralPath $item.Path).Hash -ne $item.Hash) {
+                throw "Changed original: $($item.Path)"
+            }
+        }
+    }
+    Invoke-TestSetup $setup
+    if (!(Test-Path $ownedMenu) -or (Test-Path $ownedDesktop)) { throw 'Default conflict handling failed' }
+    Invoke-TestSetup $remove
+    Assert-Originals
+    if (Test-Path $ownedMenu) { throw 'Numbered menu link remained' }
+
+    Build-TestSetup '0.1.0'
+    Invoke-TestSetup $setup '/TASKS=desktop'
+    $created = Get-FileHash -LiteralPath @($ownedMenu,$ownedDesktop)
+    Build-TestSetup $version
+    Invoke-TestSetup $setup
+    Invoke-TestSetup $setup
+    foreach ($item in $created) {
+        if ((Get-FileHash $item.Path).Hash -ne $item.Hash -or
+            $shell.CreateShortcut($item.Path).TargetPath -ne $exe) { throw 'Owned link replaced' }
+    }
+    if (@(Get-ChildItem "$root\Menu","$root\Desktop" -Filter '*.lnk').Count -ne 6) {
+        throw 'Duplicate shortcut on reinstall'
+    }
+    Set-TestLink $ownedDesktop $portable
+    $originals += Get-FileHash $ownedDesktop
+    Invoke-TestSetup $remove
+    Assert-Originals
+    if (Test-Path $ownedMenu) { throw 'Owned shortcut not removed' }
+    Write-Host 'PASS multi-name collisions, opt-in desktop, upgrade, reinstall, retarget and uninstall'
 } finally {
     if (Test-Path $remove) { Invoke-TestSetup $remove }
     Remove-Item -LiteralPath "HKCU:\Software\$id" -Recurse

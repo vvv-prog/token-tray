@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Track AI coding quotas, reset times and CLI updates in the Windows system tray or Mac menu bar.</strong><br>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.1"><img alt="Windows v0.2.1" src="https://img.shields.io/badge/Windows-v0.2.1-2563a0?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.2"><img alt="Windows v0.2.2" src="https://img.shields.io/badge/Windows-v0.2.2-2563a0?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4"><img alt="macOS v0.4.4 Preview" src="https://img.shields.io/badge/macOS-v0.4.4%20Preview-566c7f?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/vvv-prog/token-tray/total?style=flat-square&amp;color=2da44e&amp;cacheSeconds=300"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
@@ -14,8 +14,8 @@
 
 | Platform | Current version | Download | Coverage |
 |---|---|---|---|
-| Windows x64 · Installer (recommended for most users) | [v0.2.1 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.1) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 quota providers, 14 CLIs |
-| Windows x64 · Portable | [v0.2.1 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.1) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 quota providers, 14 CLIs |
+| Windows x64 · Installer (recommended for most users) | [v0.2.2 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.2) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 quota providers, 14 CLIs |
+| Windows x64 · Portable | [v0.2.2 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.2) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 quota providers, 14 CLIs |
 | macOS · Apple Silicon | [v0.4.4 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/TokenTray-0.4.4-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/SHA256SUMS.txt) | 3 quota providers, 15 command names |
 
 **Installer** — Launch TokenTray from the Start menu. You can delete the installer after setup. **Portable** — Run the downloaded EXE directly and keep it in a fixed location. Startup is off by default. Opt in during setup or right-click the tray icon and choose **Launch at startup**.
@@ -69,7 +69,7 @@ The setup, themes, providers and updater described below apply to Windows. For m
   <sub>Two tabs in one tray app · Sample data at 150% scaling</sub>
 </p>
 
-Already using TokenTray? Right-click the tray icon and choose **Check for updates** to upgrade to [v0.2.1](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.1). Your quota settings carry over. Daily CLI updates are off by default.
+Already using TokenTray? Right-click the tray icon and choose **Check for updates** to upgrade to [v0.2.2](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.2). Your quota settings carry over. Daily CLI updates are off by default.
 
 ### Why TokenTray?
 
@@ -83,6 +83,8 @@ Switching between Claude Code, Codex and Cursor? Click the tray icon to see whic
 ### First run
 
 **Installer** — Run `token-tray-setup-x64.exe` to install for your account in `%LOCALAPPDATA%\Programs\TokenTray-Installed` without admin rights. Setup creates a Start menu shortcut and offers a desktop shortcut and launch at sign-in. Keep portable copies outside this folder.
+
+If a shortcut name is taken, setup keeps the original and uses `TokenTray (Installed)` or a numbered name. Uninstall preserves modified shortcuts and older links whose ownership cannot be verified.
 
 Both editions share your settings. Only one copy runs at a time. Before switching, disable startup in the original copy and quit it. Setup preserves an existing TokenTray startup command and hides the startup option if the entry is occupied.
 
