@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Track AI coding quotas, reset times and CLI updates in the Windows system tray or Mac menu bar.</strong><br>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.2"><img alt="Windows v0.2.2" src="https://img.shields.io/badge/Windows-v0.2.2-2563a0?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.3"><img alt="Windows v0.2.3" src="https://img.shields.io/badge/Windows-v0.2.3-2563a0?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4"><img alt="macOS v0.4.4 Preview" src="https://img.shields.io/badge/macOS-v0.4.4%20Preview-566c7f?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/vvv-prog/token-tray/total?style=flat-square&amp;color=2da44e&amp;cacheSeconds=300"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
@@ -14,8 +14,8 @@
 
 | Platform | Current version | Download | Coverage |
 |---|---|---|---|
-| Windows x64 · Installer (recommended for most users) | [v0.2.2 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.2) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 quota providers, 14 CLIs |
-| Windows x64 · Portable | [v0.2.2 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.2) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 quota providers, 14 CLIs |
+| Windows x64 · Installer (recommended for most users) | [v0.2.3 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.3) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 quota providers, 14 CLIs |
+| Windows x64 · Portable | [v0.2.3 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.3) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 quota providers, 14 CLIs |
 | macOS · Apple Silicon | [v0.4.4 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/TokenTray-0.4.4-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/SHA256SUMS.txt) | 3 quota providers, 15 command names |
 
 **Installer** — Launch TokenTray from the Start menu. You can delete the installer after setup. **Portable** — Run the downloaded EXE directly and keep it in a fixed location. Startup is off by default. Opt in during setup or right-click the tray icon and choose **Launch at startup**.
@@ -69,7 +69,9 @@ The setup, themes, providers and updater described below apply to Windows. For m
   <sub>Two tabs in one tray app · Sample data at 150% scaling</sub>
 </p>
 
-Already using TokenTray? Right-click the tray icon and choose **Check for updates** to upgrade to [v0.2.2](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.2). Your quota settings carry over. Daily CLI updates are off by default.
+**New in v0.2.3** · [Ten interface languages](#windows-languages) for the app, installer and uninstaller. Right-click the tray icon and choose **Language** to switch or follow Windows.
+
+Already using TokenTray? Right-click the tray icon and choose **Check for updates** to upgrade to [v0.2.3](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.3). Your quota settings carry over. Daily CLI updates are off by default.
 
 ### Why TokenTray?
 
@@ -101,11 +103,19 @@ Both editions share your settings. Only one copy runs at a time. Before switchin
 
 - Hover over the icon for a short summary. Windows limits its length, so some providers may be omitted.
 - Left-click to toggle the details panel. Click outside it or press `Esc` to dismiss it.
-- Right-click for `Refresh`, `Check for updates`, `Providers`, `Remaining`, `Used`, `CLI manager`, `Theme: Glass`, `Theme: Light Glass`, `Theme: Phantom Comic`, `中文`, `English`, `Launch at startup` and `Quit`. A grayed-out provider means TokenTray could not detect it.
+- Right-click for `Refresh`, `Check for updates`, `Providers`, `Remaining`, `Used`, `CLI manager`, `Theme: Glass`, `Theme: Light Glass`, `Theme: Phantom Comic`, `Language`, `Launch at startup` and `Quit`. A grayed-out provider means TokenTray could not detect it.
 
-Glass uses a translucent dark panel. Light Glass uses warm whites and muted greens. Phantom Comic uses slanted red, black and white shapes drawn in Rust with subpixel antialiasing. The layout switches between Normal, Compact and Dense based on both provider and row counts. The initial language is Chinese for a Chinese Windows display language and English otherwise. Transparency depends on Windows desktop settings.
+Glass uses a translucent dark panel. Light Glass uses warm whites and muted greens. Phantom Comic uses slanted red, black and white shapes drawn in Rust with subpixel antialiasing. The layout switches between Normal, Compact and Dense based on both provider and row counts. Transparency depends on Windows desktop settings.
 
 </details>
+
+### Windows languages
+
+The installer and portable app support English, Simplified and Traditional Chinese, Japanese, Korean, German, French, Spanish, Brazilian Portuguese and Russian. Right-click the tray icon and choose **Language**. Your choice applies immediately and is saved. Choose **System default** to follow the Windows display language on startup. After a system language change, restart the app or select that option again. An existing saved language takes priority.
+
+Taiwan, Hong Kong and Macao default to Traditional Chinese. Mainland China and Singapore use Simplified Chinese. Portuguese uses Brazilian Portuguese. Unsupported languages fall back to English.
+
+Setup and uninstall each read the current display language independently. Their language selectors affect only that operation. Silent operations skip the selector. Run the new installer to replace an older uninstaller. Updating the app alone leaves it unchanged.
 
 ### CLI manager
 
@@ -256,6 +266,8 @@ cargo build --release --offline --locked
 Run `./packaging/package.ps1` to download and verify Inno Setup 6.7.3 and generate the installer and two checksum files in `target\release`. Run `./packaging/test.ps1` for isolated installation and removal tests. The portable checksum stays in a single-entry `SHA256SUMS.txt` for existing updaters.
 
 Local builds can contain user paths. Use the release workflow for distribution. A tag matching the package version creates a draft and checks SHA-256 digests for all six assets (both executables, both checksum files, license and dependency notices). Review before publishing.
+
+Run `python .github/check-languages.py` to verify the [Windows language resources](src/i18n/README.md). After packaging, `./packaging/test-languages.ps1` checks all ten installer and removal languages with isolated test identities. [Windows CI](.github/workflows/windows-ci.yml) runs on branch pushes, pull requests and manual dispatch, with read-only repository access. The test artifact includes both x64 executables, separate checksums and notices.
 
 ## Contributors
 

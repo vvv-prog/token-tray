@@ -1,0 +1,51 @@
+name: Windows CI
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+      - name: Verify, build and exercise isolated installers
+        env:
+          RUSTUP_TOOLCHAIN: stable-x86_64-pc-windows-gnu
+          TOKENTRAY_RELEASE_REPOSITORY: https://github.com/vvv-prog/token-tray
+        run: |
+          $env:CARGO_ENCODED_RUSTFLAGS = @('-D','warnings',"--remap-path-prefix=$env:USERPROFILE=/user","--remap-path-prefix=$env:GITHUB_WORKSPACE=/src") -join [char]31
+          python .github/check-languages.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo fetch --locked --target x86_64-pc-windows-gnu
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./.github/notices.ps1
+          cargo check --offline --locked --all-targets
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --offline --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo build --release --offline --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./packaging/package.ps1
+          ./.github/verify-release.ps1
+          ./packaging/test.ps1
+          ./packaging/test-languages.ps1
+          New-Item -ItemType Directory target/windows-ci
+          Copy-Item LICENSE,THIRD-PARTY-NOTICES.txt,target/release/token-tray.exe,target/release/token-tray-setup-x64.exe,target/release/SHA256SUMS*.txt target/windows-ci
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: windows-x64
+          path: target/windows-ci/
+          if-no-files-found: error
+          retention-days: 14

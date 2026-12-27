@@ -32,8 +32,8 @@ pub const ID_MENU_EXIT: usize = 1003;
 pub const ID_MENU_THEME_LIGHT: usize = 1011;
 pub const ID_MENU_THEME_GLASS: usize = 1004;
 pub const ID_MENU_THEME_PHANTOM_COMIC: usize = 1005;
-pub const ID_MENU_LANG_ZH: usize = 1006;
-pub const ID_MENU_LANG_EN: usize = 1007;
+pub const ID_MENU_LANG_BASE: usize = 1040;
+pub const ID_MENU_LANG_END: usize = ID_MENU_LANG_BASE + crate::i18n::LANGS.len();
 pub const ID_MENU_UPDATE: usize = 1008;
 pub const ID_MENU_REMAINING: usize = 1009;
 pub const ID_MENU_USED: usize = 1010;
@@ -149,36 +149,14 @@ impl TrayIcon {
                 self.menu_open.set(false);
                 return;
             }
-            let (s_refresh, s_providers, s_not_inst, s_glass, s_comic, s_auto, s_exit) =
-                match cfg.lang {
-                    Lang::Zh => (
-                        "立即刷新",
-                        "模型供应商",
-                        "未检测到",
-                        "风格: 极简玻璃",
-                        "风格: Phantom 漫画风",
-                        "开机自启",
-                        "退出",
-                    ),
-                    Lang::En => (
-                        "Refresh",
-                        "Providers",
-                        "Not detected",
-                        "Theme: Glass",
-                        "Theme: Phantom Comic",
-                        "Launch at startup",
-                        "Quit",
-                    ),
-                };
-            let txt_refresh = to_wide(s_refresh);
-            let txt_providers = to_wide(s_providers);
-            let txt_glass = to_wide(s_glass);
-            let txt_comic = to_wide(s_comic);
-            let txt_zh = to_wide("中文");
-            let txt_en = to_wide("English");
-            let txt_auto = to_wide(s_auto);
-            let txt_exit = to_wide(s_exit);
-
+            let lang = cfg.lang;
+            let txt_refresh = to_wide(lang.pair("立即刷新", "Refresh"));
+            let txt_providers = to_wide(lang.pair("模型供应商", "Providers"));
+            let s_not_inst = lang.pair("未检测到", "Not detected");
+            let txt_glass = to_wide(lang.pair("风格: 极简玻璃", "Theme: Glass"));
+            let txt_comic = to_wide(lang.pair("风格: Phantom 漫画风", "Theme: Phantom Comic"));
+            let txt_auto = to_wide(lang.pair("开机自启", "Launch at startup"));
+            let txt_exit = to_wide(lang.pair("退出", "Quit"));
             let chk = |on: bool| {
                 if on {
                     MF_STRING | MF_CHECKED
@@ -194,7 +172,7 @@ impl TrayIcon {
                     let installed = enabled && is_installed(p.id);
                     let base_name = match cfg.lang {
                         Lang::Zh => p.name_zh,
-                        Lang::En => p.name_en,
+                        _ => p.name_en,
                     };
                     let label = if installed || !enabled {
                         base_name.to_string()
@@ -222,9 +200,9 @@ impl TrayIcon {
             AppendMenuW(menu, MF_STRING, ID_MENU_REFRESH, txt_refresh.as_ptr());
             let label = to_wide(match (cfg.lang, updating) {
                 (Lang::Zh, false) => "检查更新",
-                (Lang::En, false) => "Check for updates",
+                (_, false) => lang.t("Check for updates"),
                 (Lang::Zh, true) => "正在处理更新…",
-                (Lang::En, true) => "Update in progress…",
+                (_, true) => lang.t("Update in progress…"),
             });
             AppendMenuW(
                 menu,
@@ -246,7 +224,7 @@ impl TrayIcon {
             let cli_menu = CreatePopupMenu();
             if !cli_menu.is_null() {
                 use crate::cli;
-                let zh = cfg.lang == Lang::Zh;
+
                 for (id, cn, en) in [
                     (cli::OPEN, "打开管理面板", "Open manager"),
                     (cli::CHECK, "检查 CLI 更新", "Check CLI versions"),
@@ -264,14 +242,14 @@ impl TrayIcon {
                         cli_menu,
                         flags | if disabled { MF_GRAYED } else { 0 },
                         id,
-                        to_wide(if zh { cn } else { en }).as_ptr(),
+                        to_wide(lang.pair(cn, en)).as_ptr(),
                     );
                 }
                 if AppendMenuW(
                     menu,
                     MF_POPUP,
                     cli_menu as usize,
-                    to_wide(if zh { "CLI 管理" } else { "CLI manager" }).as_ptr(),
+                    to_wide(lang.pair("CLI 管理", "CLI manager")).as_ptr(),
                 ) == 0
                 {
                     DestroyMenu(cli_menu);
@@ -299,7 +277,7 @@ impl TrayIcon {
                 to_wide(if cfg.lang == Lang::Zh {
                     "风格: 浅色玻璃"
                 } else {
-                    "Theme: Light Glass"
+                    lang.t("Theme: Light Glass")
                 })
                 .as_ptr(),
             );
@@ -310,18 +288,32 @@ impl TrayIcon {
                 txt_comic.as_ptr(),
             );
             AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
-            AppendMenuW(
-                menu,
-                chk(cfg.lang == Lang::Zh),
-                ID_MENU_LANG_ZH,
-                txt_zh.as_ptr(),
-            );
-            AppendMenuW(
-                menu,
-                chk(cfg.lang == Lang::En),
-                ID_MENU_LANG_EN,
-                txt_en.as_ptr(),
-            );
+            let languages = CreatePopupMenu();
+            if !languages.is_null() {
+                AppendMenuW(
+                    languages,
+                    chk(cfg.follow_system),
+                    ID_MENU_LANG_BASE,
+                    to_wide(lang.pair("跟随系统", "System default")).as_ptr(),
+                );
+                for (i, name) in crate::i18n::NAMES.iter().enumerate() {
+                    AppendMenuW(
+                        languages,
+                        chk(!cfg.follow_system && i == lang as usize),
+                        ID_MENU_LANG_BASE + 1 + i,
+                        to_wide(name).as_ptr(),
+                    );
+                }
+                if AppendMenuW(
+                    menu,
+                    MF_POPUP,
+                    languages as usize,
+                    to_wide(lang.pair("语言", "Language")).as_ptr(),
+                ) == 0
+                {
+                    DestroyMenu(languages);
+                }
+            }
             AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
             AppendMenuW(
                 menu,
@@ -649,8 +641,8 @@ pub fn toggle_autostart(lang: Lang) {
                 );
             }
             Startup::Occupied => {
-                let msg = if lang == Lang::En {
-                    "Another startup command uses TokenTray. Disable it in the original copy first."
+                let msg = if lang != Lang::Zh {
+                    lang.t("Another startup command uses TokenTray. Disable it in the original copy first.")
                 } else {
                     "TokenTray 已有其他启动命令，请先在原副本中关闭开机自启。"
                 };

@@ -39,11 +39,8 @@ fn legacy_theme_migrates_on_save() {
     assert_eq!(Theme::from_config("unknown"), Theme::Glass);
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Lang {
-    Zh,
-    En,
-}
+pub use crate::i18n::Lang;
+use crate::i18n::{LANGS, TAGS};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QuotaMode {
@@ -71,8 +68,8 @@ impl QuotaMode {
         match (self, lang) {
             (Self::Remaining, Lang::Zh) => "剩余额度",
             (Self::Used, Lang::Zh) => "已用额度",
-            (Self::Remaining, Lang::En) => "Remaining",
-            (Self::Used, Lang::En) => "Used",
+            (Self::Remaining, _) => lang.t("Remaining"),
+            (Self::Used, _) => lang.t("Used"),
         }
     }
 
@@ -90,6 +87,7 @@ pub struct AppConfig {
     pub quota_mode: QuotaMode,
     pub theme: Theme,
     pub lang: Lang,
+    pub follow_system: bool,
     pub disabled_mask: u32,
 }
 
@@ -105,6 +103,17 @@ impl AppConfig {
         }
     }
 
+    // Choice zero is reserved for the system. Keep this separate from the
+    // effective language so changing an unrelated option never pins it.
+    pub fn select_language(&mut self, choice: usize) {
+        self.follow_system = choice == 0;
+        self.lang = if self.follow_system {
+            detect_system_lang()
+        } else {
+            LANGS[choice - 1]
+        };
+    }
+
     pub fn load_or_default() -> Self {
         Self::load_from(config_path())
     }
@@ -114,6 +123,7 @@ impl AppConfig {
         let mut cfg = Self {
             theme: Theme::Glass,
             lang: default_lang,
+            follow_system: true,
             quota_mode: QuotaMode::Remaining,
             disabled_mask: 0,
         };
@@ -126,11 +136,10 @@ impl AppConfig {
                         cfg.theme = Theme::from_config(t);
                     }
                     if let Some(l) = v.get("lang").and_then(|x| x.as_str()) {
-                        cfg.lang = match l {
-                            "zh" => Lang::Zh,
-                            "en" => Lang::En,
-                            _ => default_lang,
-                        };
+                        if let Some(index) = TAGS.iter().position(|tag| *tag == l) {
+                            cfg.lang = LANGS[index];
+                            cfg.follow_system = false;
+                        }
                     }
                     if let Some(arr) = v.get("disabled_providers").and_then(|x| x.as_array()) {
                         let mut mask = 0u32;
@@ -159,9 +168,10 @@ impl AppConfig {
         }
         let mode = self.quota_mode.key();
         let theme_str = self.theme.config_key();
-        let lang_str = match self.lang {
-            Lang::Zh => "zh",
-            Lang::En => "en",
+        let lang_str = if self.follow_system {
+            "auto"
+        } else {
+            TAGS[self.lang as usize]
         };
         let disabled: Vec<&str> = ALL_PROVIDERS
             .iter()
@@ -192,20 +202,84 @@ fn config_path() -> Option<PathBuf> {
     Some(appdata_dir()?.join("token-tray").join("config.json"))
 }
 
-/// Detect Windows UI language: primary language ID 0x04 is Chinese (zh-CN, zh-TW, zh-HK, etc.).
 pub fn detect_system_lang() -> Lang {
-    let lang_id = unsafe { GetUserDefaultUILanguage() };
-    let primary = lang_id & 0x03FF;
-    if primary == 0x04 {
-        Lang::Zh
-    } else {
-        Lang::En
+    windows_lang(unsafe { GetUserDefaultUILanguage() })
+}
+
+fn windows_lang(id: u16) -> Lang {
+    // Windows language IDs use the low ten bits for the primary language.
+    let tag = match id & 0x3ff {
+        4 if matches!(id, 0x0404 | 0x0c04 | 0x1404 | 0x7c04) => "zh-Hant",
+        4 => "zh",
+        17 => "ja",
+        18 => "ko",
+        7 => "de",
+        12 => "fr",
+        10 => "es",
+        22 => "pt",
+        25 => "ru",
+        _ => "en",
+    };
+    Lang::from_tag(tag)
+}
+
+#[test]
+fn language_defaults_and_saved_overrides() {
+    for (id, tag) in [
+        (0x804, "zh"),
+        (0x1004, "zh"),
+        (0x404, "zh-Hant"),
+        (0xc04, "zh-Hant"),
+        (0x1404, "zh-Hant"),
+        (0x411, "ja"),
+        (0x412, "ko"),
+        (0x807, "de"),
+        (0xc0c, "fr"),
+        (0x80a, "es"),
+        (0x816, "pt-BR"),
+        (0x419, "ru"),
+        (0x410, "en"),
+    ] {
+        assert_eq!(windows_lang(id), Lang::from_tag(tag));
     }
+    let path = std::env::temp_dir().join(format!(
+        "tt-lang-{}-{}.json",
+        std::process::id(),
+        crate::model::now_ms()
+    ));
+    for key in TAGS.into_iter().chain(["auto", "invalid"]) {
+        std::fs::write(&path, serde_json::json!({"lang":key}).to_string()).unwrap();
+        let mut cfg = AppConfig::load_from(Some(path.clone()));
+        assert_eq!(cfg.follow_system, matches!(key, "auto" | "invalid"));
+        if !cfg.follow_system {
+            assert_eq!(cfg.lang, Lang::from_tag(key));
+        }
+        cfg.theme = Theme::GlassLight;
+        cfg.save_to(path.clone());
+        assert_eq!(cfg, AppConfig::load_from(Some(path.clone())));
+    }
+    let mut cfg = AppConfig::load_from(None);
+    for choice in (1..=LANGS.len()).chain([0]) {
+        cfg.select_language(choice);
+        assert_eq!(cfg.follow_system, choice == 0);
+        assert_eq!(
+            cfg.lang,
+            if choice == 0 {
+                detect_system_lang()
+            } else {
+                LANGS[choice - 1]
+            }
+        );
+        cfg.save_to(path.clone());
+        assert_eq!(cfg, AppConfig::load_from(Some(path.clone())));
+    }
+    std::fs::remove_file(path).unwrap();
 }
 #[test]
 fn toggles_are_independent_and_reversible() {
     let mut cfg = AppConfig {
         lang: Lang::En,
+        follow_system: false,
         theme: Theme::Glass,
         quota_mode: QuotaMode::Remaining,
         disabled_mask: 0,

@@ -3,6 +3,7 @@
 mod cli;
 mod config;
 mod dpi;
+mod i18n;
 mod model;
 mod popup;
 mod providers;
@@ -16,8 +17,8 @@ use crate::model::{build_tooltip, overall_min_remaining, ProviderSnapshot};
 use crate::popup::PopupWindow;
 use crate::providers::ALL_PROVIDERS;
 use crate::tray::{
-    to_wide, toggle_autostart, TrayIcon, ID_MENU_AUTOSTART, ID_MENU_EXIT, ID_MENU_LANG_EN,
-    ID_MENU_LANG_ZH, ID_MENU_PROVIDER_BASE, ID_MENU_REFRESH, ID_MENU_REMAINING,
+    to_wide, toggle_autostart, TrayIcon, ID_MENU_AUTOSTART, ID_MENU_EXIT, ID_MENU_LANG_BASE,
+    ID_MENU_LANG_END, ID_MENU_PROVIDER_BASE, ID_MENU_REFRESH, ID_MENU_REMAINING,
     ID_MENU_THEME_GLASS, ID_MENU_THEME_PHANTOM_COMIC, ID_MENU_USED, WM_DATA_UPDATED, WM_TRAYICON,
 };
 use std::sync::{Arc, Condvar, Mutex};
@@ -174,7 +175,7 @@ fn main() {
         let popup = PopupWindow::new(Arc::clone(&state), Arc::clone(&config));
         let init_tip = match cfg_init.lang {
             Lang::Zh => "Token 额度监控 — 正在读取…",
-            Lang::En => "Token Quota — Loading…",
+            _ => cfg_init.lang.t("Token Quota — Loading…"),
         };
         let tray = TrayIcon::new(hwnd, init_tip, None);
 
@@ -323,10 +324,9 @@ unsafe extern "system" fn main_wnd_proc(
                 ID_MENU_THEME_GLASS
                 | tray::ID_MENU_THEME_LIGHT
                 | ID_MENU_THEME_PHANTOM_COMIC
-                | ID_MENU_LANG_ZH
                 | ID_MENU_USED
                 | ID_MENU_REMAINING
-                | ID_MENU_LANG_EN => {
+                | ID_MENU_LANG_BASE..=ID_MENU_LANG_END => {
                     let cfg = {
                         let mut cfg = ctx.config.lock().unwrap_or_else(|e| e.into_inner());
                         match id {
@@ -335,8 +335,7 @@ unsafe extern "system" fn main_wnd_proc(
                             ID_MENU_THEME_GLASS => cfg.theme = Theme::Glass,
                             ID_MENU_USED => cfg.quota_mode = QuotaMode::Used,
                             ID_MENU_REMAINING => cfg.quota_mode = QuotaMode::Remaining,
-                            ID_MENU_LANG_ZH => cfg.lang = Lang::Zh,
-                            _ => cfg.lang = Lang::En,
+                            _ => cfg.select_language(id - ID_MENU_LANG_BASE),
                         }
                         *cfg
                     };
@@ -344,7 +343,7 @@ unsafe extern "system" fn main_wnd_proc(
                     ctx.popup.apply_config();
                     if matches!(
                         id,
-                        ID_MENU_LANG_ZH | ID_MENU_LANG_EN | ID_MENU_REMAINING | ID_MENU_USED
+                        ID_MENU_LANG_BASE..=ID_MENU_LANG_END | ID_MENU_REMAINING | ID_MENU_USED
                     ) {
                         PostMessageW(hwnd, WM_DATA_UPDATED, 0, 0);
                     }
@@ -400,6 +399,7 @@ fn pending_refresh_and_shutdown_skip_poll_delay() {
 fn disabling_during_fetch_prevents_republication() {
     let config = Mutex::new(AppConfig {
         lang: Lang::En,
+        follow_system: false,
         theme: Theme::Glass,
         quota_mode: QuotaMode::Remaining,
         disabled_mask: 0,

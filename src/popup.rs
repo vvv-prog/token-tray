@@ -898,8 +898,14 @@ fn color_for_pct(pct: f64) -> u32 {
     }
 }
 
-unsafe fn make_font(height: i32, weight: i32) -> *mut c_void {
-    let face = to_wide("Microsoft YaHei UI");
+unsafe fn make_font(lang: Lang, height: i32, weight: i32) -> *mut c_void {
+    let face = to_wide(match lang {
+        Lang::Zh => "Microsoft YaHei UI",
+        Lang::Hant => "Microsoft JhengHei UI",
+        Lang::Ja => "Yu Gothic UI",
+        Lang::Ko => "Malgun Gothic",
+        _ => "Segoe UI",
+    });
     CreateFontW(
         height,
         0,
@@ -1083,11 +1089,11 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
     SetDCBrushColor(hdc, ink(GLASS_BG));
     FillRect(hdc, client, GetStockObject(DC_BRUSH));
 
-    let title = make_font(-m.title, FW_BOLD as i32);
-    let heading = make_font(-m.heading, FW_BOLD as i32);
-    let hero = make_font(-m.hero, FW_BOLD as i32);
-    let label = make_font(-m.label, FW_NORMAL as i32);
-    let detail = make_font(-s(12).max(1), FW_NORMAL as i32);
+    let title = make_font(lang, -m.title, FW_BOLD as i32);
+    let heading = make_font(lang, -m.heading, FW_BOLD as i32);
+    let hero = make_font(lang, -m.hero, FW_BOLD as i32);
+    let label = make_font(lang, -m.label, FW_NORMAL as i32);
+    let detail = make_font(lang, -s(12).max(1), FW_NORMAL as i32);
     let old_font = SelectObject(hdc, title);
     if old_font.is_null() {
         for font in [title, heading, hero, label, detail] {
@@ -1262,12 +1268,12 @@ fn summary(view: &View) -> String {
         if view.config.quota_mode == QuotaMode::Used {
             return match view.config.lang {
                 Lang::Zh => format!("{low} 项用量高"),
-                Lang::En => format!("{low} high"),
+                lang => format!("{low} {}", lang.t("high")),
             };
         }
         return match view.config.lang {
             Lang::Zh => format!("{low} 项偏低"),
-            Lang::En => format!("{low} low"),
+            lang => format!("{low} {}", lang.t("low")),
         };
     }
     let n = view.cards.len();
@@ -1278,18 +1284,19 @@ fn summary(view: &View) -> String {
         .count();
     match (view.config.lang, n) {
         (Lang::Zh, 0) => "暂无数据".into(),
-        (Lang::En, 0) => "No data".into(),
+        (lang, 0) => lang.t("No data").into(),
         (Lang::Zh, _) if healthy == n => format!("{n} 项正常"),
         (Lang::Zh, _) => format!("{healthy}/{n} 正常"),
-        (Lang::En, _) if healthy == n => format!("{n} active"),
+        (lang, _) if healthy == n => format!("{n} {}", lang.t("active")),
         (Lang::En, _) => format!("{healthy} of {n} active"),
+        (lang, _) => format!("{healthy}/{n} {}", lang.t("active")),
     }
 }
 
 fn no_data(lang: Lang) -> &'static str {
     match lang {
         Lang::Zh => "暂无额度信息",
-        Lang::En => "No usage data yet",
+        _ => lang.t("No usage data yet"),
     }
 }
 
@@ -1297,10 +1304,10 @@ fn card_note(snap: &ProviderSnapshot, lang: Lang) -> String {
     let note = &snap.note;
     let text = localize_note(note, lang);
     // The bridge can wrap a dynamic CLI error in a cache notice.
-    if lang == Lang::En {
-        text.replace("缓存 (", "Cached (")
-            .replace("启动 agy 失败", "Failed to start agy")
-            .replace("解析 agy 输出失败", "Failed to parse agy output")
+    if lang != Lang::Zh {
+        text.replace("缓存 (", lang.t("Cached ("))
+            .replace("启动 agy 失败", lang.t("Failed to start agy"))
+            .replace("解析 agy 输出失败", lang.t("Failed to parse agy output"))
     } else {
         text
     }
@@ -1342,8 +1349,8 @@ fn measure_captions(cards: &mut [Card], config: AppConfig, m: LayoutMetrics, dpi
         } else {
             FW_BOLD
         };
-        let label = make_font(-m.label, weight as i32);
-        let detail = make_font(-scale(12, dpi).max(1), FW_NORMAL as i32);
+        let label = make_font(config.lang, -m.label, weight as i32);
+        let detail = make_font(config.lang, -scale(12, dpi).max(1), FW_NORMAL as i32);
         let left = scale(LEFT, dpi);
         let gap = scale(6, dpi);
         let end = caption_end(config.theme, dpi);
@@ -1450,7 +1457,7 @@ unsafe fn draw_caption(
 fn metadata(line: &QuotaLine, lang: Lang, mode: QuotaMode) -> String {
     let reset = match lang {
         Lang::Zh => fmt_reset(line.resets_at_ms),
-        Lang::En => fmt_reset_lang(line.resets_at_ms, lang),
+        _ => fmt_reset_lang(line.resets_at_ms, lang),
     };
     if let (Some(name), Some(pct)) = (&line.secondary_label, line.secondary_remaining_pct) {
         let name = localize_secondary(name, lang);
@@ -1870,11 +1877,11 @@ unsafe fn draw_comic_text(dc: HDC, view: &View, now: Instant) {
     let s = |v: i32| scale(v, dpi);
     let left = s(LEFT);
     let right = s(RIGHT);
-    let title = make_font(-m.title, 900);
-    let heading = make_font(-m.heading, 900);
-    let hero = make_font(-m.hero, FW_BOLD as i32);
-    let label = make_font(-m.label, FW_BOLD as i32);
-    let detail = make_font(-s(12).max(1), FW_NORMAL as i32);
+    let title = make_font(lang, -m.title, 900);
+    let heading = make_font(lang, -m.heading, 900);
+    let hero = make_font(lang, -m.hero, FW_BOLD as i32);
+    let label = make_font(lang, -m.label, FW_BOLD as i32);
+    let detail = make_font(lang, -s(12).max(1), FW_NORMAL as i32);
     let old = SelectObject(dc, title);
     if old.is_null() {
         for font in [title, heading, hero, label, detail] {
@@ -1990,6 +1997,7 @@ mod tests {
     const GLASS: AppConfig = AppConfig {
         theme: Theme::Glass,
         lang: Lang::Zh,
+        follow_system: false,
         quota_mode: QuotaMode::Remaining,
         disabled_mask: 0,
     };
@@ -2189,7 +2197,7 @@ mod tests {
     }
 
     #[test]
-    fn comic_bilingual_render_and_timing() {
+    fn comic_multilingual_render_and_timing() {
         use windows_sys::Win32::Graphics::Gdi::{GetDC, GetPixel, ReleaseDC};
         let mut snaps = sample(75.0);
         snaps[0].note = "实时".into();
@@ -2211,7 +2219,7 @@ mod tests {
             ReleaseDC(std::ptr::null_mut(), screen);
             assert!(!dc.is_null() && !bitmap.is_null());
             let old = SelectObject(dc, bitmap);
-            for lang in [Lang::En, Lang::Zh] {
+            for lang in crate::i18n::LANGS {
                 // Exercise a wrapped caption, a credit tag and a subsequent card
                 // on the same dense surface in both languages and themes.
                 let mut dense = snaps.clone();
@@ -2225,6 +2233,7 @@ mod tests {
                         theme,
                         lang,
                         quota_mode: QuotaMode::Remaining,
+                        follow_system: false,
                         disabled_mask: 0,
                     });
                     view.update(
@@ -2235,10 +2244,10 @@ mod tests {
                     assert_eq!(view.metrics, Density::Dense.metrics(theme));
                     assert_eq!(
                         summary(&view),
-                        if lang == Lang::En {
-                            "1 low"
+                        if lang == Lang::Zh {
+                            "1 项偏低".to_string()
                         } else {
-                            "1 项偏低"
+                            format!("1 {}", lang.t("low"))
                         }
                     );
                     assert_eq!(
@@ -2269,6 +2278,7 @@ mod tests {
                     theme: Theme::PhantomComic,
                     lang,
                     quota_mode: QuotaMode::Remaining,
+                    follow_system: false,
                     disabled_mask: 0,
                 };
                 popup.apply_config();
@@ -2287,10 +2297,10 @@ mod tests {
                 let meta = metadata(&snaps[0].lines[0], lang, QuotaMode::Remaining);
                 assert_eq!(
                     meta,
-                    if lang == Lang::En {
-                        "Weekly 50% · Resetting soon"
+                    if lang == Lang::Zh {
+                        "周 50%   ·   即将重置".to_string()
                     } else {
-                        "周 50%   ·   即将重置"
+                        format!("{} 50% · {}", lang.t("Weekly"), lang.t("Resetting soon"))
                     }
                 );
                 paint_card(dc, &rect(0, 0, POPUP_WIDTH, view.height), &view);

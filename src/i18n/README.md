@@ -1,0 +1,10 @@
+# Windows localization
+
+The installed and portable executables embed this catalog at compile time. No account, translation service or external language pack is needed at runtime.
+
+- Preserve the order in `mod.rs`. Windows stores tags in `lang` and uses `auto` for system default. Existing explicit `en` and `zh` values are honored even if an older build saved them while changing another setting.
+- English and Simplified Chinese are paired in the application sources. Each UTF-8 row in `messages.txt` contains an English lookup key (aliases separated by `¦`) and eight original translations separated by `|` in the order zh-Hant, ja, ko, de, fr, es, pt-BR, ru. Keep identifiers, command tokens, paths, JSON, stored receipts and external diagnostic details intact.
+- From the root run `python .github/check-languages.py` and `cargo test --locked`. The checker covers literal keys and declarations. Review composed strings and actual layouts separately.
+- Windows packaging uses [Inno Setup](https://jrsoftware.org/) 6.7.3 and the upstream [Simplified and Traditional Chinese resources](https://github.com/jrsoftware/issrc/tree/8da890e724c80d1251fa2d4bc3c07713204a4318/Files/Languages). [package.ps1](../../packaging/package.ps1) verifies the compiler archive and both additional resources with SHA-256. Only the compiled wizard is distributed. Retain the upstream notices and [license](https://github.com/jrsoftware/issrc/blob/8da890e724c80d1251fa2d4bc3c07713204a4318/license.txt).
+- Setup uses the current UI language, with an interactive picker or `/LANG=en`, `zhCN`, `zhTW`, `ja`, `ko`, `de`, `fr`, `es`, `ptBR` or `ru`. Inno stores the original language for native uninstallation. Our registered interactive command shows its own confirmation using the current UI language and runs native removal silently. For automation use the quiet uninstall command without the internal `/TTCONFIRM` marker. System dialogs and native errors before the custom code runs can still use the OS or original installation language.
+- A release of the portable executable alone cannot replace a previously installed wizard or uninstaller. Run the new installer to update those components.

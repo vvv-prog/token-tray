@@ -149,11 +149,7 @@ impl Tools {
 }
 
 fn tr<'a>(v: &View, zh: &'a str, en: &'a str) -> &'a str {
-    if v.config.lang == Lang::Zh {
-        zh
-    } else {
-        en
-    }
+    v.config.lang.pair(zh, en)
 }
 fn status(v: &View) -> String {
     let p = &v.tools.panel;
@@ -333,9 +329,9 @@ pub(super) fn comic_rows(c: &mut Canvas, v: &View) {
 pub(super) unsafe fn draw_body(dc: HDC, v: &View) {
     let ink = |c| tone(v.config.theme, c);
     let s = |n| scale(n, v.dpi);
-    let title = make_font(-v.metrics.title, 700);
-    let heading = make_font(-s(14), 700);
-    let detail = make_font(-s(12), 400);
+    let title = make_font(v.config.lang, -v.metrics.title, 700);
+    let heading = make_font(v.config.lang, -s(14), 700);
+    let detail = make_font(v.config.lang, -s(12), 400);
     let old = SelectObject(dc, title);
     SetDCBrushColor(dc, ink(GLASS_BG));
     FillRect(

@@ -1,0 +1,109 @@
+# English lookup key(s) | zh-Hant | ja | ko | de | fr | es | pt-BR | ru
+1 update|1 項更新|更新 1 件|업데이트 1개|1 Update|1 mise à jour|1 actualización|1 atualização|1 обновление
+3rd-party¦Third-party|第三方|外部|외부|Extern|Tiers|Externo|Externo|Сторонние
+5 hours|5 小時|5 時間|5시간|5 Std.|5 h|5 h|5 h|5 ч
+API|API|API|API|API|API|API|API|API
+API key required|需要 API 金鑰|API キーが必要|API 키 필요|API-Schlüssel nötig|Clé API requise|Se necesita clave API|Chave API necessária|Нужен ключ API
+All tools installed|工具皆已安裝|すべて導入済み|모두 설치됨|Alles installiert|Tout est installé|Todo instalado|Tudo instalado|Всё установлено
+Another startup command uses TokenTray. Disable it in the original copy first.|已有其他啟動命令。請先在原副本關閉自動啟動。|別のコピーの自動起動を先に無効にしてください。|기존 복사본의 자동 시작을 먼저 끄세요.|Deaktivieren Sie zuerst den Autostart der anderen Kopie.|Désactivez d’abord le démarrage automatique de l’autre copie.|Desactive primero el inicio automático de la otra copia.|Desative primeiro a inicialização automática da outra cópia.|Сначала отключите автозапуск другой копии.
+Automatic rollback failed. Keep this backup and restore its original filename after quitting:|自動還原失敗。請保留備份，結束後還原原檔名：|復元失敗。バックアップを残し、終了後に元の名前に戻してください：|자동 복구 실패. 백업을 보관하고 종료 후 원래 이름으로 복원하세요:|Wiederherstellung fehlgeschlagen. Sicherung behalten und nach dem Beenden zurückbenennen:|Échec de restauration. Gardez la sauvegarde et rétablissez son nom après avoir quitté :|Error al restaurar. Guarde la copia y restaure su nombre original al salir:|Falha ao restaurar. Mantenha a cópia e restaure o nome original após sair:|Ошибка отката. Сохраните копию и верните исходное имя после выхода:
+Built-in|內建|内蔵|기본|Intern|Intégré|Integrado|Integrado|Встроенные
+Built-in · 5h|內建 · 5h|内蔵 · 5h|기본 · 5h|Intern · 5h|Intégré · 5h|Integrado · 5h|Integrado · 5h|Встроенные · 5h
+Built-in · Weekly|內建 · 週|内蔵 · 週|기본 · 주간|Intern · Woche|Intégré · Sem.|Integrado · Sem.|Integrado · Sem.|Встроенные · Нед.
+CLI|CLI|CLI|CLI|CLI|CLI|CLI|CLI|CLI
+CLI manager|CLI 管理|CLI 管理|CLI 관리|CLI-Verwaltung|Gestion des CLI|Gestor de CLI|Gerenciar CLI|Управление CLI
+Cached|快取|キャッシュ|캐시|Cache|Cache|Caché|Cache|Кэш
+Cached (|快取 (|キャッシュ (|캐시 (|Cache (|Cache (|Caché (|Cache (|Кэш (
+Cached · Sign in|快取 · 請登入|キャッシュ · 要ログイン|캐시 · 로그인 필요|Cache · Anmelden|Cache · Connexion|Caché · Acceder|Cache · Entrar|Кэш · Войти
+Cannot replace the file. Check folder permissions, file locks and disk space.|無法取代檔案。請檢查寫入權限、檔案佔用與可用空間。|ファイルを置換できません。権限、使用状況、空き容量を確認してください。|파일 교체 실패. 권한, 파일 잠금 및 디스크 공간을 확인하세요.|Datei nicht ersetzt. Rechte, Sperren und Speicherplatz prüfen.|Remplacement impossible. Vérifiez les droits, les verrous et l’espace libre.|No se pudo reemplazar el archivo. Revise permisos, bloqueos y espacio libre.|Falha ao substituir arquivo. Confira permissões, bloqueios e espaço livre.|Файл не заменён. Проверьте права, блокировки и свободное место.
+Catalog|工具庫|カタログ|도구 목록|Katalog|Catalogue|Catálogo|Catálogo|Каталог
+Chat|聊天|チャット|채팅|Chat|Discussion|Chat|Chat|Чат
+Check CLI versions|檢查 CLI 版本|CLI バージョンを確認|CLI 버전 확인|CLI-Versionen prüfen|Vérifier les versions CLI|Ver versiones de CLI|Verificar versões de CLI|Проверить версии CLI
+Check and update installed built-in CLIs daily? No new tools will be installed.|每天檢查並更新已安裝的內建 CLI？不會安裝新工具。|導入済みの標準 CLI を毎日更新しますか？新規導入はしません。|설치된 기본 CLI를 매일 업데이트할까요? 새 도구는 설치하지 않습니다.|Installierte Standard-CLIs täglich aktualisieren? Keine Neuinstallationen.|Mettre à jour les CLI intégrées déjà installées chaque jour ? Aucun nouvel outil ne sera installé.|¿Actualizar cada día las CLI integradas ya instaladas? No se instalarán herramientas nuevas.|Atualizar as CLIs integradas já instaladas diariamente? Nenhuma ferramenta nova será instalada.|Ежедневно обновлять установленные встроенные CLI? Новые инструменты не устанавливаются.
+Check for updates|檢查更新|更新を確認|업데이트 확인|Updates suchen|Rechercher des mises à jour|Buscar actualizaciones|Buscar atualizações|Проверить обновления
+Checking|檢查中|確認中|확인 중|Prüfung|Vérification|Revisando|Verificando|Проверка
+Checking tool versions…¦Checking tools and versions…|檢查工具版本中…|ツールのバージョンを確認中…|도구 버전 확인 중…|Prüfe Versionen…|Vérification des versions…|Comprobando versiones…|Verificando versões…|Проверка версий…
+Completions|自動補全|補完|자동 완성|Ergänzung|Complétion|Autocompletar|Completar|Дополнение
+Context|上下文|コンテキスト|컨텍스트|Kontext|Contexte|Contexto|Contexto|Контекст
+Could not start the update task.|無法啟動更新。|更新を開始できません。|업데이트 시작 실패.|Update nicht gestartet.|Démarrage de la mise à jour impossible.|No se pudo iniciar la actualización.|Falha ao iniciar a atualização.|Не удалось начать обновление.
+Credits¦Credits left¦credits|點數|クレジット|크레딧|Guthaben|Crédits|Créditos|Créditos|Баллы
+Current|目前|現在|현재|Aktuell|Actuel|Actual|Atual|Текущий
+Daily auto-update|每日自動更新|毎日自動更新|매일 자동 업데이트|Täglich aktualisieren|Mise à jour quotidienne|Actualizar cada día|Atualizar diariamente|Обновлять ежедневно
+Database not found|找不到資料庫|データベースなし|DB 없음|Datenbank fehlt|Base introuvable|Sin base de datos|Banco não encontrado|База не найдена
+Details|詳情|詳細|자세히|Details|Détails|Detalles|Detalhes|Детали
+Download, verify and restart now? The current executable will be kept alongside the new one for rollback if startup fails.|立即下載、驗證並重新啟動？將保留舊版以便啟動失敗時還原。|ダウンロード、検証、再起動しますか？起動失敗時に備えて旧版を残します。|다운로드, 검증 후 재시작할까요? 시작 실패 시 복구하도록 이전 버전을 보관합니다.|Jetzt laden, prüfen und neu starten? Die alte Version bleibt für die Wiederherstellung erhalten.|Télécharger, vérifier et redémarrer ? L’ancienne version sera conservée pour restauration.|¿Descargar, verificar y reiniciar? Se guardará la versión anterior para restaurarla si falla el inicio.|Baixar, verificar e reiniciar? A versão anterior será mantida para recuperação em caso de falha.|Скачать, проверить и перезапустить? Старая версия сохранится для отката при сбое запуска.
+Failed¦failed|失敗|失敗|실패|Fehler|Échec|Error|Falha|Ошибка
+Failed to parse agy output|無法解析 agy 輸出|agy 出力の解析失敗|agy 출력 분석 실패|Ungültige agy-Ausgabe|Sortie agy invalide|Salida de agy no válida|Saída agy inválida|Ошибка разбора agy
+Failed to start agy|無法啟動 agy|agy 起動失敗|agy 시작 실패|agy-Start fehlgeschlagen|Échec du lancement d’agy|Error al iniciar agy|Erro ao iniciar agy|Ошибка запуска agy
+GitHub is unavailable or rate-limited. Try again later.|GitHub 無法連線或已限流。請稍後重試。|GitHub に接続できないか制限中です。後で再試行してください。|GitHub 연결 불가 또는 요청 제한. 나중에 다시 시도하세요.|GitHub nicht erreichbar oder gedrosselt. Später erneut versuchen.|GitHub indisponible ou limité. Réessayez plus tard.|GitHub no disponible o limitado. Inténtelo más tarde.|GitHub indisponível ou limitado. Tente mais tarde.|GitHub недоступен или лимит исчерпан. Повторите позже.
+High usage¦high|用量高|使用量大|사용량 높음|Hoch|Élevé|Alto|Alto|Высокий расход
+Install|安裝|導入|설치|Installieren|Installer|Instalar|Instalar|Установить
+Installed|已安裝|導入済み|설치됨|Installiert|Installés|Instalados|Instalados|Установлено
+Installing|安裝中|導入中|설치 중|Installation|Installation|Instalando|Instalando|Установка
+Invalid release, asset or download address. Update stopped.|版本、附件或網址無效。已停止更新。|リリース、ファイルまたは URL が無効です。更新を中止しました。|릴리스, 파일 또는 주소가 잘못되어 업데이트를 중단했습니다.|Ungültige Version, Datei oder Adresse. Update gestoppt.|Version, fichier ou adresse invalide. Mise à jour arrêtée.|Versión, archivo o URL no válidos. Actualización detenida.|Versão, arquivo ou URL inválidos. Atualização interrompida.|Некорректный выпуск, файл или адрес. Обновление остановлено.
+Language|語言|言語|언어|Sprache|Langue|Idioma|Idioma|Язык
+Latest version unknown. Run the tool’s own updater?|最新版未知。執行工具內建的更新程式？|最新版は不明です。ツールの更新機能を実行しますか？|최신 버전 미상. 자체 업데이터를 실행할까요?|Neueste Version unbekannt. Eigenen Updater starten?|Dernière version inconnue. Lancer l’outil de mise à jour intégré ?|Versión más reciente desconocida. ¿Ejecutar el actualizador propio?|Versão mais recente desconhecida. Executar o atualizador próprio?|Новая версия неизвестна. Запустить встроенное обновление?
+Launch at startup|登入時啟動|ログイン時に起動|로그인 시 시작|Bei Anmeldung starten|Lancer à la connexion|Abrir al iniciar sesión|Iniciar ao entrar|Запускать при входе
+Live|即時|ライブ|실시간|Live|Direct|En vivo|Ao vivo|Онлайн
+Token Quota — Loading…|載入中…|読み込み中…|불러오는 중…|Laden…|Chargement…|Cargando…|Carregando…|Загрузка…
+Local|本機|ローカル|로컬|Lokal|Local|Local|Local|Локально
+Local log|本機記錄|ローカルログ|로컬 기록|Lokales Protokoll|Journal local|Registro local|Registro local|Локальный журнал
+Low¦low|偏低|残りわずか|부족|Niedrig|Faible|Bajo|Baixo|Мало
+Manage via the original installer|請透過原安裝管道管理|元の導入方法で管理してください|원래 설치 경로에서 관리하세요|Über ursprünglichen Installer verwalten|Utilisez le canal d’installation initial|Use el instalador original|Use o instalador original|Используйте исходный установщик
+No automatic updates available. Check versions first.|尚無自動更新項目，請先檢查版本。|自動更新なし。先にバージョンを確認してください。|자동 업데이트 없음. 먼저 버전을 확인하세요.|Keine automatischen Updates. Zuerst Versionen prüfen.|Aucune mise à jour automatique. Vérifiez les versions.|Sin actualizaciones automáticas. Compruebe las versiones.|Sem atualizações automáticas. Verifique as versões.|Нет автообновлений. Сначала проверьте версии.
+No data|無資料|データなし|데이터 없음|Keine Daten|Aucune donnée|Sin datos|Sem dados|Нет данных
+No public stable release or asset was found.|找不到公開正式版或附件。|正式版またはファイルが見つかりません。|공개 정식 버전이나 파일이 없습니다.|Keine stabile Version oder Datei gefunden.|Version stable ou fichier introuvable.|No se encontró versión estable o archivo.|Versão estável ou arquivo não encontrado.|Стабильный выпуск или файл не найден.
+No usage data yet|暫無額度資料|利用枠データなし|한도 정보 없음|Keine Kontingentdaten|Aucun quota récent|Sin datos de cuota|Sem dados de cota|Нет данных о квоте
+No sessions yet|尚無工作階段|セッションなし|세션 없음|Keine Sitzungen|Aucune session|Sin sesiones|Sem sessões|Нет сеансов
+No tools found. Open Catalog to browse.|未找到工具，請查看工具庫。|ツールなし。カタログを開いてください。|도구 없음. 도구 목록을 여세요.|Keine Tools. Katalog öffnen.|Aucun outil. Ouvrez le catalogue.|Sin herramientas. Abra el catálogo.|Sem ferramentas. Abra o catálogo.|Нет утилит. Откройте каталог.
+No valid GitHub repository is configured for updates.|未設定有效的 GitHub 儲存庫。|GitHub リポジトリ未設定です。|유효한 GitHub 저장소가 없습니다.|Kein gültiges GitHub-Repository konfiguriert.|Dépôt GitHub non configuré.|Repositorio de GitHub no configurado.|Repositório GitHub não configurado.|Не задан репозиторий GitHub.
+Not checked|尚未檢查|未確認|미확인|Ungeprüft|Non vérifié|Sin verificar|Não verificado|Не проверено
+Not detected|未偵測到|未検出|감지 안 됨|Nicht erkannt|Non détecté|No detectado|Não detectado|Не обнаружено
+Not installed|未安裝|未導入|미설치|Nicht installiert|Non installé|Sin instalar|Não instalado|Не установлено
+Open manager|開啟管理面板|管理画面を開く|관리자 열기|Verwaltung öffnen|Ouvrir le gestionnaire|Abrir el gestor|Abrir gerenciador|Открыть диспетчер
+Plan|方案|プラン|요금제|Tarif|Forfait|Plan|Plano|Тариф
+Premium|進階|プレミアム|프리미엄|Premium|Premium|Prémium|Premium|Премиум
+Providers|模型供應商|プロバイダー|공급자|Anbieter|Fournisseurs|Proveedores|Provedores|Поставщики
+Quit|結束|終了|종료|Beenden|Quitter|Salir|Sair|Выход
+Quit AI CLI Manager first to avoid duplicate updates.|請先結束 AI CLI Manager，避免重複更新。|重複更新を避けるため AI CLI Manager を終了してください。|중복 방지를 위해 AI CLI Manager를 종료하세요.|AI CLI Manager zuerst beenden, um doppelte Updates zu vermeiden.|Quittez AI CLI Manager pour éviter les doublons.|Cierre AI CLI Manager para evitar actualizaciones duplicadas.|Feche o AI CLI Manager para evitar atualizações duplicadas.|Закройте AI CLI Manager во избежание повторного обновления.
+Rate limited|已達速率限制|レート制限|요청 제한|Anfragelimit|Débit limité|Límite de uso|Limite de uso|Лимит запросов
+Refresh|重新整理|更新|새로 고침|Aktualisieren|Actualiser|Actualizar|Atualizar|Обновить
+Remaining|剩餘額度|残り|남은 양|Verfügbar|Restant|Restante|Restante|Остаток
+Rescan|重新掃描|再スキャン|다시 검색|Neu scannen|Relancer|Reexaminar|Verificar|Пересканировать
+Resets in|距重設|リセットまで|초기화까지|Reset in|Réinit. dans|Reinicio en|Reinicia em|Сброс через
+Resetting soon|即將重設|まもなくリセット|곧 초기화|Reset in Kürze|Réinit. imminente|Reinicio pronto|Reinício em breve|Скоро сброс
+Retry|重試|再試行|재시도|Erneut|Réessayer|Reintentar|Repetir|Повторить
+Run grok login|請執行 grok login|grok login を実行|grok login 실행|grok login ausführen|Exécuter grok login|Ejecute grok login|Execute grok login|Выполните grok login
+Run these CLI installation or update commands?|執行下列 CLI 指令？|以下の CLI コマンドを実行しますか？|다음 CLI 명령을 실행할까요?|Diese CLI-Befehle ausführen?|Exécuter ces commandes CLI ?|¿Ejecutar estos comandos CLI?|Executar estes comandos CLI?|Выполнить эти команды CLI?
+Run updater|執行更新器|更新を実行|업데이터 실행|Updater|Lancer|Ejecutar|Executar|Запустить
+Running|執行中|実行中|실행 중|Läuft|En cours|En curso|Em curso|В работе
+Select Check to scan for tools|按「檢查更新」以掃描工具|更新を確認してスキャン|업데이트 확인을 눌러 검색|Zum Scannen Updates suchen|Recherchez les mises à jour pour analyser|Busque actualizaciones para explorar|Busque atualizações para verificar|Для поиска проверьте обновления
+Session expired|登入已過期|ログイン期限切れ|세션 만료|Sitzung abgelaufen|Session expirée|Sesión caducada|Sessão expirada|Сеанс истёк
+Sign in required|請登入|要ログイン|로그인 필요|Anmelden|Connexion requise|Iniciar sesión|Entrar|Нужен вход
+Sign in to Claude Code|Claude Code · 請登入|Claude Code · 要ログイン|Claude Code · 로그인 필요|Claude Code · Anmelden|Claude Code · Connexion requise|Claude Code · Iniciar sesión|Claude Code · Entrar|Claude Code · Нужен вход
+Sign in to Codex|Codex · 請登入|Codex · 要ログイン|Codex · 로그인 필요|Codex · Anmelden|Codex · Connexion requise|Codex · Iniciar sesión|Codex · Entrar|Codex · Нужен вход
+Sign in to Copilot|Copilot · 請登入|Copilot · 要ログイン|Copilot · 로그인 필요|Copilot · Anmelden|Copilot · Connexion requise|Copilot · Iniciar sesión|Copilot · Entrar|Copilot · Нужен вход
+Sign in to Cursor|Cursor · 請登入|Cursor · 要ログイン|Cursor · 로그인 필요|Cursor · Anmelden|Cursor · Connexion requise|Cursor · Iniciar sesión|Cursor · Entrar|Cursor · Нужен вход
+Size or SHA-256 verification failed. Update not installed.|大小或 SHA-256 驗證失敗，未安裝更新。|サイズまたは SHA-256 不一致。更新しませんでした。|크기 또는 SHA-256 검증 실패. 설치하지 않았습니다.|Größe oder SHA-256 falsch. Kein Update installiert.|Taille ou SHA-256 incorrect. Mise à jour non installée.|Tamaño o SHA-256 incorrecto. No se instaló.|Tamanho ou SHA-256 incorreto. Não instalado.|Размер или SHA-256 не совпадает. Обновление не установлено.
+System default|跟隨系統|システム設定|시스템 기본값|Systemsprache|Langue du système|Idioma del sistema|Idioma do sistema|Язык системы
+Task|工作|タスク|작업|Aufgabe|Tâche|Tarea|Tarefa|Задача
+The new version failed to start. The original was restored.|新版未能啟動，已還原舊版。|新版が起動せず旧版に戻しました。|새 버전 시작 실패. 이전 버전을 복구했습니다.|Start fehlgeschlagen. Alte Version wiederhergestellt.|Échec du lancement. Ancienne version restaurée.|Error al iniciar. Versión anterior restaurada.|Falha ao iniciar. Versão anterior restaurada.|Ошибка запуска. Предыдущая версия восстановлена.
+Theme: Glass|風格：玻璃|テーマ：ガラス|테마: 유리|Design: Glas|Thème : Verre|Tema: Cristal|Tema: Vidro|Тема: Стекло
+Theme: Light Glass|風格：淺色玻璃|テーマ：明るいガラス|테마: 밝은 유리|Design: Helles Glas|Thème : Verre clair|Tema: Cristal claro|Tema: Vidro claro|Тема: Светлое стекло
+Theme: Phantom Comic|風格：幻影漫畫|テーマ：ファントムコミック|테마: 팬텀 코믹|Design: Phantom Comic|Thème : BD Phantom|Tema: Cómic Phantom|Tema: Quadrinhos Phantom|Тема: Комикс Phantom
+Third-party · 5h|第三方 · 5h|外部 · 5h|외부 · 5h|Extern · 5h|Tiers · 5h|Externo · 5h|Externo · 5h|Сторонние · 5h
+Third-party · Weekly|第三方 · 週|外部 · 週|외부 · 주간|Extern · Woche|Tiers · Sem.|Externo · Sem.|Externo · Sem.|Сторонние · Нед.
+Token Quota — No active providers|沒有可用的供應商|利用可能なプロバイダーなし|활성 공급자 없음|Keine aktiven Anbieter|Aucun fournisseur actif|Sin proveedores activos|Nenhum provedor ativo|Нет активных поставщиков
+You are running the latest stable version.|已是最新版本|最新版です|최신 버전|Aktuell|À jour|Al día|Atualizado|Актуально
+Unavailable|無法取得|利用不可|사용 불가|Nicht verfügbar|Indisponible|No disponible|Indisponível|Недоступно
+Unlimited|無限制|無制限|무제한|Unbegrenzt|Illimité|Ilimitado|Ilimitado|Без лимита
+Update|更新|更新|업데이트|Update|Mettre à jour|Actualizar|Atualizar|Обновить
+Update all|全部更新|すべて更新|모두 업데이트|Alle updaten|Tout mettre à jour|Actualizar todo|Atualizar tudo|Обновить всё
+Update in progress…¦Updating|更新中…|更新中…|업데이트 중…|Update läuft…|Mise à jour…|Actualizando…|Atualizando…|Обновление…
+Used|已用額度|使用済み|사용량|Verbraucht|Utilisé|Usado|Usado|Расход
+Verifying|驗證中|検証中|검증 중|Validierung|Validation|Validando|Validando|Проверка
+Verifying installed versions…|正在驗證安裝…|インストールを検証中…|설치 확인 중…|Prüfe Installation…|Vérification de l’installation…|Verificando instalación…|Verificando instalação…|Проверка установки…
+Weekly¦Wk|週|週|주간|Woche|Sem.|Sem.|Sem.|Нед.
+active|正常|有効|활성|aktiv|actifs|activos|ativos|активно
+done|完成|完了|완료|fertig|terminé|listo|concluído|готово
+updates|項可更新|件の更新|개 업데이트|Updates|mises à jour|actualizaciones|atualizações|обновл.

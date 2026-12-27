@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>在 Windows 托盘和 Mac 菜单栏查看 AI 编程额度、重置时间和 CLI 更新。</strong><br>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.2"><img alt="Windows v0.2.2" src="https://img.shields.io/badge/Windows-v0.2.2-2563a0?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.3"><img alt="Windows v0.2.3" src="https://img.shields.io/badge/Windows-v0.2.3-2563a0?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4"><img alt="macOS v0.4.4 Preview" src="https://img.shields.io/badge/macOS-v0.4.4%20Preview-566c7f?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="累计下载次数" src="https://img.shields.io/github/downloads/vvv-prog/token-tray/total?style=flat-square&amp;color=2da44e&amp;cacheSeconds=300"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
@@ -14,8 +14,8 @@
 
 | 平台 | 当前版本 | 下载 | 额度与 CLI |
 |---|---|---|---|
-| Windows x64 · 安装版（推荐一般用户） | [v0.2.2 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.2) | [下载安装包](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 家额度来源，14 款 CLI |
-| Windows x64 · 便携版 | [v0.2.2 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.2) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 家额度来源，14 款 CLI |
+| Windows x64 · 安装版（推荐一般用户） | [v0.2.3 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.3) | [下载安装包](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 家额度来源，14 款 CLI |
+| Windows x64 · 便携版 | [v0.2.3 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.3) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 家额度来源，14 款 CLI |
 | macOS · Apple Silicon | [v0.4.4 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4) | [下载 ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/TokenTray-0.4.4-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/SHA256SUMS.txt) | 3 家额度来源，检测 15 个命令名 |
 
 **安装版**适合日常使用。安装后可删除安装包，从开始菜单启动。**便携版**免安装，请将下载的 EXE 保留在固定位置。开机自启默认关闭，可在首次安装时勾选，也可右键托盘图标切换 **开机自启**。
@@ -69,7 +69,9 @@ Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 
   <sub>同一个托盘图标，两个页面 · 模拟数据，150% 缩放</sub>
 </p>
 
-已安装旧版？右键托盘图标，选择 **检查更新**，确认后即可升级至 [v0.2.2](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.2)。原有额度设置会保留，CLI 每日自动更新默认关闭。
+**v0.2.3 新增** · 主程序、安装和卸载均支持[十种语言](#windows-语言设置)。右键托盘图标，选择「语言」即可切换或跟随 Windows。
+
+已安装旧版？右键托盘图标，选择 **检查更新**，确认后即可升级至 [v0.2.3](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.3)。原有额度设置会保留，CLI 每日自动更新默认关闭。
 
 ### 为什么用 TokenTray
 
@@ -101,11 +103,19 @@ Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 
 
 - 悬停查看简要汇总。受 Windows 提示长度限制，部分供应商可能显示不全。
 - 左键打开或收起详情卡片，点击卡片外部或按 `Esc` 也可收起。
-- 右键菜单包括 `立即刷新`、`检查更新`、`模型供应商`、`剩余额度`、`已用额度`、`CLI 管理`、`风格: 极简玻璃`、`风格: 浅色玻璃`、`风格: Phantom 漫画风`、`中文`、`English`、`开机自启` 和 `退出`。供应商选项呈灰色表示程序未检测到该工具或凭据。
+- 右键菜单包括 `立即刷新`、`检查更新`、`模型供应商`、`剩余额度`、`已用额度`、`CLI 管理`、`风格: 极简玻璃`、`风格: 浅色玻璃`、`风格: Phantom 漫画风`、`语言`、`开机自启` 和 `退出`。供应商选项呈灰色表示程序未检测到该工具或凭据。
 
-极简玻璃采用半透明深色面板，浅色玻璃采用暖白和灰绿色。Phantom 漫画风以 Rust 绘制红、黑、白三色斜切图形，采用亚像素抗锯齿。程序根据供应商数量和额度行数自动切换舒展、紧凑和高密度三档布局。首次启动时，若 Windows 用户界面语言为中文则默认显示中文，否则显示英文。实际透明效果取决于 Windows 桌面设置。
+极简玻璃采用半透明深色面板，浅色玻璃采用暖白和灰绿色。Phantom 漫画风以 Rust 绘制红、黑、白三色斜切图形，采用亚像素抗锯齿。程序根据供应商数量和额度行数自动切换舒展、紧凑和高密度三档布局。实际透明效果取决于 Windows 桌面设置。
 
 </details>
+
+### Windows 语言设置
+
+Windows 安装版和便携版支持简体中文、繁体中文、英语、日语、韩语、德语、法语、西班牙语、巴西葡萄牙语和俄语。右键托盘图标，打开「语言」即可切换，立即生效并记住选择。默认跟随当前用户的 Windows 显示语言。旧版已保存的语言优先，选择「跟随系统」即可恢复自动匹配。系统语言变更后，重启应用或重新选择「跟随系统」。
+
+台湾、香港、澳门默认繁体中文，中国大陆和新加坡默认简体中文。葡萄牙语使用巴西葡语，未支持的语言回退英语。
+
+安装和卸载各自读取当时的显示语言，可为本次操作另选语言，不改变主程序设置。静默操作跳过语言选择。更新主程序不会替换旧卸载器，需要运行新版安装包才能更新卸载器。
 
 ### CLI 管理
 
@@ -256,6 +266,8 @@ cargo build --release --offline --locked
 运行 `./packaging/package.ps1` 会下载并校验 Inno Setup 6.7.3，在 `target\release` 生成安装包和两份独立的校验文件。运行 `./packaging/test.ps1` 可隔离测试安装与卸载。便携版沿用单条记录的 `SHA256SUMS.txt`，兼容旧更新器。
 
 本地构建可能嵌入用户路径。分发请使用发布工作流。推送与包版本匹配的标签后，工作流会创建草稿并核对两个 EXE、两份校验文件、许可证和依赖声明共六个附件的 SHA-256。人工核对后再发布。
+
+运行 `python .github/check-languages.py` 检查 [Windows 语言资源](src/i18n/README.md)。打包后运行 `./packaging/test-languages.ps1`，使用隔离的测试标识验证十语安装和卸载。[Windows CI](.github/workflows/windows-ci.yml) 支持分支推送、拉取请求和手动触发，仓库权限只读。测试产物包含两个 x64 可执行文件、各自的校验文件和许可声明。
 
 ## 贡献者
 
