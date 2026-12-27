@@ -1,6 +1,6 @@
 # TokenTray for macOS
 
-A native Rust and AppKit menu bar utility for Apple Silicon. The app supports English and Simplified Chinese. [Download the macOS 0.4.2 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.2) · [Windows](../README.md)
+A native Rust and AppKit menu bar utility for Apple Silicon. The app supports English and Simplified Chinese. [Download the macOS 0.4.3 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.3) · [Windows](../README.md)
 
 <p align="center">
   <picture>
@@ -14,7 +14,16 @@ A native Rust and AppKit menu bar utility for Apple Silicon. The app supports En
   <sub>Sample quotas and illustrative versions · 示例额度与版本</sub>
 </p>
 
-## Changes in 0.4.2
+## Updating TokenTray
+
+**Updating from the public 0.4.2 release or earlier?** Download the ZIP once and replace the old app as described below. Starting with **0.4.3**, choose **••• → Check for TokenTray Updates…**. Review the version and release notes, then choose **Download and Restart** to install a newer Mac build. This check includes previews and is separate from automatic CLI updates.
+
+- The menu checks published `macos-vX.Y.Z` releases from [vvv-prog/token-tray](https://github.com/vvv-prog/token-tray/releases) on demand. It skips Windows builds and drafts. You can choose **Later** without downloading the app.
+- Keep the app in a writable location such as `~/Applications`. Before replacement, TokenTray checks the release asset digests, checksum list, ZIP structure, bundle identity, version, CPU architecture and ad hoc code signature. The files and checksums share the same GitHub publisher. Only proceed if you trust that publisher. This preview is not Apple-notarized.
+- TokenTray swaps the app in place, preserving settings and the path used by existing CLI links. It waits up to 30 seconds for the new app to confirm startup. If startup fails it attempts to restore the old version. After a successful swap the previous app is in a hidden `.tokentray-update-…/previous/` directory next to the app. Use Finder’s **Command-Shift-Period** to show hidden items.
+- Automatic CLI updates and the background helper do not update TokenTray itself. If a check fails or the app cannot be replaced, use the manual steps below.
+
+### Interface introduced in 0.4.2
 
 **One app, two languages.** TokenTray starts in Simplified Chinese when the preferred system language is Chinese, and English otherwise. Choose **••• → Language / 语言 → English, 简体中文 or System default** to switch immediately. The choice is saved on this Mac. The screenshots show the English interface.
 
@@ -32,7 +41,7 @@ The quota panel, installed list and catalog now use distinct monochrome marks fo
 
 This Apple Silicon preview is ad hoc signed and has no Apple notarization. Only continue if you trust the source.
 
-1. Download the **arm64 ZIP** and **SHA256SUMS.txt** from the same [TokenTray release](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.2). In Terminal, run `shasum -a 256 -c SHA256SUMS.txt` in the folder containing both files. Check that the ZIP reports **OK**.
+1. Download the **arm64 ZIP** and **SHA256SUMS.txt** from the same [TokenTray release](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.3). In Terminal, run `shasum -a 256 -c SHA256SUMS.txt` in the folder containing both files. Check that the ZIP reports **OK**.
 2. Quit any older copy. Double-click the ZIP in Finder, drag **TokenTray.app** to **Applications**, then double-click it there.
 3. If macOS cannot verify the developer or check the app for malicious software, dismiss the alert without moving the app to the Trash. Go to **Apple menu  → System Settings → Privacy & Security**. Scroll to **Security**, find **TokenTray** and click **Open Anyway**. Authenticate if prompted and confirm **Open**.
 4. Click the quota indicator in the **menu bar** at the top of your screen. TokenTray has no Dock icon.
@@ -50,17 +59,24 @@ You can review the code and build locally below. The deployment target is macOS 
 - **Quotas.** TokenTray looks for 15 command names in `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` and `~/.cargo/bin`. It reads recent local Codex session records for limits, resets and credits. Data can be stale, missing or from the last account used. It does not send those records to a server.
 - **Network access.** From first launch, detected Grok and Antigravity tools run `grok usage --json` and `agy usage --json` about every five minutes using their own sign-ins. Only use trusted installations. Disable individual quota sources via **••• → Visible CLIs**. To opt out before launching, run `defaults write io.github.vvv-prog.TokenTray Grok -bool false` and `defaults write io.github.vvv-prog.TokenTray Antigravity -bool false`.
 - **CLI management.** Opening the CLI tab checks versions using local commands and upstream sources including npm, PyPI, GitHub and vendor services. Install and update options depend on the detected distribution channel. Review the proposed command before confirming. The app can replace supported standalone Codex and Gemini API binaries. Third-party installers manage their own changes.
-- **Automatic CLI updates** are off on a fresh installation. If enabled, eligible installed tools are checked about every six hours while the app runs. A manual version check can also trigger enabled updates. Quota visibility and update policy are independent. TokenTray itself does not self-update.
+- **Automatic CLI updates** are off on a fresh installation. If enabled, eligible installed tools are checked about every six hours while the app runs. A manual version check can also trigger enabled updates. Quota visibility and update policy are independent. Updating TokenTray itself requires a separate manual check and confirmation.
 - Preferences use the `io.github.vvv-prog.TokenTray` defaults domain. CLI policy and version reports use `~/Library/Application Support/CLIManager/`. Existing compatible settings are shared. This ZIP does not register login items, install LaunchAgents, replace a shell command or remove another manager. Avoid running two updaters for the same tools.
 - For command-line use, invoke the bundled executable with `list`, `check --json`, `config` or `help`. Review output before sharing it, as it may contain local paths and versions.
 
 ## 简体中文
 
+**从 GitHub 公开版 0.4.2 或更早版本升级？** 请按下方步骤手动下载一次 ZIP，替换旧版。从 **0.4.3** 开始，点击 **••• → 检查 TokenTray 更新…**，发现新版后可查看发布说明，再选择 **下载并重启**。此入口也会检查 Mac 预览版，与 CLI 自动更新相互独立。
+
+- 只在用户主动检查时读取本仓库公开的 `macos-vX.Y.Z` 发布版本，跳过 Windows 和草稿。选择「稍后」不会下载安装包。
+- 请把应用放在当前用户可写的位置，例如 `~/Applications`。下载后核对附件摘要与校验清单，检查 ZIP 结构、应用标识、版本、架构及临时签名。安装包和校验值来自同一个 GitHub 仓库，仍需信任发布者。本预览版未经 Apple 公证。
+- 应用在原位置替换，保留设置和现有 CLI 链接。若 30 秒内没有收到新版启动确认，会尝试恢复旧版。成功后，旧版保存在应用旁的隐藏目录 `.tokentray-update-…/previous/` 中。可在访达按 **Command-Shift-句号** 显示隐藏项。
+- CLI 定时更新不会升级 TokenTray 本身。网络检查或替换失败时，可按下方步骤手动安装。
+
 ### 在 Mac 上安装和首次打开
 
 此预览版适用于 Apple Silicon，使用临时签名，未经 Apple 公证。请先确认下载来源可信。
 
-1. 从[同一版 TokenTray 的发布页](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.2)下载 **arm64 ZIP** 和 **SHA256SUMS.txt**。在「终端」中进入存放这两个文件的文件夹，运行 `shasum -a 256 -c SHA256SUMS.txt`，确认 ZIP 文件名后显示 **OK**。
+1. 从[同一版 TokenTray 的发布页](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.3)下载 **arm64 ZIP** 和 **SHA256SUMS.txt**。在「终端」中进入存放这两个文件的文件夹，运行 `shasum -a 256 -c SHA256SUMS.txt`，确认 ZIP 文件名后显示 **OK**。
 2. 如已安装旧版，请先退出。在「访达」中双击 ZIP 解压，将 **TokenTray.app** 拖入「应用程序」，再从那里双击打开。
 3. 如果系统提示无法验证开发者，或无法检查 App 是否含有恶意软件，请先关闭提示，保留应用。打开 **苹果菜单  → 系统设置 → 隐私与安全性**，向下滚动到「安全性」，找到 **TokenTray**，点按 **「仍要打开」**。按提示验证身份，再点按「打开」。
 4. 打开后，点击屏幕顶部**菜单栏**中的额度图标即可使用。程序坞中不会显示图标。
@@ -114,3 +130,7 @@ open dist/TokenTray.app
 Use a fresh output directory for repeat builds, for example `sh build.sh dist-next`. The build copies the license and dependency notices into the bundle. The command `dist/TokenTray.app/Contents/MacOS/TokenTray --smoke --check-manager` opens the UI and uses real version services without installing updates.
 
 [Project license](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.txt) · [Report a security issue](../SECURITY.md)
+
+### Packaging future Mac updates
+
+Keep the bundle ID, the launch acknowledgement protocol and the current file layout. From the clean build output directory, create the Apple Silicon archive with `COPYFILE_DISABLE=1 /usr/bin/zip -Xqr TokenTray-X.Y.Z-macos-arm64.zip TokenTray.app`, then run `shasum -a 256 TokenTray-X.Y.Z-macos-arm64.zip > SHA256SUMS.txt`. Replace X.Y.Z with the release version. Verify compatibility with the previous updater before publishing, particularly when changing signing or the bundle layout.
