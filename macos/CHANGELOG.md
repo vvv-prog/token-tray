@@ -1,5 +1,11 @@
 # macOS development log
 
+## 0.4.13 · build 23 · development
+
+- Prefer the Grok credits endpoint for a single compatible xAI file login and reuse an already running local Antigravity CLI service. Check the executable and loopback listener before sending the local token. Keep CLI fallback, HTTP 429 backoff, menu layout, rotation and command output.
+- Apple Silicon: 61 tests passed plus the packaged updater test, strict Clippy, ten languages, AppKit settings and rotation, arm64 ZIP, ad hoc signature and checksum checks. No Developer ID or notarization.
+- With agy 1.6.4 running, two alternating comparisons of Codex, Kimi and Antigravity reached three ready results in 2437/2804 ms (0.4.12) and 1267/1047 ms (0.4.13). Sampled direct children per cycle fell from one to zero. All four displayed percentages matched the CLI. One reset differed by two seconds across sequential reads. With the service stopped, CLI fallback succeeded and left the service stopped. Grok login and billing tests used fixtures only; no local Grok installation.
+
 ## 0.4.12 · build 22 · 2026-12-28 · [preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.12)
 
 - Query Codex and Kimi Code usage over HTTPS with existing file logins on standard configurations. No login renewal or credential writes by TokenTray. Delegate incompatible setups and failed checks to the existing CLI readers. HTTP 429 keeps the previous result stale without immediately starting the CLI. Antigravity and Grok retain their CLI readers.

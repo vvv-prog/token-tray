@@ -226,7 +226,7 @@ pub fn find(tool: &str) -> Option<PathBuf> {
                 .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
         })
 }
-fn parse_cli(tool: &str, v: &Value) -> Report {
+pub(crate) fn parse_cli(tool: &str, v: &Value) -> Report {
     let mut r = Report {
         name: if tool == "agy" { "Antigravity" } else { "Grok" }.into(),
         at: now(),

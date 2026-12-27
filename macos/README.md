@@ -69,7 +69,7 @@ You can review the code and build locally below. The deployment target is macOS 
 - **Menu bar.** Each tool shows its lowest remaining quota across active windows. A single tool stays visible. Hover for the source, window and update time. Rotation makes no extra network requests. An exclamation mark indicates less than 10% remaining. When all readings expire, the last percentage stays gray. With no reading, only the app icon appears.
 - **Quotas.** TokenTray looks for 15 command names in `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` and `~/.cargo/bin`. The panel checks Codex over HTTPS when supported, with `codex app-server` as a fallback, on startup, manual refresh and approximately every five minutes. No chat message is sent. If the query fails, the last successful reading or a local record is shown in gray. Local records may belong to a previous account. To disable Codex before launch, run `defaults write io.github.vvv-prog.TokenTray Codex -bool false`.
 - **Kimi Code.** TokenTray checks `~/.kimi-code/bin/kimi` first. When direct checks are unavailable, TokenTray starts the signed-in CLI in temporary `kimi web --json` mode on IPv4 loopback, requests quota data, then stops that process. No browser or chat prompt is needed. The five-hour, weekly and monthly limits appear when available. The menu bar rotates the lowest remaining percentage. A failed check leaves the previous reading gray. Disable Kimi Code in **••• → Visible CLIs** or run `defaults write io.github.vvv-prog.TokenTray kimi -bool false` before launch. Tested with Kimi Code CLI 2.11.1. Its standalone version is checked locally only.
-- **Network access.** From first launch, detected Grok and Antigravity tools run `grok usage --json` and `agy usage --json` about every five minutes using their own sign-ins. Only use trusted installations. Disable individual quota sources via **••• → Visible CLIs**. To opt out before launching, run `defaults write io.github.vvv-prog.TokenTray Grok -bool false` and `defaults write io.github.vvv-prog.TokenTray Antigravity -bool false`.
+- **Network access.** In the published 0.4.12 preview, detected Grok and Antigravity tools run `grok usage --json` and `agy usage --json` about every five minutes using their own sign-ins. Only use trusted installations. Disable individual quota sources via **••• → Visible CLIs**. To opt out before launching, run `defaults write io.github.vvv-prog.TokenTray Grok -bool false` and `defaults write io.github.vvv-prog.TokenTray Antigravity -bool false`.
 - **CLI management.** Opening the CLI tab checks versions using local commands and upstream sources including npm, PyPI, GitHub and vendor services. Install and update options depend on the detected distribution channel. Review the proposed command before confirming. The app can replace supported standalone Codex and Gemini API binaries. Third-party installers manage their own changes.
 - **Automatic CLI updates** are off on a fresh installation. If enabled, eligible installed tools are checked about every six hours while the app runs. A manual version check can also trigger enabled updates. Quota visibility and update policy are independent. TokenTray asks you to confirm before downloading its own update.
 - Preferences use the `io.github.vvv-prog.TokenTray` defaults domain. CLI policy and version reports use `~/Library/Application Support/CLIManager/`. Existing compatible settings are shared. This ZIP does not register login items, install LaunchAgents, replace a shell command or remove another manager. Avoid running two updaters for the same tools.
@@ -108,7 +108,7 @@ You can review the code and build locally below. The deployment target is macOS 
 **如果校验失败、应用已损坏，或系统提示检测到恶意软件或应用将损坏电脑，请停止安装，不要强行打开。** [查看 Apple 官方说明](https://support.apple.com/zh-cn/102445)
 
 - **菜单栏**　每个工具显示剩余额度最低的有效周期。只有一个工具有有效读数时固定显示。悬停可查看来源、周期和更新时间。轮播不会增加联网请求。剩余额度低于 10% 时显示感叹号。全部过期时保留上次百分比并显示为灰色。没有读数时只显示应用图标。
-- 面板在启动时、手动刷新时及约每 5 分钟查询 Codex 额度，优先直连，必要时回退到已登录的 CLI，无需发送对话消息。查询失败时，灰色显示上次成功读数或本地记录。本地记录可能来自此前登录的账号。启动前可执行 `defaults write io.github.vvv-prog.TokenTray Codex -bool false` 关闭 Codex 查询。检测到 Grok 或 Antigravity 后，会调用已登录的 CLI 联网读取额度。请只使用可信安装来源。可从右上角「••• → 显示 CLI」关闭单项查询。
+- 面板在启动时、手动刷新时及约每 5 分钟查询 Codex 额度，优先直连，必要时回退到已登录的 CLI，无需发送对话消息。查询失败时，灰色显示上次成功读数或本地记录。本地记录可能来自此前登录的账号。启动前可执行 `defaults write io.github.vvv-prog.TokenTray Codex -bool false` 关闭 Codex 查询。公开版 0.4.12 检测到 Grok 或 Antigravity 后，会调用已登录的 CLI 联网读取额度。请只使用可信安装来源。可从右上角「••• → 显示 CLI」关闭单项查询。
 - **Kimi Code**　优先识别 `~/.kimi-code/bin/kimi`。无法直连时通过已登录的 CLI 在本机回环地址临时启动服务，读取额度后关闭，无需打开浏览器或发送消息。按实际返回显示 5 小时、每周和每月额度，以剩余百分比最低的有效周期参与轮播。查询失败时保留上次读数并显示为灰色。可在「••• → 显示 CLI」关闭，或在启动前执行 `defaults write io.github.vvv-prog.TokenTray kimi -bool false`。已验证 Kimi Code CLI 2.11.1，独立安装版仅检测本机版本。
 - 「CLI 管理」首次打开会联网检查版本。可切换「已安装」和「工具库」，查看更新、安装说明和批量更新入口。
 - 新安装默认关闭 CLI 自动更新。开启后，应用运行期间约每 6 小时检查一次，手动检查也可触发更新。可按工具选择自动、仅通知、手动或锁定版本。隐藏额度与更新策略互相独立。
@@ -164,6 +164,14 @@ open dist/TokenTray.app
 ```
 
 Use a fresh output directory for repeat builds, for example `sh build.sh dist-next`. The build copies the license and dependency notices into the bundle. The command `dist/TokenTray.app/Contents/MacOS/TokenTray --smoke --check-manager` opens the UI and uses real version services without installing updates.
+
+### Grok and Antigravity / Grok 与 Antigravity（0.4.13 development · 开发版）
+
+- With a single compatible xAI login in a private `~/.grok/auth.json`, the menu bar checks `https://cli-chat-proxy.grok.com/v1/billing?format=credits`. Missing usage percentages are never interpreted as a full balance.
+- If an installed `agy` is already listening locally, TokenTray checks its executable and loopback port against a private `~/.gemini/antigravity-cli/daemon/cli_*.json` file before requesting the quota summary over HTTP on `127.0.0.1`, without proxies or redirects. TokenTray does not start a background service.
+- Unsupported setups and failed checks use the original CLI commands. Rate limiting (HTTP 429) triggers backoff instead. The `--all` command still uses the CLI for both providers.
+
+开发版菜单栏可使用权限受限的 Grok 登录文件中的单一 xAI 登录，直连上述固定地址。未返回明确用量时不会推算剩余额度。Antigravity 仅复用已运行的本机服务，核对程序路径和监听端口后读取额度，不另启常驻服务。配置不兼容、服务未运行或数据无效时回退到原 CLI。遇到限流时退避，避免立即重复请求。
 
 ### Optional desktop shortcut / 可选桌面快捷方式（0.4.12）
 

@@ -1,5 +1,6 @@
 // Read-only usage requests. Never pass login material to a shell, redirect,
 // customized endpoint or diagnostic. Leave login renewal to the vendor CLI.
+pub mod service;
 use crate::data::{find, home, now, parse_limits, timestamp, Report, Source};
 use curl::easy::{Easy, List};
 use serde_json::{json, Value};
@@ -187,13 +188,17 @@ fn get(p: Provider, auth: &Value) -> Option<(u32, Vec<u8>)> {
     }
     let mut client = Easy::new();
     client.url(url).ok()?;
+    execute(client, headers, 6)
+}
+
+fn execute(mut client: Easy, headers: List, seconds: u64) -> Option<(u32, Vec<u8>)> {
     client.follow_location(false).ok()?;
     client
         .useragent(concat!("TokenTray/", env!("CARGO_PKG_VERSION")))
         .ok()?;
     client.http_headers(headers).ok()?;
     client.connect_timeout(Duration::from_secs(3)).ok()?;
-    client.timeout(Duration::from_secs(6)).ok()?;
+    client.timeout(Duration::from_secs(seconds)).ok()?;
     let mut bytes = Vec::new();
     {
         let mut transfer = client.transfer();
@@ -260,6 +265,17 @@ fn kimi(body: &Value, at: i64) -> Option<Report> {
 }
 
 fn decode(p: Provider, status: u32, bytes: &[u8], at: i64) -> Outcome {
+    parse_response(status, bytes, |body| match p {
+        Provider::Codex => codex(body, at),
+        Provider::Kimi => kimi(body, at),
+    })
+}
+
+fn parse_response(
+    status: u32,
+    bytes: &[u8],
+    parse: impl FnOnce(&Value) -> Option<Report>,
+) -> Outcome {
     if status == 429 {
         return Outcome::Limited;
     }
@@ -269,11 +285,7 @@ fn decode(p: Provider, status: u32, bytes: &[u8], at: i64) -> Outcome {
     let Ok(body) = serde_json::from_slice::<Value>(bytes) else {
         return Outcome::Cli;
     };
-    match p {
-        Provider::Codex => codex(&body, at),
-        Provider::Kimi => kimi(&body, at),
-    }
-    .map_or(Outcome::Cli, Outcome::Live)
+    parse(&body).map_or(Outcome::Cli, Outcome::Live)
 }
 
 pub fn query(p: Provider) -> Outcome {
@@ -287,14 +299,18 @@ pub fn query(p: Provider) -> Outcome {
             Provider::Codex => "Codex",
             Provider::Kimi => "Kimi",
         };
-        let route = match result {
-            Outcome::Live(_) => "direct",
-            Outcome::Cli => "cli",
-            Outcome::Limited => "limited",
-        };
-        println!("quota {provider} {route}");
+        trace(provider, &result);
     }
     result
+}
+
+fn trace(provider: &str, result: &Outcome) {
+    let route = match result {
+        Outcome::Live(_) => "direct",
+        Outcome::Cli => "cli",
+        Outcome::Limited => "limited",
+    };
+    println!("quota {provider} {route}");
 }
 
 #[cfg(test)]

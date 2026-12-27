@@ -91,8 +91,8 @@ fn quota_reader(command: &str) -> Option<QuotaReader> {
     match command {
         "codex" => Some(codex::refresh),
         "kimi" => Some(kimi::refresh),
-        "grok" => Some(|_| query("grok")),
-        "agy" => Some(|_| query("agy")),
+        "grok" => Some(|old| direct::service::refresh("grok", old)),
+        "agy" => Some(|old| direct::service::refresh("agy", old)),
         _ => None,
     }
 }

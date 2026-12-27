@@ -2,6 +2,8 @@
 use std::{env, fs, path::PathBuf, process::Command};
 
 fn main() {
+    println!("cargo:rerun-if-changed=src/agy_peer.c");
+    cc::Build::new().file("src/agy_peer.c").compile("agy_peer");
     println!("cargo:rerun-if-changed=icons");
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let launcher = out.join("Launch");
