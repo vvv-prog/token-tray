@@ -14,7 +14,7 @@ Never attach real tokens, authorization headers, cookies, account IDs, credentia
 
 The Apple Silicon ZIP is ad hoc signed without notarization. Verify the published checksum and review the [Mac privacy and update guide](macos/README.md) before launching. Only use trusted local CLI installations. Quota checks can run immediately. Automatic CLI updates and background registration are separate choices. If interrupted recovery detects changed files, preserve the journal and report the issue privately.
 
-The Mac app updater contacts GitHub only when requested. It includes public Mac previews. Confirm the version before installing. The ZIP and checksum list share a publisher, and an ad hoc signature cannot verify a developer identity. If the update fails verification, stop and review the release before trying again.
+Starting with 0.4.4, the Mac app checks the public GitHub release list at launch and about every 12 hours while running. This includes Mac previews. See the [Mac guide](macos/README.md#updating-tokentray) to opt out before first launch. Notifications never install an update automatically. Confirm the version before installing. The ZIP and checksum list share a publisher, and an ad hoc signature cannot verify a developer identity. If the update fails verification, stop and review the release before trying again.
 
 ## Windows
 
@@ -39,7 +39,7 @@ The Mac app updater contacts GitHub only when requested. It includes public Mac 
 
 Apple Silicon 安装包使用临时签名，未经公证。请先核对校验值，阅读 [Mac 隐私与更新说明](macos/README.md)，确认本机 CLI 来源可信。启动时可能发起额度查询。自动更新与后台任务注册均需单独开启。恢复过程中若提示文件已被修改，请保留恢复目录并私下报告。
 
-Mac 应用自身更新由用户手动检查，包含公开的 Mac 预览版。安装前请核对版本。ZIP 和校验清单来自同一发布者，临时签名无法证明开发者身份。校验失败时请停止安装，先核查发布来源。
+从 0.4.4 起，Mac 应用启动时以及运行期间约每 12 小时会查询一次 GitHub 公开发布列表，包含 Mac 预览版。可按 [Mac 指南](macos/README.md#简体中文)在首次启动前关闭自动检查。点击通知不会自动安装。安装前请核对版本。ZIP 和校验清单来自同一发布者，临时签名无法证明开发者身份。校验失败时请停止安装，先核查发布来源。
 
 ## Windows 使用注意事项
 

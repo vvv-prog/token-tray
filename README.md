@@ -3,7 +3,7 @@
 <p align="center">
   <strong>Track AI coding quotas, reset times and CLI updates in the Windows system tray or Mac menu bar.</strong><br>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0"><img alt="Windows v0.2.0" src="https://img.shields.io/badge/Windows-v0.2.0-2563a0?style=flat-square"></a>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.3"><img alt="macOS v0.4.3 Preview" src="https://img.shields.io/badge/macOS-v0.4.3%20Preview-566c7f?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4"><img alt="macOS v0.4.4 Preview" src="https://img.shields.io/badge/macOS-v0.4.4%20Preview-566c7f?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/vvv-prog/token-tray/total?style=flat-square&amp;color=2da44e&amp;cacheSeconds=300"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
 </p>
@@ -15,19 +15,21 @@
 | Platform | Current version | Download | Coverage |
 |---|---|---|---|
 | Windows x64 | [v0.2.0 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 quota providers, 14 CLIs |
-| macOS · Apple Silicon | [v0.4.3 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.3) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.3/TokenTray-0.4.3-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.3/SHA256SUMS.txt) | 3 quota providers, 15 command names |
+| macOS · Apple Silicon | [v0.4.4 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/TokenTray-0.4.4-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/SHA256SUMS.txt) | 3 quota providers, 15 command names |
 
 Windows and macOS ship separately. GitHub’s **Latest** points to Windows stable. Use the Mac preview link above for Apple Silicon. Both apps use Rust and native controls. Automatic CLI updates are opt-in and depend on the installation channel.
 
 ## macOS menu bar
 
-**Updating from the public 0.4.2 release or earlier?** Download the ZIP once and replace the old app as described below. Starting with **0.4.3**, choose **••• → Check for TokenTray Updates…**. Review the version and release notes, then choose **Download and Restart** to install a newer Mac build. This check includes previews and is separate from automatic CLI updates.
+**Already on 0.4.3?** Choose **••• → Check for TokenTray Updates… → Download and Restart**. If you use the public 0.4.2 release or earlier, download the ZIP once and follow the manual steps below.
+
+**New in 0.4.4** · TokenTray checks GitHub at launch and about every 12 hours while running. A newer Mac release, including a preview, appears under **•••** with its version number. Allow macOS notifications for a one-time alert per version. Click the alert to review the update. The app downloads and restarts only after you confirm.
 
 ### Install and open on macOS
 
 This Apple Silicon preview is ad hoc signed and has no Apple notarization. Only continue if you trust the source.
 
-1. Download the **arm64 ZIP** and **SHA256SUMS.txt** from the same [TokenTray release](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.3). In Terminal, run `shasum -a 256 -c SHA256SUMS.txt` in the folder containing both files. Check that the ZIP reports **OK**.
+1. Download the **arm64 ZIP** and **SHA256SUMS.txt** from the same [TokenTray release](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4). In Terminal, run `shasum -a 256 -c SHA256SUMS.txt` in the folder containing both files. Check that the ZIP reports **OK**.
 2. Quit any older copy. Double-click the ZIP in Finder, drag **TokenTray.app** to **Applications**, then double-click it there.
 3. If macOS cannot verify the developer or check the app for malicious software, dismiss the alert without moving the app to the Trash. Go to **Apple menu  → System Settings → Privacy & Security**. Scroll to **Security**, find **TokenTray** and click **Open Anyway**. Authenticate if prompted and confirm **Open**.
 4. Click the quota indicator in the **menu bar** at the top of your screen. TokenTray has no Dock icon.
@@ -52,7 +54,7 @@ Choose English or Simplified Chinese under **••• → Language / 语言**. 
 
 - **Quotas** read local Codex session records and credits. Detected Grok and Antigravity CLIs can use existing sign-ins for online quota checks from first launch. [Disable queries before opening](macos/README.md#what-runs-on-your-mac) or use **••• → Visible CLIs**.
 - **CLI Manager** checks versions on first visit. Browse installed tools and the catalog, then choose automatic updates, notifications, manual updates or a version hold. Multiple command names may share one program.
-- **v0.4.3** verifies the ZIP against GitHub asset digests and the published SHA-256 list, then checks the app bundle before replacing it. The previous version is kept for rollback. [Update details](macos/README.md#updating-tokentray) · [Optional background CLI checks](macos/README.md#optional-background-checks)
+- **App update preferences** are separate from CLI updates. Turn off **••• → Automatically check for TokenTray updates** for manual checks only. [Details and first-launch opt-out](macos/README.md#updating-tokentray) · [Optional background CLI checks](macos/README.md#optional-background-checks)
 
 ## Windows system tray
 
@@ -200,7 +202,7 @@ Please follow the [security policy](SECURITY.md#reporting-a-vulnerability) to re
 
 ### TokenTray updates and rollback
 
-Right-click **Check for updates**. If a newer stable release is available, confirm once to download, verify, replace the executable in place and restart. TokenTray itself only checks for updates on request.
+Right-click **Check for updates**. If a newer stable release is available, confirm once to download, verify, replace the executable in place and restart. The Windows app checks for its own updates only on request.
 
 <details>
 <summary>Verification, automatic rollback and backups</summary>

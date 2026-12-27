@@ -3,7 +3,7 @@
 <p align="center">
   <strong>在 Windows 托盘和 Mac 菜单栏查看 AI 编程额度、重置时间和 CLI 更新。</strong><br>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0"><img alt="Windows v0.2.0" src="https://img.shields.io/badge/Windows-v0.2.0-2563a0?style=flat-square"></a>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.3"><img alt="macOS v0.4.3 Preview" src="https://img.shields.io/badge/macOS-v0.4.3%20Preview-566c7f?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4"><img alt="macOS v0.4.4 Preview" src="https://img.shields.io/badge/macOS-v0.4.4%20Preview-566c7f?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="累计下载次数" src="https://img.shields.io/github/downloads/vvv-prog/token-tray/total?style=flat-square&amp;color=2da44e&amp;cacheSeconds=300"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
 </p>
@@ -15,19 +15,21 @@
 | 平台 | 当前版本 | 下载 | 额度与 CLI |
 |---|---|---|---|
 | Windows x64 | [v0.2.0 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 家额度来源，14 款 CLI |
-| macOS · Apple Silicon | [v0.4.3 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.3) | [下载 ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.3/TokenTray-0.4.3-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.3/SHA256SUMS.txt) | 3 家额度来源，检测 15 个命令名 |
+| macOS · Apple Silicon | [v0.4.4 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4) | [下载 ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/TokenTray-0.4.4-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/SHA256SUMS.txt) | 3 家额度来源，检测 15 个命令名 |
 
 Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 请使用上表中的预览版链接。两个版本都使用 Rust 和原生界面，CLI 自动更新默认关闭，可用操作取决于安装渠道。
 
 ## macOS 菜单栏
 
-**从 GitHub 公开版 0.4.2 或更早版本升级？** 请按下方步骤手动下载一次 ZIP，替换旧版。从 **0.4.3** 开始，点击 **••• → 检查 TokenTray 更新…**，发现新版后可查看发布说明，再选择 **下载并重启**。此入口也会检查 Mac 预览版，与 CLI 自动更新相互独立。
+**正在使用 0.4.3？** 点开 **••• → 检查 TokenTray 更新… → 下载并重启**。使用 GitHub 公开版 0.4.2 或更早版本时，请按下方步骤手动安装一次。
+
+**0.4.4 新功能**　TokenTray 启动时检查 GitHub，运行期间约每 12 小时再检查一次。发现 Mac 新版（含预览版）后，**•••** 菜单会显示版本号。允许 macOS 通知后，每个版本只提醒一次。点击通知可以查看更新，确认后才会下载并重启。
 
 ### 在 Mac 上安装和首次打开
 
 此预览版适用于 Apple Silicon，使用临时签名，未经 Apple 公证。请先确认下载来源可信。
 
-1. 从[同一版 TokenTray 的发布页](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.3)下载 **arm64 ZIP** 和 **SHA256SUMS.txt**。在「终端」中进入存放这两个文件的文件夹，运行 `shasum -a 256 -c SHA256SUMS.txt`，确认 ZIP 文件名后显示 **OK**。
+1. 从[同一版 TokenTray 的发布页](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4)下载 **arm64 ZIP** 和 **SHA256SUMS.txt**。在「终端」中进入存放这两个文件的文件夹，运行 `shasum -a 256 -c SHA256SUMS.txt`，确认 ZIP 文件名后显示 **OK**。
 2. 如已安装旧版，请先退出。在「访达」中双击 ZIP 解压，将 **TokenTray.app** 拖入「应用程序」，再从那里双击打开。
 3. 如果系统提示无法验证开发者，或无法检查 App 是否含有恶意软件，请先关闭提示，保留应用。打开 **苹果菜单  → 系统设置 → 隐私与安全性**，向下滚动到「安全性」，找到 **TokenTray**，点按 **「仍要打开」**。按提示验证身份，再点按「打开」。
 4. 打开后，点击屏幕顶部**菜单栏**中的额度图标即可使用。程序坞中不会显示图标。
@@ -52,7 +54,7 @@ Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 
 
 - **剩余额度** 从本地会话读取 Codex 用量和积分。检测到 Grok 或 Antigravity 后，会调用已登录的 CLI 联网查询。可在「••• → 显示 CLI」逐项关闭。[首次启动前关闭联网查询](macos/README.md#what-runs-on-your-mac)
 - **CLI 管理** 首次打开会检查版本。可切换已安装列表与工具库，按工具选择自动、仅通知、手动或锁定版本。命令名可能指向同一个程序。
-- **v0.4.3** 会核对 GitHub 附件摘要和 SHA-256 校验清单，验证应用包后再替换，并保留上一版以便回退。[应用更新说明](macos/README.md#简体中文) · [可选的 CLI 后台检查](macos/README.md#optional-background-checks)
+- **应用更新与 CLI 更新分别设置**。取消勾选「••• → 自动检查 TokenTray 更新」，即可仅保留手动检查。[首次启动前关闭及通知设置](macos/README.md#简体中文) · [可选的 CLI 后台检查](macos/README.md#optional-background-checks)
 
 ## Windows 系统托盘
 
@@ -200,7 +202,7 @@ TokenTray 只读取本机凭据，不修改凭据文件。在线查询通过 Win
 
 ### TokenTray 升级与回退
 
-右键选择 **检查更新**。若发现更高的正式版本，确认一次即可下载、校验、原位替换并自动重启。TokenTray 自身只在你主动检查时查询新版。
+右键选择 **检查更新**。若发现更高的正式版本，确认一次即可下载、校验、原位替换并自动重启。Windows 版仅在手动检查时查询应用新版。
 
 <details>
 <summary>校验、自动回退与备份</summary>
