@@ -6,6 +6,7 @@ mod app_notice;
 mod clim;
 mod codex;
 mod data;
+mod direct;
 #[path = "../i18n/mod.rs"]
 mod i18n;
 mod jobs;

@@ -1,4 +1,4 @@
-//! Kimi Code v2 owns account authentication. Its JSON web mode issues an
+//! Kimi Code v2 owns login renewal. Its fallback JSON web mode issues an
 //! ephemeral, loopback-only token. Never persist it or put it on a command line.
 use crate::data::{find, now, timestamp, Report, Source};
 use serde_json::Value;
@@ -166,7 +166,13 @@ fn fallback(previous: Option<Report>) -> Report {
     }
 }
 pub fn refresh(previous: Option<Report>) -> Report {
-    online().unwrap_or_else(|| fallback(previous))
+    use crate::direct::{self, Outcome, Provider};
+    match direct::query(Provider::Kimi) {
+        Outcome::Live(r) => Some(r),
+        Outcome::Cli => online(),
+        Outcome::Limited => None,
+    }
+    .unwrap_or_else(|| fallback(previous))
 }
 
 #[cfg(test)]

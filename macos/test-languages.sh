@@ -17,9 +17,11 @@ smoke() {
 }
 # The switch test restores the original selection through the actual menu action.
 defaults write "$suite" TokenTrayLanguage -int 6
-smoke --test-language-switch --test-update-dialog -AppleInterfaceStyle Dark \
+smoke --test-settings --test-language-switch --test-update-dialog -AppleInterfaceStyle Dark \
     -Codex YES -Grok YES -Antigravity YES -kimi YES -cursor-agent YES -gemini-api YES
 grep -Fx "Update dialogs OK" "$tmp/result"
+test "$(grep -Fxc "Settings menu tracked without popover" "$tmp/result")" = 2
+grep -Fx "Settings dismissal and reopen OK" "$tmp/result"
 grep -Fx "Quota rows precede installation status OK" "$tmp/result"
 grep -Fx "Menu bar quota rotation OK" "$tmp/result"
 grep '^Language ' "$tmp/result"

@@ -139,6 +139,16 @@ To remove it, turn off automatic updates, wait for any current job to finish and
 sh /Applications/TokenTray.app/Contents/Resources/background.sh remove
 ```
 
+## 0.4.12 development build / 0.4.12 开发版
+
+The menu bar app can now read quotas without starting Codex or Kimi Code on each refresh. This applies to visible tools with compatible, private file-based logins. Existing visibility controls also disable direct queries. The five-minute schedule, five-second rotation and CLI management commands are unchanged.
+
+- Codex reads the ChatGPT access token and account ID from `auth.json` under `CODEX_HOME` (normally `~/.codex`) for `https://chatgpt.com/backend-api/wham/usage`.
+- Standard Kimi Code standalone installations use the unexpired access token in `~/.kimi-code/credentials/kimi-code.json` for `https://api.kimi.com/coding/v1/usages`.
+- TokenTray uses the system libcurl with TLS verification and no redirects. It does not save tokens, renew logins or log responses. For unsupported configurations, failed requests or incompatible data it delegates to the existing CLI checks. HTTP 429 skips the immediate retry and uses the existing stale-reading and backoff behavior. Grok and Antigravity continue to use CLI checks.
+
+已显示的 Codex 和 Kimi Code 在标准文件登录配置下可直接读取额度，减少启动 CLI 的次数。仅使用现有访问令牌和必要的账号标识访问上方对应的固定 HTTPS 地址，不跟随重定向，不保存令牌或响应日志。隐藏对应工具可停止查询。配置不兼容、查询失败或数据格式不符时交回原 CLI 处理。收到 HTTP 429 时不立即重试，沿用过期标记和退避机制。Grok 和 Antigravity 仍通过 CLI 查询。点击「•••」时面板会先收起，设置菜单单独显示。
+
 ## Build and verify
 
 Use Xcode Command Line Tools and a recent stable Rust toolchain. Run from the repository root.

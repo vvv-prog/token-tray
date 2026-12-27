@@ -638,9 +638,30 @@ pub fn press(b: &NSButton) {
         1 | 2 => switch(tag == 2),
         3 => {
             let m = b.mtm();
+            // The button belongs to a transient popover and can disappear on
+            // the next quota repaint. Track the menu independently on screen.
+            let Some(window) = b.window() else { return };
+            let anchor = window
+                .convertRectToScreen(b.convertRect_toView(b.bounds(), None))
+                .origin;
+            close();
             let menu = NSMenu::new(m);
             state(|s| s.populate(m, &menu));
-            menu.popUpMenuPositioningItem_atLocation_inView(None, NSPoint::new(0., 0.), Some(b));
+            if std::env::args().any(|a| a == "--smoke") {
+                let tracked = menu.clone();
+                let check = block2::RcBlock::new(move || {
+                    assert!(!state(|s| s.tray.pop.isShown()));
+                    tracked.cancelTrackingWithoutAnimation();
+                    println!("Settings menu tracked without popover");
+                });
+                unsafe {
+                    let modes = NSArray::from_slice(&[NSEventTrackingRunLoopMode]);
+                    let run_loop: *mut AnyObject =
+                        msg_send![objc2::class!(NSRunLoop), currentRunLoop];
+                    let _: () = msg_send![run_loop, performInModes:&*modes, block:&*check];
+                }
+            }
+            menu.popUpMenuPositioningItem_atLocation_inView(None, anchor, None);
         }
         4 => refresh(),
         5 | 6 => update(|s| {
@@ -903,6 +924,19 @@ pub fn smoke(m: Main, online: bool) {
         pump();
         assert!(pop.isShown());
         println!("Menu bar dismissal and status item toggle OK");
+    }
+    if std::env::args().any(|a| a == "--test-settings") {
+        for cli in [false, true] {
+            update(|s| s.tray.cli = cli);
+            click(3);
+            pump();
+            assert!(!state(|s| s.tray.pop.isShown()));
+            unsafe { button.performClick(None) };
+            pump();
+            assert!(state(|s| s.tray.pop.isShown()));
+        }
+        update(|s| s.tray.cli = false);
+        println!("Settings dismissal and reopen OK");
     }
     if std::env::args().any(|a| a == "--test-quota-cycle") {
         let started = std::time::Instant::now();

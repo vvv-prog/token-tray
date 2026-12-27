@@ -1,4 +1,4 @@
-//! One short-lived stdio session per refresh. Authentication stays with Codex.
+//! CLI fallback uses one short-lived stdio session. Only Codex renews logins.
 use crate::data::{find, home, local, now, parse_limits, Report, Source};
 use serde_json::{json, Value};
 use std::{
@@ -108,7 +108,13 @@ fn fallback(previous: Option<Report>, disk: impl FnOnce() -> Report) -> Report {
 }
 
 pub fn refresh(previous: Option<Report>) -> Report {
-    online().unwrap_or_else(|| fallback(previous, local))
+    use crate::direct::{self, Outcome, Provider};
+    match direct::query(Provider::Codex) {
+        Outcome::Live(r) => Some(r),
+        Outcome::Cli => online(),
+        Outcome::Limited => None,
+    }
+    .unwrap_or_else(|| fallback(previous, local))
 }
 
 #[cfg(test)]
