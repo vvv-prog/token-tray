@@ -1,6 +1,6 @@
 # macOS development log
 
-## 0.4.10 · build 20 · unreleased
+## 0.4.10 · build 20 · 2026-12-28 · [preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.10)
 
 - Fade the menu bar icon and quota together over 0.28 seconds. Respect Reduce Motion. Align the icons and decimal points with fixed image boxes, tabular digits and a reserved warning slot. The panel and menu bar show one decimal place, retaining <0.1% and >99.9% for near-boundary values.
 - The Grok Build CLI installation link in the catalog opens the [official terminal installation instructions](https://docs.grok.com/build/overview#install).
