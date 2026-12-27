@@ -1,6 +1,6 @@
 # macOS development log
 
-## 0.4.13 · build 23 · development
+## 0.4.13 · build 23 · 2026-12-28 · [preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.13)
 
 - Prefer the Grok credits endpoint for a single compatible xAI file login and reuse an already running local Antigravity CLI service. Check the executable and loopback listener before sending the local token. Keep CLI fallback, HTTP 429 backoff, menu layout, rotation and command output.
 - Apple Silicon: 61 tests passed plus the packaged updater test, strict Clippy, ten languages, AppKit settings and rotation, arm64 ZIP, ad hoc signature and checksum checks. No Developer ID or notarization.
