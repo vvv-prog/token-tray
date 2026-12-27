@@ -1,6 +1,6 @@
 # macOS development log
 
-## 0.4.7 · build 17 · unreleased
+## 0.4.7 · build 17 · 2026-12-27 · [preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.7)
 
 - Close the panel when clicking elsewhere on the macOS menu bar, including empty space. The TokenTray button still toggles the panel. Mouse checks run only while it is open.
 
