@@ -26,7 +26,7 @@ fn artwork(id: &str) -> Option<&'static [u8]> {
     })
 }
 thread_local! {
-    static STATUS_ICONS: [OnceCell<Option<Retained<NSImage>>>; super::PROVIDERS] = const { [const { OnceCell::new() }; super::PROVIDERS] };
+    static STATUS_ICONS: [OnceCell<Option<Retained<NSImage>>>; TOOLS.len()] = const { [const { OnceCell::new() }; TOOLS.len()] };
     static ICONS:[OnceCell<Option<Retained<NSImage>>>;TOOLS.len()]=const{[const { OnceCell::new() };TOOLS.len()]};
 }
 fn template(svg: &[u8]) -> Option<Retained<NSImage>> {

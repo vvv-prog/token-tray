@@ -16,7 +16,7 @@
 |---|---|---|---|
 | Windows x64 · 安装版（推荐一般用户） | [v0.2.4 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4) | [下载安装包](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 家额度来源，14 款 CLI |
 | Windows x64 · 便携版 | [v0.2.4 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 家额度来源，14 款 CLI |
-| macOS · Apple Silicon | [v0.4.10 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.10) | [下载 ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.10/TokenTray-0.4.10-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.10/SHA256SUMS.txt) | 3 家额度来源，检测 15 个命令名 |
+| macOS · Apple Silicon | [v0.4.10 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.10) | [下载 ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.10/TokenTray-0.4.10-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.10/SHA256SUMS.txt) | 自动轮播有效额度，检测 15 个命令名 |
 
 **安装版**适合日常使用。安装后可删除安装包，从开始菜单启动。**便携版**免安装，请将下载的 EXE 保留在固定位置。开机自启默认关闭，可在首次安装时勾选，也可右键托盘图标切换 **开机自启**。
 
@@ -24,7 +24,7 @@ Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 
 
 ## macOS 菜单栏
 
-**0.4.10 新功能**　菜单栏每 5 秒轮播一次 Codex、Grok 和 Antigravity 的额度，自动跳过没有有效百分比的工具。图标和数字同步淡入淡出，百分比统一保留一位小数，小数点对齐。
+**0.4.10 新功能**　菜单栏每 5 秒切换一次，自动跳过没有有效额度百分比的工具。图标和数字同步淡入淡出，百分比统一保留一位小数，小数点对齐。
 
 **额度显示**　把鼠标悬停在菜单栏百分比上，即可查看上次更新时间。所有读数都过期时，上次的百分比会变灰，仍可点击打开面板。获取新读数后恢复正常显示。
 

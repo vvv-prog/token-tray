@@ -1,5 +1,9 @@
 # macOS development log
 
+## 0.4.11 · build 21 · unreleased
+
+- Choose quota readers by command name so tools anywhere in the catalog can participate in rotation. No new services are queried. The AppKit test uses four simulated readings with gaps between tools.
+
 ## 0.4.10 · build 20 · 2026-12-28 · [preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.10)
 
 - Fade the menu bar icon and quota together over 0.28 seconds. Respect Reduce Motion. Align the icons and decimal points with fixed image boxes, tabular digits and a reserved warning slot. The panel and menu bar show one decimal place, retaining <0.1% and >99.9% for near-boundary values.

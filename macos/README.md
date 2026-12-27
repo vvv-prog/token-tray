@@ -16,7 +16,7 @@ A native Rust and AppKit menu bar utility for Apple Silicon. The 0.4.10 preview 
 
 ## Updating TokenTray
 
-**New in 0.4.10** · The menu bar cycles through Codex, Grok and Antigravity every five seconds, skipping tools without a current percentage. Each icon fades together with its quota. Percentages line up and show one decimal place.
+**New in 0.4.10** · The menu bar cycles through tools with current quota percentages every five seconds. Each icon fades together with its quota. Percentages line up and show one decimal place.
 
 **Quota readings** · Hover over the menu bar percentage to see when it was last updated. If all readings expire, the last percentage stays visible in gray. Click it to open the panel. Fresh readings restore the normal appearance.
 
@@ -74,7 +74,7 @@ You can review the code and build locally below. The deployment target is macOS 
 
 ## 简体中文
 
-**0.4.10 新功能**　菜单栏每 5 秒轮播一次 Codex、Grok 和 Antigravity 的额度，自动跳过没有有效百分比的工具。图标和数字同步淡入淡出，百分比统一保留一位小数，小数点对齐。
+**0.4.10 新功能**　菜单栏每 5 秒切换一次，自动跳过没有有效额度百分比的工具。图标和数字同步淡入淡出，百分比统一保留一位小数，小数点对齐。
 
 **额度显示**　把鼠标悬停在菜单栏百分比上，即可查看上次更新时间。所有读数都过期时，上次的百分比会变灰，仍可点击打开面板。获取新读数后恢复正常显示。
 

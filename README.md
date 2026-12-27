@@ -16,7 +16,7 @@
 |---|---|---|---|
 | Windows x64 · Installer (recommended for most users) | [v0.2.4 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 quota providers, 14 CLIs |
 | Windows x64 · Portable | [v0.2.4 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 quota providers, 14 CLIs |
-| macOS · Apple Silicon | [v0.4.10 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.10) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.10/TokenTray-0.4.10-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.10/SHA256SUMS.txt) | 3 quota providers, 15 command names |
+| macOS · Apple Silicon | [v0.4.10 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.10) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.10/TokenTray-0.4.10-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.10/SHA256SUMS.txt) | Rotating quotas, 15 command names |
 
 **Installer** — Launch TokenTray from the Start menu. You can delete the installer after setup. **Portable** — Run the downloaded EXE directly and keep it in a fixed location. Startup is off by default. Opt in during setup or right-click the tray icon and choose **Launch at startup**.
 
@@ -24,7 +24,7 @@ Windows and macOS ship separately. GitHub’s **Latest** points to Windows stabl
 
 ## macOS menu bar
 
-**New in 0.4.10** · The menu bar cycles through Codex, Grok and Antigravity every five seconds, skipping tools without a current percentage. Each icon fades together with its quota. Percentages line up and show one decimal place.
+**New in 0.4.10** · The menu bar cycles through tools with current quota percentages every five seconds. Each icon fades together with its quota. Percentages line up and show one decimal place.
 
 **Quota readings** · Hover over the menu bar percentage to see when it was last updated. If all readings expire, the last percentage stays visible in gray. Click it to open the panel. Fresh readings restore the normal appearance.
 

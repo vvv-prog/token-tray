@@ -193,7 +193,7 @@ impl State {
                     None => compact(
                         m,
                         *i,
-                        if *i >= PROVIDERS {
+                        if quota_reader(TOOLS[*i].0).is_none() {
                             "已安装"
                         } else {
                             "正在读取…"
@@ -971,19 +971,27 @@ pub fn smoke(m: Main, online: bool) {
     assert_eq!(languages.itemAtIndex(lang::choice()).unwrap().state(), 1);
     if switching {
         let original = lang::choice();
+        // A fourth synthetic reading in a nonadjacent slot exercises rotation
+        // independently of which CLIs currently have real quota integrations.
+        let fixtures = [
+            (0, "5 小时", 89.),
+            (1, "本周", 87.565),
+            (2, "Claude / GPT · 周", 100.),
+            (7, "本周", 61.),
+        ];
         update(|s| {
-            s.found = (0..3).map(|i| (i, "fixture".into())).collect();
-            for (i, label) in ["5 小时", "本周", "Claude / GPT · 周"]
-                .into_iter()
-                .enumerate()
-            {
+            s.found = fixtures
+                .iter()
+                .map(|&(i, _, _)| (i, "fixture".into()))
+                .collect();
+            for (i, label, left) in fixtures {
                 s.reports[i] = Some(Report {
                     source: Source::Online,
                     name: TOOLS[i].1.into(),
                     at: now(),
                     lines: vec![Line {
                         label: label.into(),
-                        left: [89., 87.565, 100.][i],
+                        left,
                         reset: Some(now() + 600),
                     }],
                     note: String::new(),
@@ -993,19 +1001,20 @@ pub fn smoke(m: Main, online: bool) {
         let width = button.bounds().size.width;
         let cell_width = button.cell().unwrap().cellSize().width;
         let first = state(|s| s.tray.root.subviews().objectAtIndex(0));
-        for (provider, tool) in TOOLS.iter().enumerate().take(PROVIDERS) {
+        for (provider, _, left) in fixtures {
             let start = std::time::Instant::now();
             while state(|s| s.last_quota.as_ref().unwrap().provider) != provider {
                 assert!(start.elapsed().as_secs() < 8, "status did not rotate");
                 pump();
             }
-            assert!(button.toolTip().unwrap().to_string().contains(tool.1));
+            assert!(button
+                .toolTip()
+                .unwrap()
+                .to_string()
+                .contains(TOOLS[provider].1));
             assert_eq!(button.image(), marks::status_icon(provider, m));
             assert_eq!(button.image().unwrap().size(), NSSize::new(17., 17.));
-            assert_eq!(
-                button.title().to_string().trim(),
-                pct([89., 87.565, 100.][provider], used_mode())
-            );
+            assert_eq!(button.title().to_string().trim(), pct(left, used_mode()));
             assert!(button.cell().unwrap().cellSize().width <= width);
             assert!((button.cell().unwrap().cellSize().width - cell_width).abs() <= 1.);
             for _ in 0..6 {

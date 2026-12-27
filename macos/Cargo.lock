@@ -241,7 +241,7 @@ dependencies = [
 
 [[package]]
 name = "token-tray-mac"
-version = "0.4.10"
+version = "0.4.11"
 dependencies = [
  "block2",
  "dispatch2",

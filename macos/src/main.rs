@@ -69,18 +69,27 @@ fn scan() -> Vec<(usize, std::path::PathBuf)> {
         .enumerate()
         .filter_map(|(i, (cmd, _))| {
             find(cmd)
-                .or_else(|| (i == 0 && sessions().is_dir()).then(sessions))
+                .or_else(|| (*cmd == "codex" && sessions().is_dir()).then(sessions))
                 .map(|p| (i, p))
         })
         .collect()
 }
-const PROVIDERS: usize = 3;
+// Quota support follows the command, independent of its position in TOOLS.
+type QuotaReader = fn(Option<Report>) -> Report;
+fn quota_reader(command: &str) -> Option<QuotaReader> {
+    match command {
+        "codex" => Some(codex::refresh),
+        "grok" => Some(|_| query("grok")),
+        "agy" => Some(|_| query("agy")),
+        _ => None,
+    }
+}
 const TOOL_TAG: isize = 10;
 struct State {
     item: Retained<NSStatusItem>,
     target: Retained<Handler>,
     found: Vec<(usize, std::path::PathBuf)>,
-    reports: [Option<Report>; PROVIDERS],
+    reports: [Option<Report>; TOOLS.len()],
     last_quota: Option<status::Reading>,
     quota_deadline: Option<i64>,
     rotation_pending: bool,
@@ -282,7 +291,7 @@ fn reveal(idx: usize) {
 fn toggle(i: usize) {
     let show = !visible(i);
     NSUserDefaults::standardUserDefaults().setBool_forKey(show, &ns(TOOLS[i].1));
-    if i >= PROVIDERS {
+    if quota_reader(TOOLS[i].0).is_none() {
         update(|_| {});
         return;
     }
@@ -302,8 +311,11 @@ fn refresh() {
         }
         s.found = scan();
         s.pending.clear();
-        for i in 0..PROVIDERS {
-            if s.found.iter().any(|(id, _)| *id == i) && visible(i) {
+        for (i, &(command, _)) in TOOLS.iter().enumerate() {
+            if quota_reader(command).is_some()
+                && s.found.iter().any(|(id, _)| *id == i)
+                && visible(i)
+            {
                 s.pending.push_back(i);
             } else {
                 s.reports[i] = None
@@ -323,16 +335,14 @@ fn next_query() {
         if s.active.is_some() && s.tray.pop.isShown() {
             s.paint(Main::new().unwrap());
         }
-        s.active
-            .map(|i| (i, if i == 0 { s.reports[0].clone() } else { None }))
+        s.active.map(|i| {
+            let read = quota_reader(TOOLS[i].0).expect("only quota readers enter the queue");
+            (i, read, s.reports[i].clone())
+        })
     });
-    if let Some((i, previous)) = next {
+    if let Some((i, read, previous)) = next {
         std::thread::spawn(move || {
-            let r = if i == 0 {
-                codex::refresh(previous)
-            } else {
-                query(TOOLS[i].0)
-            };
+            let r = read(previous);
             dispatch2::DispatchQueue::main().exec_async(move || {
                 update(|s| {
                     s.active = None;
@@ -735,9 +745,9 @@ impl State {
         sources.setAutoenablesItems(false);
         for (i, path) in &self.found {
             let i = *i;
-            let kind = match i {
-                0 if path.is_dir() => "本地记录",
-                0..=2 => "联网查询",
+            let kind = match quota_reader(TOOLS[i].0) {
+                Some(_) if path.is_dir() => "本地记录",
+                Some(_) => "联网查询",
                 _ => "仅显示安装状态",
             };
             let it = add(
