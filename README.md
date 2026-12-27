@@ -21,7 +21,20 @@ Windows and macOS ship separately. GitHub’s **Latest** points to Windows stabl
 
 ## macOS menu bar
 
-Extract the ZIP, move TokenTray.app to Applications and open it. Click the menu bar icon. Choose English or Simplified Chinese under **••• → Language / 语言**. The deployment target is macOS 13. This preview has an ad hoc signature and no Apple notarization. macOS may block it. You can also [build from source](macos/README.md#build-and-verify).
+### Install and open on macOS
+
+This Apple Silicon preview is ad hoc signed and has no Apple notarization. Only continue if you trust the source.
+
+1. Download the **arm64 ZIP** and **SHA256SUMS.txt** from the same [TokenTray release](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.2). In Terminal, run `shasum -a 256 -c SHA256SUMS.txt` in the folder containing both files. Check that the ZIP reports **OK**.
+2. Quit any older copy. Double-click the ZIP in Finder, drag **TokenTray.app** to **Applications**, then double-click it there.
+3. If macOS cannot verify the developer or check the app for malicious software, dismiss the alert without moving the app to the Trash. Go to **Apple menu  → System Settings → Privacy & Security**. Scroll to **Security**, find **TokenTray** and click **Open Anyway**. Authenticate if prompted and confirm **Open**.
+4. Click the quota indicator in the **menu bar** at the top of your screen. TokenTray has no Dock icon.
+
+**No Open Anyway button?** Try opening the app once more, then return to Settings within about an hour. On a managed Mac, contact your administrator. Do not disable Gatekeeper.
+
+**Stop** if the checksum fails, the app is damaged, or macOS reports malware or says the app will harm your Mac. Do not override these warnings. [Apple’s guide](https://support.apple.com/en-us/102445)
+
+Choose English or Simplified Chinese under **••• → Language / 语言**. The deployment target is macOS 13. You can also [build from source](macos/README.md#build-and-verify).
 
 <p align="center">
   <picture>
