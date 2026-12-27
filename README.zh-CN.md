@@ -21,7 +21,20 @@ Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 
 
 ## macOS 菜单栏
 
-解压后将 TokenTray.app 移到「应用程序」并打开，点击菜单栏图标。界面支持简体中文和英文。首次启动跟随系统语言，可在「••• → 语言 / Language」中切换。部署目标为 macOS 13。此包使用临时签名，未经 Apple 公证，系统可能阻止打开。也可以[从源码构建](macos/README.md#build-and-verify)。
+### 在 Mac 上安装和首次打开
+
+此预览版适用于 Apple Silicon，使用临时签名，未经 Apple 公证。请先确认下载来源可信。
+
+1. 从[同一版 TokenTray 的发布页](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.2)下载 **arm64 ZIP** 和 **SHA256SUMS.txt**。在「终端」中进入存放这两个文件的文件夹，运行 `shasum -a 256 -c SHA256SUMS.txt`，确认 ZIP 文件名后显示 **OK**。
+2. 如已安装旧版，请先退出。在「访达」中双击 ZIP 解压，将 **TokenTray.app** 拖入「应用程序」，再从那里双击打开。
+3. 如果系统提示无法验证开发者，或无法检查 App 是否含有恶意软件，请先关闭提示，保留应用。打开 **苹果菜单  → 系统设置 → 隐私与安全性**，向下滚动到「安全性」，找到 **TokenTray**，点按 **「仍要打开」**。按提示验证身份，再点按「打开」。
+4. 打开后，点击屏幕顶部**菜单栏**中的额度图标即可使用。程序坞中不会显示图标。
+
+**找不到「仍要打开」？** 再双击一次应用，然后在约一小时内返回上述设置。如果 Mac 由单位管理，请联系管理员。无需关闭系统安全功能。
+
+**如果校验失败、应用已损坏，或系统提示检测到恶意软件或应用将损坏电脑，请停止安装，不要强行打开。** [查看 Apple 官方说明](https://support.apple.com/zh-cn/102445)
+
+首次启动跟随系统语言，可在「••• → 语言 / Language」中切换。部署目标为 macOS 13。也可以[从源码构建](macos/README.md#build-and-verify)。
 
 <p align="center">
   <picture>
