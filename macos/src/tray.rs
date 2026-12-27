@@ -844,7 +844,10 @@ pub fn smoke(m: Main, online: bool) {
             });
         });
         let title = button.title();
-        assert_eq!(title.to_string().trim(), pct(8., used_mode()));
+        assert_eq!(
+            title.to_string().trim(),
+            format!("{}!", pct(8., used_mode()))
+        );
         assert!(!button.appearsDisabled());
         let start = std::time::Instant::now();
         while !button.appearsDisabled() {
@@ -852,7 +855,8 @@ pub fn smoke(m: Main, online: bool) {
             pump();
         }
         assert!(button.isEnabled());
-        assert_eq!(button.title(), title);
+        let title = button.title();
+        assert_eq!(title.to_string().trim(), pct(8., used_mode()));
         let tip = button.toolTip().unwrap().to_string();
         assert!(tip.contains(&stamp(at)) && tip.contains(lang::text("记录已过期").as_ref()));
         update(|s| s.reports[0] = Some(Report::default()));
@@ -986,6 +990,22 @@ pub fn smoke(m: Main, online: bool) {
                 });
             }
         });
+        let width = button.bounds().size.width;
+        let first = state(|s| s.tray.root.subviews().objectAtIndex(0));
+        for (provider, tool) in TOOLS.iter().enumerate().take(PROVIDERS) {
+            let start = std::time::Instant::now();
+            while state(|s| s.last_quota.as_ref().unwrap().provider) != provider {
+                assert!(start.elapsed().as_secs() < 8, "status did not rotate");
+                pump();
+            }
+            assert!(button.toolTip().unwrap().to_string().contains(tool.1));
+            assert_eq!(button.image(), marks::icon(provider, m));
+            assert_eq!(button.bounds().size.width, width);
+            assert!(state(
+                |s| s.tray.pop.isShown() && s.tray.root.subviews().objectAtIndex(0) == first
+            ));
+        }
+        println!("Menu bar quota rotation OK");
         for choice in (1..=10).chain([0, original]) {
             languages.performActionForItemAtIndex(choice);
             assert_eq!(lang::choice(), choice);

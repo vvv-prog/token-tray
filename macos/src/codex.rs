@@ -169,9 +169,14 @@ mod tests {
         });
         assert_eq!(cached.at, t);
         assert_eq!(cached.lines[0].left, 5.);
-        assert_eq!(crate::status::select(&[Some(cached)], &mut last, t), None);
+        assert_eq!(
+            crate::status::select(&[Some(cached)], &mut last, t, false).0,
+            None
+        );
         assert_eq!(last.unwrap().at, t);
-        assert!(crate::status::select(&[Some(live)], &mut None, t).is_some());
+        assert!(crate::status::select(&[Some(live)], &mut None, t, false)
+            .0
+            .is_some());
         let disk = fallback(None, || {
             parse_limits(&json!({"primary":{"used_percent":12}}), t, Source::Local).unwrap()
         });

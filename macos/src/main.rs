@@ -83,6 +83,7 @@ struct State {
     reports: [Option<Report>; PROVIDERS],
     last_quota: Option<status::Reading>,
     quota_deadline: Option<i64>,
+    rotation_pending: bool,
     pending: std::collections::VecDeque<usize>,
     active: Option<usize>,
     manager: manager::Manager,
@@ -518,8 +519,29 @@ impl State {
         }
     }
     fn render(&mut self, m: Main) {
+        self.render_status(m, false);
+        if self.tray.pop.isShown() {
+            self.paint(m)
+        }
+    }
+    fn render_status(&mut self, m: Main, advance: bool) {
         let t = now();
-        let deadline = status::select(&self.reports, &mut self.last_quota, t);
+        let (deadline, multiple) = status::select(&self.reports, &mut self.last_quota, t, advance);
+        if multiple && !self.rotation_pending {
+            let delay = std::time::Duration::from_secs(5);
+            if let Ok(when) = dispatch2::DispatchTime::try_from(delay) {
+                self.rotation_pending = dispatch2::DispatchQueue::main()
+                    .after(when, || {
+                        // Touch only the status button. Never rebuild the open panel or query CLIs.
+                        APP.with(|app| {
+                            let mut s = app.get().unwrap().borrow_mut();
+                            s.rotation_pending = false;
+                            s.render_status(Main::new().unwrap(), true);
+                        });
+                    })
+                    .is_ok();
+            }
+        }
         if let Some(at) = deadline {
             self.watch_expiry(at, t);
         }
@@ -542,35 +564,32 @@ impl State {
                 lang::pair("上次更新", "Last updated"),
                 stamp(r.at)
             ));
-            let icon = if stale {
-                "chart.pie"
-            } else if r.line.left < 10. {
-                "exclamationmark.triangle.fill"
-            } else {
-                "chart.pie.fill"
-            };
-            (format!(" {value}"), tip, icon)
+            let warning = if !stale && r.line.left < 10. { "!" } else { "" };
+            (
+                format!(" {value}{warning}"),
+                tip,
+                marks::icon(r.provider, m),
+            )
         } else {
             (
-                " —".into(),
+                "".into(),
                 lang::text("TokenTray · 暂无近期额度").into_owned(),
-                "chart.pie",
+                NSImage::imageWithSystemSymbolName_accessibilityDescription(
+                    &ns("chart.pie"),
+                    Some(&ns("TokenTray")),
+                ),
             )
         };
+        // Avoid shifting adjacent menu extras as the percentage changes width.
+        let width = if self.last_quota.is_some() { 84. } else { -1. };
+        if self.item.length() != width {
+            self.item.setLength(width);
+        }
         button.setTitle(&ns(&text));
         button.setAppearsDisabled(stale);
         button.setToolTip(Some(&ns(&tip)));
-        button.setImage(
-            NSImage::imageWithSystemSymbolName_accessibilityDescription(
-                &ns(icon),
-                Some(&ns("TokenTray")),
-            )
-            .as_deref(),
-        );
+        button.setImage(icon.as_deref());
         button.setImagePosition(NSCellImagePosition::ImageLeft);
-        if self.tray.pop.isShown() {
-            self.paint(m)
-        }
     }
     fn populate(&self, m: Main, menu: &NSMenu) {
         menu.removeAllItems();
@@ -783,6 +802,7 @@ fn main() {
                 reports: Default::default(),
                 last_quota: None,
                 quota_deadline: None,
+                rotation_pending: false,
                 pending: Default::default(),
                 active: None,
                 manager: Default::default(),

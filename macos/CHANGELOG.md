@@ -1,5 +1,11 @@
 # macOS development log
 
+## 0.4.10 · build 20 · unreleased
+
+- Rotate the menu bar icon and percentage every five seconds across visible providers with fresh numeric quotas. Each provider shows its lowest remaining window once per cycle. A single provider stays in place. Rotation makes no network requests.
+- A live reading below 10% remaining shows an exclamation mark. When all readings expire, the last reading stays gray. Without a reading the menu bar shows just the app icon.
+- Local Apple Silicon validation passed 44 tests, the packaged updater and AppKit rotation with three simulated providers. The open panel remained unchanged while the status icon and tooltip switched.
+
 ## 0.4.9 · build 19 · 2026-12-27 · [preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.9)
 
 - On startup, manual refresh and the five-minute timer, the panel asks the signed-in Codex CLI for account limits via `account/rateLimits/read`. No prompt is sent. Hidden sources are skipped.
