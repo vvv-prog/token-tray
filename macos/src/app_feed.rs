@@ -45,6 +45,11 @@ fn version(s: &str) -> Option<Version> {
     fields.next().is_none().then_some(result)
 }
 
+pub fn newer(candidate: &str, current: &str) -> bool {
+    version(candidate)
+        .zip(version(current))
+        .is_some_and(|(a, b)| a > b)
+}
 fn allowed(url: &str) -> bool {
     if !url
         .bytes()

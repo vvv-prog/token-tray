@@ -791,6 +791,9 @@ pub fn smoke(m: Main, online: bool) {
     }
     assert!(menu.itemAtIndex(1).unwrap().submenu().is_some());
     assert_eq!(menu.itemAtIndex(0).unwrap().state() != 0, automatic());
+    let auto_check = menu.itemWithTag(5).expect("automatic app checks");
+    assert_eq!(auto_check.state() != 0, app_notice::enabled());
+    println!("automatic app checks: {}", app_notice::enabled());
     let app_check = menu.itemWithTag(9).expect("self-update menu item");
     assert!(app_check.isEnabled());
     assert_eq!(app_check.title().to_string(), app_menu::label());

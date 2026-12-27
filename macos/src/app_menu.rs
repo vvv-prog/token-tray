@@ -3,6 +3,9 @@ use super::*;
 use lang::pair;
 
 pub fn label() -> String {
+    if let Some(v) = app_notice::available() {
+        return format!("{} v{v}…", pair("发现新版本", "Update available:"));
+    }
     format!(
         "{} · v{}",
         pair("检查 TokenTray 更新…", "Check for TokenTray Updates…"),
@@ -122,25 +125,43 @@ fn offer(result: Result<Option<app_feed::Release>, String>) {
     });
 }
 pub fn check() {
-    let begin = APP.with(|a| {
+    begin(true, false)
+}
+pub fn poll(force: bool) {
+    if app_notice::enabled() && !std::env::args().any(|a| a == "--smoke") {
+        begin(false, force)
+    }
+}
+fn begin(manual: bool, force: bool) {
+    let start = APP.with(|a| {
         let mut s = a.get().unwrap().borrow_mut();
-        if s.manager.running || s.app_status.is_some() {
+        if s.app_status.is_some() || manual && s.manager.running {
             return false;
         }
-        s.manager.running = true;
-        s.app_status = Some(pair(
-            "正在检查 TokenTray 更新…",
-            "Checking for TokenTray updates…",
-        ));
-        if s.tray.pop.isShown() {
-            s.paint(Main::new().unwrap());
+        if manual {
+            s.manager.running = true;
+            s.app_status = Some(pair(
+                "正在检查 TokenTray 更新…",
+                "Checking for TokenTray updates…",
+            ));
+            if s.tray.pop.isShown() {
+                s.paint(Main::new().unwrap())
+            }
         }
-        true
+        s.app_checks.begin(now(), manual, force)
     });
-    if begin {
+    if start {
         std::thread::spawn(|| {
             let result = app_feed::check(self_update::current());
-            dispatch2::DispatchQueue::main().exec_async(move || offer(result));
+            dispatch2::DispatchQueue::main().exec_async(move || {
+                let manual = APP.with(|a| a.get().unwrap().borrow_mut().app_checks.finish());
+                if !std::env::args().any(|a| a == "--smoke") {
+                    app_notice::observe(&result, manual)
+                }
+                if manual {
+                    offer(result)
+                }
+            });
         });
     }
 }

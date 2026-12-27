@@ -1,6 +1,7 @@
 mod app_bundle;
 mod app_feed;
 mod app_menu;
+mod app_notice;
 mod clim;
 mod data;
 mod jobs;
@@ -80,6 +81,8 @@ struct State {
     active: Option<usize>,
     manager: manager::Manager,
     app_status: Option<&'static str>,
+    app_checks: app_notice::Checks,
+    _notice_delegate: Option<Retained<app_notice::Delegate>>,
     tray: tray::Tray,
 }
 thread_local! {static APP:OnceCell<RefCell<State>>=const{OnceCell::new()};}
@@ -107,6 +110,7 @@ define_class!(
             4 => NSApplication::sharedApplication(self.mtm()).terminate(None),
             7=>tray::toggle_auto(),
             9=>app_menu::check(),
+            5=>app_notice::toggle(),
             8=>{let _=std::process::Command::new("/usr/bin/open").arg("-R").arg(home().join("Library/Application Support/CLIManager/tokentray-auto.json")).spawn();},
             200..=299=>tray::policy((item.tag()-200) as usize),
             tag if tag>=100=>reveal((tag-100) as usize),
@@ -124,7 +128,7 @@ define_class!(
     #[unsafe(method(press:))]
     fn press(&self,b:&NSButton){tray::press(b)}
     #[unsafe(method(tick:))]
-    fn tick(&self,_:&AnyObject){refresh()}
+    fn tick(&self,_:&AnyObject){refresh();app_menu::poll(false)}
  }
 );
 fn automatic() -> bool {
@@ -634,6 +638,16 @@ impl State {
             9,
             !self.manager.running,
         );
+        add(
+            menu,
+            lang::pair(
+                "自动检查 TokenTray 更新",
+                "Automatically check for TokenTray updates",
+            ),
+            5,
+            true,
+        )
+        .setState(app_notice::enabled() as isize);
         add(menu, "退出 TokenTray", 4, self.app_status.is_none());
     }
 }
@@ -706,6 +720,12 @@ fn main() {
                 active: None,
                 manager: Default::default(),
                 app_status: None,
+                app_checks: Default::default(),
+                _notice_delegate: if std::env::args().any(|a| a == "--smoke") {
+                    None
+                } else {
+                    app_notice::register()
+                },
                 tray: tray::Tray::new(m),
             }))
             .ok()
@@ -735,9 +755,11 @@ fn main() {
                     std::process::exit(1)
                 }
                 refresh();
+                app_menu::poll(false);
             });
         } else {
-            refresh()
+            refresh();
+            app_menu::poll(false);
         }
         app
     });
