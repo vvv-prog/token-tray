@@ -361,7 +361,7 @@ impl State {
             let job = if ready { jobs::plan(id, row) } else { None };
             let (subtitle, action, enabled) = if let Some(r) = row {
                 let status = if let Some(active) = &r.active {
-                    if lang::english() {
+                    if !lang::simplified_chinese() {
                         format!("{} · {}", r.local, lang::current().t("Restart to apply"))
                     } else {
                         format!("{} · 运行 {} · 待重启", r.local, active)
@@ -764,6 +764,12 @@ pub fn smoke(m: Main, online: bool) {
         for choice in (1..=10).chain([0, original]) {
             languages.performActionForItemAtIndex(choice);
             assert_eq!(lang::choice(), choice);
+            if choice > 0 {
+                assert_eq!(lang::current(), crate::i18n::LANGS[choice as usize - 1]);
+            } else {
+                assert_eq!(objc2_foundation::NSUserDefaults::standardUserDefaults()
+                    .integerForKey(&ns("TokenTrayLanguage")), 0);
+            }
             let check = NSMenu::new(m);
             state(|s| s.populate(m, &check));
             let expected = match choice {

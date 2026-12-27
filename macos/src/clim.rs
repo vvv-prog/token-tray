@@ -116,7 +116,12 @@ fn output(m: &Manager, args: &[String]) -> i32 {
                 text("name"),
                 text("local"),
                 text("latest"),
-                crate::lang::text(text("policy")),
+                match text("policy") {
+                    "auto" => crate::lang::pair("自动", "Automatic"),
+                    "notify" => crate::lang::pair("仅通知", "Notify only"),
+                    "manual" => crate::lang::pair("手动", "Manual"),
+                    other => other,
+                },
                 crate::lang::text(text("detail")),
                 r["active"]
                     .as_str()

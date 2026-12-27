@@ -1,6 +1,6 @@
 # TokenTray for macOS
 
-A native Rust and AppKit menu bar utility for Apple Silicon. The app supports English and Simplified Chinese. [Download the macOS 0.4.4 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4) · [Windows](../README.md)
+A native Rust and AppKit menu bar utility for Apple Silicon. The 0.4.4 preview supports English and Simplified Chinese. [Download the macOS 0.4.4 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4) · [Windows](../README.md)
 
 <p align="center">
   <picture>
@@ -29,7 +29,9 @@ A native Rust and AppKit menu bar utility for Apple Silicon. The app supports En
 
 ### Interface introduced in 0.4.2
 
-**One app, two languages.** TokenTray starts in Simplified Chinese when the preferred system language is Chinese, and English otherwise. Choose **••• → Language / 语言 → English, 简体中文 or System default** to switch immediately. The choice is saved on this Mac. The screenshots show the English interface.
+**Development builds.** Check out the entire repository including [../i18n](../i18n/README.md). The language menu adds Traditional Chinese, Japanese, Korean, German, French, Spanish, Brazilian Portuguese and Russian. The first preferred language is checked on launch or when selecting System default. Existing selections persist. CLI commands and JSON stay compatible. Desktop CI checks the arm64 ZIP with the updater and verifies its ad hoc signature after extraction.
+
+**Version 0.4.4.** TokenTray starts in Simplified Chinese when the preferred system language is Chinese, and English otherwise. Choose **••• → Language / 语言 → English, 简体中文 or System default** to switch immediately. The choice is saved on this Mac. The screenshots show the English interface.
 
 The quota panel, installed list and catalog now use distinct monochrome marks for all 15 command names. The marks follow the system appearance and load from the executable without network requests. Thirteen are based on [LobeHub Icons](https://github.com/lobehub/lobe-icons), with simplified marks for Aider and ego. See [third-party notices](THIRD-PARTY-NOTICES.txt) for attribution. Product marks belong to their owners.
 
@@ -97,6 +99,8 @@ You can review the code and build locally below. The deployment target is macOS 
 - 「CLI 管理」首次打开会联网检查版本。可切换「已安装」和「工具库」，查看更新、安装说明和批量更新入口。15 个命令中只有 Codex、Grok 和 Antigravity 提供额度数据。
 - 新安装默认关闭 CLI 自动更新。开启后，应用运行期间约每 6 小时检查一次，手动检查也可触发更新。可按工具选择自动、仅通知、手动或锁定版本。隐藏额度与更新策略互相独立。
 - 安装包不会添加登录项、创建定时任务、替换终端命令或停用其他管理器。已有 CLI Manager 配置会被复用，请避免重复调度。
+
+**开发版**　构建需保留仓库中的 [../i18n](../i18n/README.md)。语言菜单新增繁体中文、日语、韩语、德语、法语、西班牙语、巴西葡语和俄语。启动或重新选择跟随系统时读取首选语言列表首项，保留原手动偏好。CLI 命令和 JSON 格式不变。CI 用更新器校验 arm64 ZIP，解压后验证临时签名。
 
 **0.4.2 更新**　同一个应用支持英文和简体中文。首次启动时，中文系统默认使用简体中文，其他系统使用英文。在「••• → 语言 / Language」中可以选择跟随系统、English 或简体中文，切换后立即生效并记住选择。页面截图使用英文界面。
 

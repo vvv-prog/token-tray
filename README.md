@@ -22,6 +22,14 @@
 
 Windows and macOS ship separately. GitHub’s **Latest** points to Windows stable. Use the Mac preview link above for Apple Silicon. Both apps use Rust and native controls. Automatic CLI updates are opt-in and depend on the installation channel.
 
+### Languages in development builds
+
+The downloads above still use the language options in Windows 0.2.2 and macOS 0.4.4. Builds from this branch support English, Simplified and Traditional Chinese, Japanese, Korean, German, French, Spanish, Brazilian Portuguese and Russian.
+
+Use **Language** in the Windows tray menu or **••• → Language** on Mac. Changes apply immediately and persist. **System default** follows the Windows display language or the first macOS preferred language at launch. Restart or select that option again after changing the OS language. Chinese script takes priority over region, with TW, HK and MO using Traditional by default. Portuguese uses Brazilian Portuguese. Other unsupported languages fall back to English. Previously saved language choices take priority.
+
+Windows Setup and the uninstaller each detect the display language independently. You can change it in either dialog without changing the app. Silent installs and removals skip the picker.
+
 ## macOS menu bar
 
 **Already on 0.4.3?** Choose **••• → Check for TokenTray Updates… → Download and Restart**. If you use the public 0.4.2 release or earlier, download the ZIP once and follow the manual steps below.
@@ -256,6 +264,12 @@ cargo build --release --offline --locked
 Run `./packaging/package.ps1` to download and verify Inno Setup 6.7.3 and generate the installer and two checksum files in `target\release`. Run `./packaging/test.ps1` for isolated installation and removal tests. The portable checksum stays in a single-entry `SHA256SUMS.txt` for existing updaters.
 
 Local builds can contain user paths. Use the release workflow for distribution. A tag matching the package version creates a draft and checks SHA-256 digests for all six assets (both executables, both checksum files, license and dependency notices). Review before publishing.
+
+### Desktop CI
+
+Branch pushes, pull requests and manual runs of [Desktop CI](.github/workflows/desktop.yml) test both locked Cargo projects with read-only repository access. Actions stores **windows-x64** and **macos-arm64** test packages for 14 days. These builds retain the source version numbers. The Mac ZIP is ad hoc signed and has no Apple notarization. Only a matching `macos-vX.Y.Z` tag on main history can stage a prerelease draft after both jobs pass. It leaves Windows Latest unchanged.
+
+For [translation checks and resource sources](i18n/README.md), run `python .github/check-languages.py`. After packaging on Windows, run `./packaging/test-languages.ps1` to exercise all ten languages in isolated installs.
 
 ## Contributors
 

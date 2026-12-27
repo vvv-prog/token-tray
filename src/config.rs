@@ -103,6 +103,17 @@ impl AppConfig {
         }
     }
 
+    // Choice zero is reserved for the system. Keep this separate from the
+    // effective language so changing an unrelated option never pins it.
+    pub fn select_language(&mut self, choice: usize) {
+        self.follow_system = choice == 0;
+        self.lang = if self.follow_system {
+            detect_system_lang()
+        } else {
+            LANGS[choice - 1]
+        };
+    }
+
     pub fn load_or_default() -> Self {
         Self::load_from(config_path())
     }
@@ -244,6 +255,21 @@ fn language_defaults_and_saved_overrides() {
             assert_eq!(cfg.lang, Lang::from_tag(key));
         }
         cfg.theme = Theme::GlassLight;
+        cfg.save_to(path.clone());
+        assert_eq!(cfg, AppConfig::load_from(Some(path.clone())));
+    }
+    let mut cfg = AppConfig::load_from(None);
+    for choice in (1..=LANGS.len()).chain([0]) {
+        cfg.select_language(choice);
+        assert_eq!(cfg.follow_system, choice == 0);
+        assert_eq!(
+            cfg.lang,
+            if choice == 0 {
+                detect_system_lang()
+            } else {
+                LANGS[choice - 1]
+            }
+        );
         cfg.save_to(path.clone());
         assert_eq!(cfg, AppConfig::load_from(Some(path.clone())));
     }

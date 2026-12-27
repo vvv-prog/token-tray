@@ -9,6 +9,8 @@ $tags='en','zhCN','zhTW','ja','ko','de','fr','es','ptBR','ru'
 $ids=0x0409,0x1004,0x0c04,0x0411,0x0412,0x0807,0x0c0c,0x080a,0x0816,0x0419
 $version=(cargo metadata --no-deps --locked --format-version 1 | ConvertFrom-Json).packages[0].version
 $source=Get-Content "$PSScriptRoot/windows.iss" -Raw -Encoding UTF8
+$questions=[regex]::Matches($source,"SetLabels\(\d, '[^']+', '([^']+)'")
+if ($questions.Count -ne 10) { throw 'Missing localized uninstall questions' }
 $spec="$root\probe.iss"
 $flags='/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
 function Invoke-LocaleProbe($file, $options, $log) {
@@ -44,7 +46,7 @@ try {
         $reg=Get-ItemProperty $entry
         if ($reg.'Inno Setup: Language' -cne $tag -or !$reg.UninstallString.EndsWith('/TTCONFIRM')) { throw "Wrong registration: $tag" }
         $log=Invoke-LocaleProbe $un '/TTCONFIRM' "$root\$tag-uninstall.log"
-        if ((Test-Path $entry) -or (Test-Path $un) -or !$log.Contains("Uninstall UI language index $next") -or !$log.Contains('Manual prompt:') -or !$log.Contains('Removed:')) { throw "Removal failed: $tag" }
+        if ((Test-Path $entry) -or (Test-Path $un) -or !$log.Contains("Uninstall UI language index $next") -or !$log.Contains("Default prompt: $($questions[$next].Groups[1].Value)") -or !$log.Contains("Manual prompt: $($questions[$i].Groups[1].Value)") -or !$log.Contains('Removed:')) { throw "Removal failed: $tag" }
         Write-Host "PASS setup $tag, simulated UI $($tags[$next]), manual removal $tag"
     }
 } finally {

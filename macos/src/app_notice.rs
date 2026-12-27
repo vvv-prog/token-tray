@@ -199,7 +199,13 @@ fn post(version: String, preview: bool) {
         if error.is_null() {
             remember(&version)
         } else {
-            eprintln!("macOS did not accept the TokenTray update notification.")
+            eprintln!(
+                "{}",
+                pair(
+                    "macOS 未接受 TokenTray 更新通知。",
+                    "macOS did not accept the TokenTray update notification."
+                )
+            )
         }
     });
     UNUserNotificationCenter::currentNotificationCenter()

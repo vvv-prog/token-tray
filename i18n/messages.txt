@@ -215,3 +215,5 @@ CLI Manager config too large|設定檔過大|設定ファイルが大きすぎ�
 unknown tool|未知工具|不明なツール|알 수 없는 도구|Unbekanntes Tool|Outil inconnu|Herramienta desconocida|Ferramenta desconhecida|Неизвестная утилита
 cannot read version; supply an explicit version|無法讀取版本，請指定版本|バージョンを指定してください|버전을 지정하세요|Version bitte angeben|Précisez la version|Especifique la versión|Especifique a versão|Укажите версию
 invalid settings command|設定指令無效|設定コマンドが無効です|설정 명령 오류|Ungültiger Einstellungsbefehl|Commande de réglage invalide|Comando de configuración no válido|Comando de configuração inválido|Неверная команда настройки
+Usage|用法|使用方法|사용법|Verwendung|Utilisation|Uso|Uso|Использование
+macOS did not accept the TokenTray update notification.|macOS 未接受 TokenTray 更新通知。|macOS が TokenTray の更新通知を拒否しました。|macOS가 TokenTray 업데이트 알림을 거부했습니다.|macOS hat die Update-Mitteilung von TokenTray abgelehnt.|macOS a refusé la notification de mise à jour de TokenTray.|macOS rechazó la notificación de actualización de TokenTray.|O macOS recusou a notificação de atualização do TokenTray.|macOS отклонила уведомление об обновлении TokenTray.

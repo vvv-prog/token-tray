@@ -336,14 +336,7 @@ unsafe extern "system" fn main_wnd_proc(
                             ID_MENU_THEME_GLASS => cfg.theme = Theme::Glass,
                             ID_MENU_USED => cfg.quota_mode = QuotaMode::Used,
                             ID_MENU_REMAINING => cfg.quota_mode = QuotaMode::Remaining,
-                            _ => {
-                                cfg.follow_system = id == ID_MENU_LANG_BASE;
-                                cfg.lang = if cfg.follow_system {
-                                    config::detect_system_lang()
-                                } else {
-                                    i18n::LANGS[id - ID_MENU_LANG_BASE - 1]
-                                };
-                            }
+                            _ => cfg.select_language(id - ID_MENU_LANG_BASE),
                         }
                         *cfg
                     };

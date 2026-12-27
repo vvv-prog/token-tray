@@ -41,14 +41,14 @@ pub fn select(value: isize) {
     }
     init()
 }
-pub fn english() -> bool {
-    current() != Lang::Zh
+pub fn simplified_chinese() -> bool {
+    current() == Lang::Zh
 }
 pub fn pair<'a>(zh: &'a str, en: &'a str) -> &'a str {
     current().pair(zh, en)
 }
 pub fn text(s: &str) -> Cow<'_, str> {
-    if !english() {
+    if simplified_chinese() {
         return s.into();
     }
     if s.is_ascii() {
