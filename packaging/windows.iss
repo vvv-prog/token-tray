@@ -175,6 +175,8 @@ begin
   Result := CustomMessage('Reserved') + ' ' + Dir;
   if CompareText(Dir, ExpandConstant('{#Folder}')) <> 0 then exit;
   if ReparsePoint(Dir) or ReparsePoint(Dir + '\token-tray.exe') then exit;
+  if (ExpandConstant('{param:TTUPDATE|0}') = '1') and FreshInstall then exit;
+  if ReparsePoint(Dir + '\unins000.dat') or ReparsePoint(Dir + '\unins000.exe') then exit;
   if FreshInstall then begin
     { In-app updates can leave rollback copies behind after uninstall. }
     if FileExists(Dir) or FileExists(Dir + '\token-tray.exe')
@@ -272,6 +274,11 @@ begin
     confirmation in front of its silent engine for Windows Settings. }
   RegWriteStringValue(HKCU, UninstallKey, 'UninstallString',
     '"' + ExpandConstant('{uninstallexe}') + '" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TTCONFIRM');
+  if Upgrading and (ExpandConstant('{param:TTUPDATE|0}') = '1') then begin
+    if PreviousMenu <> '' then RegWriteStringValue(HKCU, UninstallKey, 'MenuLink', PreviousMenu);
+    if PreviousDesktop <> '' then RegWriteStringValue(HKCU, UninstallKey, 'DesktopLink', PreviousDesktop);
+    exit;
+  end;
   EnsureLink(ExpandConstant('{#Menu}'), 'MenuLink', PreviousMenu);
   { Respect a desktop shortcut removed by the user between upgrades. }
   if WizardIsTaskSelected('desktop') or

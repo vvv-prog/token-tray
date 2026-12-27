@@ -114,6 +114,9 @@ fn main() {
     let Ok(handoff) = update::Handoff::receive() else {
         return;
     };
+    if update::supervise(handoff.as_ref()) {
+        return;
+    }
     let cfg_init = AppConfig::load_or_default();
 
     // Single-instance guard
@@ -202,6 +205,13 @@ fn main() {
             }
         }
 
+        windows_sys::Win32::UI::WindowsAndMessaging::SetTimer(hwnd, update::TIMER, 60000, None);
+        PostMessageW(
+            hwnd,
+            windows_sys::Win32::UI::WindowsAndMessaging::WM_TIMER,
+            update::TIMER,
+            0,
+        );
         // Background poller thread: 0% CPU while sleeping on Condvar
         let hwnd_raw = hwnd as usize;
         let state_bg = Arc::clone(&state);
@@ -303,6 +313,11 @@ unsafe extern "system" fn main_wnd_proc(
             cli_action(cli::Action::Tick);
             0
         }
+        windows_sys::Win32::UI::WindowsAndMessaging::WM_TIMER if wparam == update::TIMER => {
+            let lang = ctx.config.lock().unwrap_or_else(|e| e.into_inner()).lang;
+            ctx.updater.check(hwnd, lang, true);
+            0
+        }
         update::DONE => {
             let lang = ctx.config.lock().unwrap_or_else(|e| e.into_inner()).lang;
             ctx.updater.finish(hwnd, lang);
@@ -314,7 +329,7 @@ unsafe extern "system" fn main_wnd_proc(
             match id {
                 crate::tray::ID_MENU_UPDATE => {
                     let lang = ctx.config.lock().unwrap_or_else(|e| e.into_inner()).lang;
-                    ctx.updater.check(hwnd, lang);
+                    ctx.updater.check(hwnd, lang, false);
                 }
                 ID_MENU_REFRESH => ctx.refresh(),
                 cli::OPEN => cli_action(cli::Action::Tools),

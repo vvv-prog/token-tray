@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>在 Windows 托盘和 Mac 菜单栏查看 AI 编程额度、重置时间和 CLI 更新。</strong><br>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.3"><img alt="Windows v0.2.3" src="https://img.shields.io/badge/Windows-v0.2.3-2563a0?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4"><img alt="Windows v0.2.4" src="https://img.shields.io/badge/Windows-v0.2.4-2563a0?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4"><img alt="macOS v0.4.4 Preview" src="https://img.shields.io/badge/macOS-v0.4.4%20Preview-566c7f?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="累计下载次数" src="https://img.shields.io/github/downloads/vvv-prog/token-tray/total?style=flat-square&amp;color=2da44e&amp;cacheSeconds=300"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
@@ -14,8 +14,8 @@
 
 | 平台 | 当前版本 | 下载 | 额度与 CLI |
 |---|---|---|---|
-| Windows x64 · 安装版（推荐一般用户） | [v0.2.3 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.3) | [下载安装包](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 家额度来源，14 款 CLI |
-| Windows x64 · 便携版 | [v0.2.3 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.3) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 家额度来源，14 款 CLI |
+| Windows x64 · 安装版（推荐一般用户） | [v0.2.4 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4) | [下载安装包](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 家额度来源，14 款 CLI |
+| Windows x64 · 便携版 | [v0.2.4 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 家额度来源，14 款 CLI |
 | macOS · Apple Silicon | [v0.4.4 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4) | [下载 ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/TokenTray-0.4.4-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/SHA256SUMS.txt) | 3 家额度来源，检测 15 个命令名 |
 
 **安装版**适合日常使用。安装后可删除安装包，从开始菜单启动。**便携版**免安装，请将下载的 EXE 保留在固定位置。开机自启默认关闭，可在首次安装时勾选，也可右键托盘图标切换 **开机自启**。
@@ -69,9 +69,9 @@ Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 
   <sub>同一个托盘图标，两个页面 · 模拟数据，150% 缩放</sub>
 </p>
 
-**v0.2.3 新增** · 主程序、安装和卸载均支持[十种语言](#windows-语言设置)。右键托盘图标，选择「语言」即可切换或跟随 Windows。
+**v0.2.4 新增** · 启动时和运行期间每 24 小时检查 Windows 正式版。[应用升级与回退](#tokentray-升级与回退) · [十种语言](#windows-语言设置)
 
-已安装旧版？右键托盘图标，选择 **检查更新**，确认后即可升级至 [v0.2.3](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.3)。原有额度设置会保留，CLI 每日自动更新默认关闭。
+**从 v0.2.3 或更早版本升级？** 安装版可退出后直接运行一次[最新版安装包](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe)。也可右键托盘选择 **检查更新**。旧更新器只替换 EXE，安装版重启后还会询问一次，确认后同步卸载程序和系统安装记录。便携版只需第一次确认。
 
 ### 为什么用 TokenTray
 
@@ -115,7 +115,7 @@ Windows 安装版和便携版支持简体中文、繁体中文、英语、日语
 
 台湾、香港、澳门默认繁体中文，中国大陆和新加坡默认简体中文。葡萄牙语使用巴西葡语，未支持的语言回退英语。
 
-安装和卸载各自读取当时的显示语言，可为本次操作另选语言，不改变主程序设置。静默操作跳过语言选择。更新主程序不会替换旧卸载器，需要运行新版安装包才能更新卸载器。
+安装和卸载各自读取当时的显示语言，可为本次操作另选语言，不改变主程序设置。静默操作跳过语言选择。
 
 ### CLI 管理
 
@@ -223,12 +223,16 @@ TokenTray 只读取本机凭据，不修改凭据文件。在线查询通过 Win
 
 ### TokenTray 升级与回退
 
-右键选择 **检查更新**。若发现更高的正式版本，确认一次即可下载、校验、原位替换并自动重启。Windows 版仅在手动检查时查询应用新版。
+启动时和运行期间约每 24 小时查询 GitHub Latest，与 CLI 更新相互独立。后台检查失败不弹窗。每个副本在 `%LOCALAPPDATA%\TokenTray` 记录上次提醒的版本。取消后同一版本不再自动提示，可右键选择 **检查更新** 重试，包括补做安装版迁移。只有确认后才下载。
 
-两个版本在线更新都只下载 `token-tray.exe` 和 `SHA256SUMS.txt`。安装版也可先退出，再运行新版安装包覆盖升级，保留配置与自启选择。用 `Get-FileHash .\token-tray-setup-x64.exe -Algorithm SHA256` 核对 `SHA256SUMS-setup.txt`。退出后可在 Windows “设置 → 应用 → 已安装的应用”卸载。卸载保留用户配置、更新备份和其他副本。
+**安装版** · 程序路径、当前用户的卸载登记和卸载文件必须一致，归属不明时停止更新。程序用同一标签的 `SHA256SUMS-setup.txt`、GitHub 文件大小和 SHA-256 摘要校验 `token-tray-setup-x64.exe`。辅助进程等待程序退出，将主程序、卸载文件和登记信息备份至 `%LOCALAPPDATA%\TokenTray-update-*`，静默覆盖安装，再按发布摘要核验主程序，检查安装记录和卸载数据，等待新版托盘启动。保留配置、自启和快捷方式。
+
+安装、校验或重启失败时，辅助进程会尝试恢复文件和登记信息。请保留报错所示目录，退出所有副本，解除文件占用后重新运行官方完整安装包。只替换 EXE 无法修复完整安装。用 `Get-FileHash .\token-tray-setup-x64.exe -Algorithm SHA256` 核对 `SHA256SUMS-setup.txt`。退出后可在 Windows “设置 → 应用 → 已安装的应用”卸载。卸载保留用户配置、更新备份和其他副本。
+
+**便携版** · 只下载 `token-tray.exe` 和 `SHA256SUMS.txt`，校验后原位替换并重启。
 
 <details>
-<summary>校验、自动回退与备份</summary>
+<summary>便携版校验、自动回退与备份</summary>
 
 - 更新器核对 GitHub 发布附件的大小、SHA-256 摘要及 `SHA256SUMS.txt`，并在启动前重新校验落盘文件。缺少校验信息或校验失败时停止安装。
 - 旧进程等待新版托盘就绪。新版无法启动、12 秒内未就绪或就绪后 600 毫秒内退出时，程序会尝试恢复旧文件。若恢复受阻，请按提示手动恢复。启动检查结束后的故障需要手动回退。
@@ -239,7 +243,7 @@ TokenTray 只读取本机凭据，不修改凭据文件。在线查询通过 Win
 </details>
 
 <details>
-<summary>手动升级</summary>
+<summary>手动升级便携版</summary>
 
 1. 从本仓库的 **Releases** 下载新版本的 `token-tray.exe` 和 `SHA256SUMS.txt` 到临时目录。在该目录运行 `Get-FileHash .\token-tray.exe -Algorithm SHA256`，核对校验值。一旦不匹配，请停止升级。
 2. 右键选择 `退出`，等程序完全关闭。将旧文件改名为 `token-tray.previous.exe`，把新文件放到原来的路径，保持文件名为 `token-tray.exe`。

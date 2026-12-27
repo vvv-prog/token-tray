@@ -1,4 +1,9 @@
 mod install;
+mod registration;
+mod setup;
+pub(crate) use setup::supervise;
+pub const TIMER: usize = 0x5454;
+
 mod release;
 
 use crate::{config::Lang, tray::to_wide};
@@ -20,6 +25,7 @@ pub const DONE: u32 = 0x8000 + 3;
 
 #[derive(Debug)]
 pub(crate) enum Error {
+    Ownership,
     Config,
     Network,
     Missing,
@@ -39,6 +45,9 @@ enum Outcome {
 
 #[derive(Default)]
 pub struct Updater {
+    last_check: Cell<Option<std::time::Instant>>,
+    background: Cell<bool>,
+    notified: std::cell::RefCell<Option<String>>,
     busy: Cell<bool>,
     installing: Cell<bool>,
     // Window messages never contain pointers or paths. Ignore notifications
@@ -69,11 +78,73 @@ impl Updater {
         self.installing.get()
     }
 
-    pub fn check(&self, hwnd: HWND, lang: Lang) {
+    pub fn check(&self, hwnd: HWND, lang: Lang, background: bool) {
         if self.busy.replace(true) {
             return;
         }
-        self.task(hwnd, lang, || release::check().map(Outcome::Checked));
+        if background && !self.due(std::time::Instant::now()) {
+            self.busy.set(false);
+            return;
+        }
+        self.background.set(background);
+        self.task(hwnd, lang, || {
+            let mode = setup::detect()?;
+            release::check(
+                mode.is_some(),
+                mode.is_some_and(|v| v != env!("CARGO_PKG_VERSION")),
+            )
+            .map(Outcome::Checked)
+        });
+    }
+
+    fn due(&self, now: std::time::Instant) -> bool {
+        if self
+            .last_check
+            .get()
+            .is_some_and(|t| now.duration_since(t).as_secs() < 86400)
+        {
+            return false;
+        }
+        self.last_check.set(Some(now));
+        true
+    }
+
+    // Never let a dismissed portable copy suppress a different installation.
+    fn offer(&self, tag: &str, background: bool) -> bool {
+        let marker = std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .and_then(|root| {
+                let exe = std::env::current_exe().ok()?;
+                let key = release::sha256(exe.as_os_str().as_encoded_bytes()).ok()?;
+                Some(root.join("TokenTray").join(format!("notice-{key}")))
+            });
+        self.record(marker, tag, background)
+    }
+
+    fn record(&self, marker: Option<PathBuf>, tag: &str, background: bool) -> bool {
+        if background
+            && (self.notified.borrow().as_deref() == Some(tag)
+                || marker
+                    .as_ref()
+                    .and_then(|p| std::fs::read_to_string(p).ok())
+                    .as_deref()
+                    == Some(tag))
+        {
+            return false;
+        }
+        self.notified.replace(Some(tag.to_owned()));
+        if let Some(p) = marker {
+            if let Some(dir) = p.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            if let Ok(nonce) = install::nonce() {
+                let tmp = p.with_extension(nonce);
+                if std::fs::write(&tmp, tag).is_ok() && std::fs::rename(&tmp, p).is_err() {
+                    let _ = std::fs::remove_file(tmp);
+                }
+            }
+        }
+        true
     }
 
     fn task(&self, hwnd: HWND, lang: Lang, job: impl FnOnce() -> Result<Outcome> + Send + 'static) {
@@ -91,6 +162,9 @@ impl Updater {
         {
             self.busy.set(false);
             self.installing.set(false);
+            if self.background.get() {
+                return;
+            }
             message(
                 hwnd,
                 tr(
@@ -107,7 +181,9 @@ impl Updater {
         let Some(outcome) = self.result.lock().unwrap_or_else(|e| e.into_inner()).take() else {
             return;
         };
+        let background = self.background.replace(false);
         match outcome {
+            Ok(Outcome::Checked(None)) | Err(_) if background => {}
             Ok(Outcome::Checked(None)) => {
                 message(
                     hwnd,
@@ -120,8 +196,24 @@ impl Updater {
                 );
             }
             Ok(Outcome::Checked(Some(release))) => {
-                let text = format!("TokenTray v{} → {}\n\n{}",env!("CARGO_PKG_VERSION"),release.tag,
-                    tr(lang,"立即下载、校验并重启？旧版将保留在原目录，若新版启动失败会尝试自动恢复。","Download, verify and restart now? The current executable will be kept alongside the new one for rollback if startup fails."));
+                if !self.offer(&release.tag, background) {
+                    self.busy.set(false);
+                    return;
+                }
+                let prompt = if release.installed {
+                    if release.tag == concat!("v", env!("CARGO_PKG_VERSION")) {
+                        tr(lang,"主程序已更新。下载完整安装包，同步卸载程序和安装记录并重启？","App updated. Download setup to update the uninstaller and registration, then restart?")
+                    } else {
+                        tr(
+                            lang,
+                            "下载并校验完整安装包，退出、静默升级并重启？",
+                            "Download and verify setup, quit, install silently and restart?",
+                        )
+                    }
+                } else {
+                    tr(lang,"立即下载、校验并重启？旧版将保留在原目录，若新版启动失败会尝试自动恢复。","Download, verify and restart now? The current executable will be kept alongside the new one for rollback if startup fails.")
+                };
+                let text = format!("TokenTray {}\n\n{prompt}", release.tag);
                 if message(hwnd, &text, MB_YESNO | MB_ICONINFORMATION | MB_DEFBUTTON2) == IDYES {
                     self.task(hwnd, lang, move || {
                         let bytes = release.download()?;
@@ -133,7 +225,14 @@ impl Updater {
             Ok(Outcome::Downloaded(release, bytes)) => {
                 self.installing.set(true);
                 self.task(hwnd, lang, move || {
-                    install::run(&release, &bytes)?;
+                    if setup::detect()?.is_some() != release.installed {
+                        return Err(Error::Ownership);
+                    }
+                    if release.installed {
+                        setup::launch(&release, &bytes)?;
+                    } else {
+                        install::run(&release, &bytes)?;
+                    }
                     Ok(Outcome::Started)
                 });
                 return;
@@ -146,6 +245,7 @@ impl Updater {
             }
             Err(e) => {
                 let text = match &e {
+                    Error::Ownership=>tr(lang,"无法确认安装归属。请退出并手动检查安装目录。","Cannot identify this installation. Quit and check the installation folder."),
                     Error::Config => tr(
                         lang,
                         "未配置有效的 GitHub 仓库，无法检查更新。",
@@ -198,4 +298,21 @@ impl Updater {
         self.installing.set(false);
         self.busy.set(false);
     }
+}
+
+#[test]
+fn daily_schedule_and_declined_offer() {
+    use std::time::{Duration, Instant};
+    let u = Updater::default();
+    let now = Instant::now();
+    assert!(u.due(now));
+    assert!(!u.due(now + Duration::from_secs(86399)));
+    assert!(u.due(now + Duration::from_secs(86400)));
+    let p = std::env::temp_dir().join(install::nonce().unwrap());
+    assert!(u.record(Some(p.clone()), "v1", true));
+    let u = Updater::default();
+    assert!(!u.record(Some(p.clone()), "v1", true));
+    assert!(u.record(Some(p.clone()), "v1", false));
+    assert!(u.record(Some(p.clone()), "v2", true));
+    std::fs::remove_file(p).unwrap();
 }

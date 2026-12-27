@@ -48,12 +48,12 @@ impl Handoff {
             Ok(Some(Self(OwnedHandle::from_raw_handle(handle))))
         }
     }
-    pub(crate) fn ready(self) -> bool {
+    pub(crate) fn ready(&self) -> bool {
         unsafe { SetEvent(self.0.as_raw_handle()) != 0 }
     }
 }
 
-fn nonce() -> Result<String> {
+pub(super) fn nonce() -> Result<String> {
     let mut bytes = [0u8; 16];
     if unsafe {
         BCryptGenRandom(
@@ -157,7 +157,7 @@ fn replace(
     result
 }
 
-fn start(mut cmd: Command, tag: &str, timeout: u32) -> Result<()> {
+pub(super) fn start(mut cmd: Command, tag: &str, timeout: u32) -> Result<()> {
     let id = nonce()?;
     let name = event_name(&id, tag);
     let event = unsafe {

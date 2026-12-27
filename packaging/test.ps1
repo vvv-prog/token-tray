@@ -46,6 +46,7 @@ try {
     $running = [Threading.Mutex]::new($false, "Local\$id")
     try { Invoke-TestSetup $setup -Reject } finally { $running.Dispose() }
     Invoke-TestSetup $setup "/DIR=`"$root\other`"" -Reject
+    Invoke-TestSetup $setup '/TTUPDATE=1' -Reject
     Write-Host 'PASS running instance and redirected destination rejected'
     New-Item -ItemType Directory "$root\app" | Out-Null
     Set-Content $exe 'portable'
@@ -75,7 +76,7 @@ try {
     if ($LASTEXITCODE -or !$version) { throw 'Missing package version' }
     Build-TestSetup $version
     Set-Content $exe 'old payload'
-    Invoke-TestSetup $setup
+    Invoke-TestSetup $setup '/TTUPDATE=1'
     Assert-Installed $version
     if ((Read-TestStartup) -ne "`"$exe`"" -or !(Test-Path $desktop)) { throw 'Upgrade lost opt-in' }
     Remove-ItemProperty $run TokenTray
@@ -135,7 +136,7 @@ try {
     Invoke-TestSetup $setup '/TASKS=desktop'
     $created = Get-FileHash -LiteralPath @($ownedMenu,$ownedDesktop)
     Build-TestSetup $version
-    Invoke-TestSetup $setup
+    Invoke-TestSetup $setup '/TTUPDATE=1'
     Invoke-TestSetup $setup
     foreach ($item in $created) {
         if ((Get-FileHash $item.Path).Hash -ne $item.Hash -or

@@ -3,18 +3,22 @@ use crate::winhttp;
 use serde_json::Value;
 use windows_sys::Win32::Security::Cryptography::{BCryptHash, BCRYPT_SHA256_ALG_HANDLE};
 
+pub(super) const SETUP: &str = "token-tray-setup-x64.exe";
+const SETUP_SUMS: &str = "SHA256SUMS-setup.txt";
 const EXE: &str = "token-tray.exe";
 const SUMS: &str = "SHA256SUMS.txt";
 
 #[derive(Debug)]
 pub(super) struct Release {
     pub tag: String,
+    pub installed: bool,
+    pub payload: String,
     base: String,
     size: usize,
     digest: String,
 }
 
-fn version(text: &str) -> Option<[u32; 3]> {
+pub(super) fn version(text: &str) -> Option<[u32; 3]> {
     let mut fields = text.split('.');
     let mut numbers = [0; 3];
     for n in &mut numbers {
@@ -80,15 +84,21 @@ const SOURCE: &str = match option_env!("TOKENTRAY_RELEASE_REPOSITORY") {
     None => env!("CARGO_PKG_REPOSITORY"),
 };
 
-pub(super) fn check() -> Result<Option<Release>> {
+pub(super) fn check(installed: bool, repair: bool) -> Result<Option<Release>> {
     let repo = repository(SOURCE)?;
     let data = get(&format!(
         "https://api.github.com/repos/{repo}/releases/latest"
     ))?;
-    parse(repo, env!("CARGO_PKG_VERSION"), &data)
+    parse(repo, env!("CARGO_PKG_VERSION"), &data, installed, repair)
 }
 
-fn parse(repo: &str, current: &str, bytes: &[u8]) -> Result<Option<Release>> {
+fn parse(
+    repo: &str,
+    current: &str,
+    bytes: &[u8],
+    installed: bool,
+    repair: bool,
+) -> Result<Option<Release>> {
     let v: Value = serde_json::from_slice(bytes).map_err(|_| Error::Invalid)?;
     if v["draft"] != false || v["prerelease"] != false {
         return Err(Error::Invalid);
@@ -98,7 +108,8 @@ fn parse(repo: &str, current: &str, bytes: &[u8]) -> Result<Option<Release>> {
         .strip_prefix('v')
         .and_then(version)
         .ok_or(Error::Invalid)?;
-    if next <= version(current).ok_or(Error::Config)? {
+    let local = version(current).ok_or(Error::Config)?;
+    if next < local || (next == local && !(installed && repair)) {
         return Ok(None);
     }
     let base = format!("https://github.com/{repo}/releases/download/{tag}");
@@ -116,22 +127,29 @@ fn parse(repo: &str, current: &str, bytes: &[u8]) -> Result<Option<Release>> {
             && origin.eq_ignore_ascii_case(&format!("https://github.com/{repo}")))
         .then_some(first)
     };
-    let exe = asset(EXE).ok_or(Error::Invalid)?;
-    asset(SUMS).ok_or(Error::Invalid)?;
+    let digest_of = |asset: &Value| {
+        asset["digest"]
+            .as_str()
+            .and_then(|d| d.strip_prefix("sha256:"))
+            .filter(|d| d.len() == 64 && d.bytes().all(|x| x.is_ascii_hexdigit()))
+            .map(str::to_ascii_lowercase)
+            .ok_or(Error::Invalid)
+    };
+    let payload = digest_of(asset(EXE).ok_or(Error::Invalid)?)?;
+    let exe = asset(if installed { SETUP } else { EXE }).ok_or(Error::Invalid)?;
+    asset(if installed { SETUP_SUMS } else { SUMS }).ok_or(Error::Invalid)?;
     let size = exe["size"]
         .as_u64()
         .filter(|s| (1..=4 * 1024 * 1024).contains(s))
         .ok_or(Error::Invalid)? as usize;
-    let digest = exe["digest"]
-        .as_str()
-        .and_then(|d| d.strip_prefix("sha256:"))
-        .filter(|d| d.len() == 64 && d.bytes().all(|x| x.is_ascii_hexdigit()))
-        .ok_or(Error::Invalid)?;
+    let digest = digest_of(exe)?;
     Ok(Some(Release {
         tag: tag.to_owned(),
         base,
         size,
-        digest: digest.to_ascii_lowercase(),
+        digest,
+        installed,
+        payload,
     }))
 }
 
@@ -166,18 +184,23 @@ impl Release {
     }
 
     fn fetch(&self, mut read: impl FnMut(&str) -> Result<Vec<u8>>) -> Result<Vec<u8>> {
-        let sums = read(&format!("{}/{SUMS}", self.base))?;
+        let (name, manifest) = if self.installed {
+            (SETUP, SETUP_SUMS)
+        } else {
+            (EXE, SUMS)
+        };
+        let sums = read(&format!("{}/{manifest}", self.base))?;
         let text = std::str::from_utf8(&sums).map_err(|_| Error::Hash)?;
         let mut fields = text.split_ascii_whitespace();
         if !fields
             .next()
             .is_some_and(|h| h.eq_ignore_ascii_case(&self.digest))
-            || fields.next() != Some(EXE)
+            || fields.next() != Some(name)
             || fields.next().is_some()
         {
             return Err(Error::Hash);
         }
-        let data = read(&format!("{}/{EXE}", self.base))?;
+        let data = read(&format!("{}/{name}", self.base))?;
         self.verify(&data)?;
         Ok(data)
     }
@@ -198,7 +221,7 @@ mod tests {
         assert!(repository("").is_err());
         assert!(repository("https://github.com/OWNER/REPO").is_err());
         if SOURCE.is_empty() {
-            assert!(matches!(check(), Err(Error::Config)));
+            assert!(matches!(check(false, false), Err(Error::Config)));
         }
         assert!(repository("https://github.com/a/b/../c").is_err());
         assert_eq!(repository("https://github.com/a/b/").unwrap(), "a/b");
@@ -228,19 +251,54 @@ mod tests {
         let base = "https://github.com/demo/app/releases/download/v1.2.3";
         v["assets"][0]["browser_download_url"] = format!("{base}/{EXE}").into();
         v["assets"][1]["browser_download_url"] = format!("{base}/{SUMS}").into();
-        // The setup asset can precede the portable executable and must never be run.
+        // Asset order must never switch the selected distribution.
         let mut setup = v["assets"][0].clone();
         setup["name"] = "token-tray-setup-x64.exe".into();
         setup["browser_download_url"] = format!("{base}/token-tray-setup-x64.exe").into();
         let mut both = v.clone();
         both["assets"].as_array_mut().unwrap().insert(0, setup);
-        let check = |v: &Value, cur: &str| parse("demo/app", cur, v.to_string().as_bytes());
+        let installed =
+            |v: &Value, repair| parse("demo/app", "1.2.3", v.to_string().as_bytes(), true, repair);
+        assert!(installed(&both, true).is_err());
+        let mut full = both.clone();
+        full["assets"].as_array_mut().unwrap().push(serde_json::json!({"name":SETUP_SUMS,"state":"uploaded","browser_download_url":format!("{base}/{SETUP_SUMS}")}));
+        assert!(installed(&full, false).unwrap().is_none());
+        let repair = installed(&full, true).unwrap().unwrap();
+        assert!(matches!(
+            repair.fetch(|_| Err(Error::Network)),
+            Err(Error::Network)
+        ));
+        assert!(repair
+            .fetch(|_| Ok(format!("{hash}  {EXE}").into_bytes()))
+            .is_err());
+        assert!(repair
+            .fetch(|url| Ok(if url.ends_with(SETUP_SUMS) {
+                format!("{hash}  {SETUP}").into_bytes()
+            } else {
+                b"bad".to_vec()
+            }))
+            .is_err());
+        assert!(repair
+            .fetch(|url| Ok(if url.ends_with(SETUP_SUMS) {
+                format!("{hash}  {SETUP}").into_bytes()
+            } else {
+                assert!(url.ends_with(SETUP));
+                b"abc".to_vec()
+            }))
+            .is_ok());
+        full["assets"][0]["browser_download_url"] =
+            format!("https://github.com/demo/app/releases/download/v1.2.2/{SETUP}").into();
+        assert!(installed(&full, true).is_err());
+        let check =
+            |v: &Value, cur: &str| parse("demo/app", cur, v.to_string().as_bytes(), false, false);
         for cur in ["1.2.3", "2.0.0"] {
             assert!(check(&v, cur).unwrap().is_none());
         }
-        assert!(parse("Demo/App", "1.2.2", v.to_string().as_bytes())
-            .unwrap()
-            .is_some());
+        assert!(
+            parse("Demo/App", "1.2.2", v.to_string().as_bytes(), false, false)
+                .unwrap()
+                .is_some()
+        );
         let r = check(&both, "1.2.2").unwrap().unwrap();
         both["assets"].as_array_mut().unwrap().remove(1);
         assert!(check(&both, "1.2.2").is_err());

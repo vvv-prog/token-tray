@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Track AI coding quotas, reset times and CLI updates in the Windows system tray or Mac menu bar.</strong><br>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.3"><img alt="Windows v0.2.3" src="https://img.shields.io/badge/Windows-v0.2.3-2563a0?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4"><img alt="Windows v0.2.4" src="https://img.shields.io/badge/Windows-v0.2.4-2563a0?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4"><img alt="macOS v0.4.4 Preview" src="https://img.shields.io/badge/macOS-v0.4.4%20Preview-566c7f?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/vvv-prog/token-tray/total?style=flat-square&amp;color=2da44e&amp;cacheSeconds=300"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
@@ -14,8 +14,8 @@
 
 | Platform | Current version | Download | Coverage |
 |---|---|---|---|
-| Windows x64 · Installer (recommended for most users) | [v0.2.3 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.3) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 quota providers, 14 CLIs |
-| Windows x64 · Portable | [v0.2.3 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.3) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 quota providers, 14 CLIs |
+| Windows x64 · Installer (recommended for most users) | [v0.2.4 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 quota providers, 14 CLIs |
+| Windows x64 · Portable | [v0.2.4 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 quota providers, 14 CLIs |
 | macOS · Apple Silicon | [v0.4.4 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/TokenTray-0.4.4-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/SHA256SUMS.txt) | 3 quota providers, 15 command names |
 
 **Installer** — Launch TokenTray from the Start menu. You can delete the installer after setup. **Portable** — Run the downloaded EXE directly and keep it in a fixed location. Startup is off by default. Opt in during setup or right-click the tray icon and choose **Launch at startup**.
@@ -69,9 +69,9 @@ The setup, themes, providers and updater described below apply to Windows. For m
   <sub>Two tabs in one tray app · Sample data at 150% scaling</sub>
 </p>
 
-**New in v0.2.3** · [Ten interface languages](#windows-languages) for the app, installer and uninstaller. Right-click the tray icon and choose **Language** to switch or follow Windows.
+**New in v0.2.4** · TokenTray checks for stable Windows releases at startup and every 24 hours while running. [How updates work](#tokentray-updates-and-rollback) · [Ten languages](#windows-languages)
 
-Already using TokenTray? Right-click the tray icon and choose **Check for updates** to upgrade to [v0.2.3](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.3). Your quota settings carry over. Daily CLI updates are off by default.
+**Upgrading from v0.2.3 or earlier?** Quit the installed app and run the [latest installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) once. Alternatively, right-click **Check for updates**. Older updaters replace only the EXE. Installed copies ask once more after restart to update the uninstaller and Windows registration. Portable copies need only the first confirmation.
 
 ### Why TokenTray?
 
@@ -115,7 +115,7 @@ The installer and portable app support English, Simplified and Traditional Chine
 
 Taiwan, Hong Kong and Macao default to Traditional Chinese. Mainland China and Singapore use Simplified Chinese. Portuguese uses Brazilian Portuguese. Unsupported languages fall back to English.
 
-Setup and uninstall each read the current display language independently. Their language selectors affect only that operation. Silent operations skip the selector. Run the new installer to replace an older uninstaller. Updating the app alone leaves it unchanged.
+Setup and uninstall each read the current display language independently. Their language selectors affect only that operation. Silent operations skip the selector.
 
 ### CLI manager
 
@@ -223,12 +223,16 @@ Please follow the [security policy](SECURITY.md#reporting-a-vulnerability) to re
 
 ### TokenTray updates and rollback
 
-Right-click **Check for updates**. If a newer stable release is available, confirm once to download, verify, replace the executable in place and restart. The Windows app checks for its own updates only on request.
+TokenTray checks GitHub Latest on launch and about every 24 hours, independently of CLI updates. Background errors are silent. Each copy remembers the last version offered under `%LOCALAPPDATA%\TokenTray`. Declining skips further automatic prompts for that version. Right-click **Check for updates** to retry, including a deferred installer migration. Downloads start only after confirmation.
 
-Both editions update using only `token-tray.exe` and `SHA256SUMS.txt`. To upgrade an installation manually, quit and run the newer installer. Settings and startup choices are preserved. Compare `Get-FileHash .\token-tray-setup-x64.exe -Algorithm SHA256` with `SHA256SUMS-setup.txt`. To uninstall, quit and use Windows Settings → Apps → Installed apps. User settings, update backups and other copies remain.
+**Installed** · The running path, current-user uninstall record and uninstall files must agree. If ownership is unclear, updates stop. TokenTray verifies `token-tray-setup-x64.exe` against `SHA256SUMS-setup.txt` and the GitHub size and SHA-256 digest for the same release. A helper waits for exit, backs up the app, uninstall files and registration under `%LOCALAPPDATA%\TokenTray-update-*`, then runs setup silently. It verifies the installed EXE against the release digest, checks registration and uninstall data, and waits for the new tray to start. Settings, startup and shortcuts are preserved.
+
+If installation, verification or startup fails, the helper attempts to restore the files and registration. Keep the folder shown on failure. Quit all copies, resolve locks and rerun the official full installer. Replacing the EXE alone cannot repair an installation. Compare `Get-FileHash .\token-tray-setup-x64.exe -Algorithm SHA256` with `SHA256SUMS-setup.txt`. To uninstall, quit and use Windows Settings → Apps → Installed apps. User settings, update backups and other copies remain.
+
+**Portable** · Only `token-tray.exe` and `SHA256SUMS.txt` are downloaded. The verified EXE replaces the running copy in place.
 
 <details>
-<summary>Verification, automatic rollback and backups</summary>
+<summary>Portable verification, rollback and backups</summary>
 
 - TokenTray checks the asset size, GitHub’s SHA-256 digest and `SHA256SUMS.txt`, then verifies the file on disk before launch. Missing or mismatched checksums stop installation.
 - The old process waits for the new tray icon and popup to initialize. It attempts rollback if launch fails, readiness takes longer than 12 seconds or the new process exits within 600 ms of signaling readiness. Follow the backup prompt if restoration is blocked. Later failures require manual rollback.
@@ -239,10 +243,10 @@ Both editions update using only `token-tray.exe` and `SHA256SUMS.txt`. To upgrad
 </details>
 
 <details>
-<summary>Manual update</summary>
+<summary>Manual portable update</summary>
 
 1. Download the new `token-tray.exe` and `SHA256SUMS.txt` from this repository’s **Releases** into a temporary folder. Run `Get-FileHash .\token-tray.exe -Algorithm SHA256` there and compare the hash with the checksum. Stop if they differ.
-2. Select `Quit` and wait for TokenTray to exit. Rename the installed file to `token-tray.previous.exe` and put the new `token-tray.exe` in its original location.
+2. Select `Quit` and wait for TokenTray to exit. Rename the portable file to `token-tray.previous.exe` and put the new `token-tray.exe` in its original location.
 3. Start the new version and check the menu version and your settings. Keeping the same path preserves startup behavior. Before moving a portable copy, disable startup at the original location. Enable it again after moving.
 
 Settings live outside the program folder. No credentials need to be copied. To roll back, quit the new version and restore the backup under the original filename. If the release notes mention a settings migration, back up `%APPDATA%\token-tray\config.json` before upgrading if it exists.
