@@ -47,11 +47,7 @@ pub struct Updater {
 }
 
 fn tr<'a>(lang: Lang, zh: &'a str, en: &'a str) -> &'a str {
-    if lang == Lang::Zh {
-        zh
-    } else {
-        en
-    }
+    lang.pair(zh, en)
 }
 
 fn message(hwnd: HWND, text: &str, style: u32) -> i32 {

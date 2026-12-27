@@ -1,0 +1,139 @@
+name: Desktop CI
+on:
+  push:
+    branches: ['**']
+    tags: ['macos-v[0-9]*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+      - name: Verify, build and exercise isolated installers
+        env:
+          RUSTUP_TOOLCHAIN: stable-x86_64-pc-windows-gnu
+          TOKENTRAY_RELEASE_REPOSITORY: https://github.com/vvv-prog/token-tray
+        run: |
+          $env:CARGO_ENCODED_RUSTFLAGS = @('-D','warnings',"--remap-path-prefix=$env:USERPROFILE=/user","--remap-path-prefix=$env:GITHUB_WORKSPACE=/src") -join [char]31
+          python .github/check-languages.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo fetch --locked --target x86_64-pc-windows-gnu
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./.github/notices.ps1
+          cargo check --offline --locked --all-targets
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --offline --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo build --release --offline --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./packaging/package.ps1
+          ./.github/verify-release.ps1
+          ./packaging/test.ps1
+          ./packaging/test-languages.ps1
+          New-Item -ItemType Directory target/windows-ci
+          Copy-Item LICENSE,THIRD-PARTY-NOTICES.txt,target/release/token-tray.exe,target/release/token-tray-setup-x64.exe,target/release/SHA256SUMS*.txt target/windows-ci
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: windows-x64
+          path: target/windows-ci/
+          if-no-files-found: error
+          retention-days: 14
+
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: macos
+        shell: bash
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Verify Apple Silicon, localization and locked crate
+        run: |
+          test "$(uname -m)" = arm64
+          python3 ../.github/check-languages.py
+          sh -n build.sh
+          sh -n background.sh
+          cargo fetch --locked
+          cargo check --locked --offline --all-targets
+          cargo test --locked --offline
+      - name: Test AppKit and verify ad hoc signed archive
+        run: |
+          version=$(plutil -extract CFBundleShortVersionString raw Info.plist)
+          test "$version" = "$(cargo metadata --no-deps --locked --format-version 1 | jq -r '.packages[0].version')"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^macos-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            test "$GITHUB_REF_NAME" = "macos-v$version"
+          fi
+          sh build.sh
+          app=dist/TokenTray.app
+          exe="$app/Contents/MacOS/TokenTray"
+          test "$(lipo -archs "$exe")" = arm64
+          "$exe" --smoke --test-language-switch
+          mkdir artifacts
+          zip="TokenTray-$version-macos-arm64.zip"
+          (cd dist && COPYFILE_DISABLE=1 /usr/bin/zip -Xqr "../artifacts/$zip" TokenTray.app)
+          TOKENTRAY_TEST_ARCHIVE="$PWD/artifacts/$zip" cargo test --locked --offline packaged_update -- --ignored
+          ditto -x -k "artifacts/$zip" unpacked
+          test -x unpacked/TokenTray.app/Contents/MacOS/TokenTray
+          codesign --verify --strict --verbose unpacked/TokenTray.app
+          for file in LICENSE THIRD-PARTY-NOTICES.txt; do
+            cmp "$file" "unpacked/TokenTray.app/Contents/Resources/$file"
+            cp "$file" artifacts/
+          done
+          cd artifacts
+          shasum -a 256 "$zip" > SHA256SUMS.txt
+          shasum -a 256 -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: macos-arm64
+          path: macos/artifacts/
+          if-no-files-found: error
+          retention-days: 14
+
+  mac-draft:
+    if: github.event_name == 'push' && github.repository == 'vvv-prog/token-tray' && startsWith(github.ref, 'refs/tags/macos-v')
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: macos-arm64
+          path: artifacts
+      - name: Draft a macOS prerelease for a tagged main commit
+        working-directory: artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^macos-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          status=$(gh api "repos/$GH_REPO/compare/$GITHUB_SHA...main" --jq .status)
+          [[ "$status" == identical || "$status" == ahead ]]
+          zip="TokenTray-${GITHUB_REF_NAME#macos-v}-macos-arm64.zip"
+          test "$(sha256sum "$zip")" = "$(cat SHA256SUMS.txt)"
+          files=("$zip" SHA256SUMS.txt LICENSE THIRD-PARTY-NOTICES.txt)
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease --latest=false --generate-notes "${files[@]}"
+          draft=$(gh api "repos/$GH_REPO/releases?per_page=100" | jq -e --arg tag "$GITHUB_REF_NAME" '.[] | select(.tag_name==$tag and .draft and .prerelease)')
+          jq -e '.assets|length==4' <<< "$draft"
+          for file in "${files[@]}"; do
+            hash=$(sha256sum "$file" | cut -d' ' -f1)
+            jq -e --arg file "$file" --arg hash "sha256:$hash" '.assets[] | select(.name==$file and .state=="uploaded" and .digest==$hash)' <<< "$draft" >/dev/null
+          done

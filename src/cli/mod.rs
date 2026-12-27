@@ -390,7 +390,6 @@ impl Manager {
         }
     }
     pub fn handle(&self, action: Action, lang: Lang) -> bool {
-        let zh = lang == Lang::Zh;
         if action == Action::Finish {
             let Some(result) = self
                 .pending
@@ -423,16 +422,15 @@ impl Manager {
                 if !p.daily {
                     if standalone() {
                         self.prompt(
-                            if zh {
-                                "请先退出独立的 AI CLI Manager，避免重复更新。"
-                            } else {
-                                "Quit AI CLI Manager first to avoid duplicate updates."
-                            },
+                            lang.pair(
+                                "请先退出独立的 AI CLI Manager，避免重复更新。",
+                                "Quit AI CLI Manager first to avoid duplicate updates.",
+                            ),
                             false,
                         );
                         return false;
                     }
-                    if !self.prompt(if zh{"每天检查并自动更新已安装的内置 CLI？不会安装新工具。"}else{"Check and update installed built-in CLIs daily? No new tools will be installed."},true){return false}
+                    if !self.prompt(lang.pair("每天检查并自动更新已安装的内置 CLI？不会安装新工具。","Check and update installed built-in CLIs daily? No new tools will be installed."),true){return false}
                 }
                 if save(!p.daily, self.last.get()) {
                     self.panel.borrow_mut().daily = !p.daily;
@@ -458,11 +456,8 @@ impl Manager {
                 if let Some(cmd) = plan(t) {
                     batch.push((t.clone(), cmd));
                 } else {
-                    let head = if zh {
-                        "请通过原安装渠道管理"
-                    } else {
-                        "Manage via the original installer"
-                    };
+                    let head =
+                        lang.pair("请通过原安装渠道管理", "Manage via the original installer");
                     self.prompt(
                         &format!("{head}\n\n{}\n{}", t.definition.name, t.definition.homepage),
                         false,
@@ -474,11 +469,10 @@ impl Manager {
                 batch = jobs(&p.tools, false);
                 if batch.is_empty() {
                     self.prompt(
-                        if zh {
-                            "请先检查版本。当前没有可自动更新的工具。"
-                        } else {
-                            "No automatic updates available. Check versions first."
-                        },
+                        lang.pair(
+                            "请先检查版本。当前没有可自动更新的工具。",
+                            "No automatic updates available. Check versions first.",
+                        ),
                         false,
                     );
                     return false;
@@ -488,15 +482,15 @@ impl Manager {
         }
         if !batch.is_empty() && !silent_update(action, &batch) {
             let title = if batch.len() == 1 && manual_native(&batch[0].0) {
-                if zh {
-                    "无法查询最新版本。要运行此工具自带的更新命令吗？"
-                } else {
-                    "Latest version unknown. Run the tool’s own updater?"
-                }
-            } else if zh {
-                "确认执行以下 CLI 安装或更新命令？"
+                lang.pair(
+                    "无法查询最新版本。要运行此工具自带的更新命令吗？",
+                    "Latest version unknown. Run the tool’s own updater?",
+                )
             } else {
-                "Run these CLI installation or update commands?"
+                lang.pair(
+                    "确认执行以下 CLI 安装或更新命令？",
+                    "Run these CLI installation or update commands?",
+                )
             };
             let cmds = batch
                 .iter()

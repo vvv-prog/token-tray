@@ -79,7 +79,7 @@ impl ProviderSnapshot {
     }
 
     pub fn display_name(&self, lang: Lang) -> &'static str {
-        if self.id == "glm" && lang == Lang::En {
+        if self.id == "glm" && lang != Lang::Zh {
             "GLM (Z.ai)"
         } else {
             self.name
@@ -230,7 +230,7 @@ pub fn fmt_reset_lang(resets_at_ms: Option<u64>, lang: Lang) -> String {
     if ts <= now {
         return match lang {
             Lang::Zh => "即将重置".to_string(),
-            Lang::En => "Resetting soon".to_string(),
+            _ => lang.t("Resetting soon").to_string(),
         };
     }
     let diff_mins = (ts - now).div_ceil(60_000);
@@ -256,24 +256,25 @@ pub fn fmt_reset_lang(resets_at_ms: Option<u64>, lang: Lang) -> String {
                 }
             }
         }
-        Lang::En => {
+        _ => {
+            let reset = lang.t("Resets in");
             if diff_mins < 60 {
-                format!("Resets in {}m", diff_mins.max(1))
+                format!("{reset} {}m", diff_mins.max(1))
             } else if diff_mins < 24 * 60 {
                 let h = diff_mins / 60;
                 let m = diff_mins % 60;
                 if m == 0 {
-                    format!("Resets in {}h", h)
+                    format!("{reset} {}h", h)
                 } else {
-                    format!("Resets in {}h {}m", h, m)
+                    format!("{reset} {}h {}m", h, m)
                 }
             } else {
                 let d = diff_mins / (24 * 60);
                 let h = (diff_mins % (24 * 60)) / 60;
                 if h == 0 {
-                    format!("Resets in {}d", d)
+                    format!("{reset} {}d", d)
                 } else {
-                    format!("Resets in {}d {}h", d, h)
+                    format!("{reset} {}d {}h", d, h)
                 }
             }
         }
@@ -288,7 +289,7 @@ pub fn localize_label(label: &str, lang: Lang, mode: QuotaMode) -> String {
     if mode == QuotaMode::Used {
         match (label, lang) {
             ("上下文剩余", Lang::Zh) => return "已用上下文".into(),
-            ("剩余积分", Lang::En) => return "Credits left".into(),
+            ("剩余积分", _) if lang != Lang::Zh => return lang.t("Credits left").into(),
             _ => {}
         }
     }
@@ -296,22 +297,23 @@ pub fn localize_label(label: &str, lang: Lang, mode: QuotaMode) -> String {
         return label.to_string();
     }
     match label {
-        "自带模型 · 5h" => "Built-in · 5h".into(),
-        "自带模型 · 周" => "Built-in · Weekly".into(),
-        "自带模型" => "Built-in".into(),
-        "第三方模型 · 5h" => "Third-party · 5h".into(),
-        "第三方模型 · 周" => "Third-party · Weekly".into(),
-        "第三方模型" => "Third-party".into(),
-        "5h 额度" => "5-Hour".into(),
-        "周额度" => "Weekly".into(),
-        "当前额度" => "Current".into(),
-        "套餐额度" => "Plan".into(),
-        "API 额度" => "API".into(),
-        "高级请求" => "Premium".into(),
-        "聊天额度" => "Chat".into(),
-        "补全额度" => "Completions".into(),
-        "剩余积分" => "Credits".into(),
-        "上下文剩余" => "Context".into(),
+        "自带模型 · 5h" => lang.t("Built-in · 5h").into(),
+        "自带模型 · 周" => lang.t("Built-in · Weekly").into(),
+        "自带模型" => lang.t("Built-in").into(),
+        "第三方模型 · 5h" => lang.t("Third-party · 5h").into(),
+        "第三方模型 · 周" => lang.t("Third-party · Weekly").into(),
+        "第三方模型" => lang.t("Third-party").into(),
+        "5h 额度" if lang == Lang::En => "5-Hour".into(),
+        "5h 额度" => lang.t("5 hours").into(),
+        "周额度" => lang.t("Weekly").into(),
+        "当前额度" => lang.t("Current").into(),
+        "套餐额度" => lang.t("Plan").into(),
+        "API 额度" => lang.t("API").into(),
+        "高级请求" => lang.t("Premium").into(),
+        "聊天额度" => lang.t("Chat").into(),
+        "补全额度" => lang.t("Completions").into(),
+        "剩余积分" => lang.t("Credits").into(),
+        "上下文剩余" => lang.t("Context").into(),
         other => other.to_string(),
     }
 }
@@ -321,7 +323,7 @@ pub fn localize_secondary(label: &str, lang: Lang) -> String {
         return label.to_string();
     }
     match label {
-        "周" => "Weekly ".into(),
+        "周" => lang.t("Weekly").into(),
         other => other.to_string(),
     }
 }
@@ -331,10 +333,10 @@ pub fn localize_value_text(val: &str, lang: Lang) -> String {
         return val.to_string();
     }
     if val == "无限" {
-        return "Unlimited".into();
+        return lang.t("Unlimited").into();
     }
     if let Some(num) = val.strip_suffix(" 积分") {
-        return format!("{num} credits");
+        return format!("{num} {}", lang.t("credits"));
     }
     val.to_string()
 }
@@ -344,23 +346,23 @@ pub fn localize_note(note: &str, lang: Lang) -> String {
         return note.to_string();
     }
     match note {
-        "实时" => "Live".into(),
-        "本地桥接" => "Local".into(),
-        "本地" => "Local".into(),
-        "本地日志" => "Local log".into(),
-        "本地日志 (需重新登录)" => "Cached · Sign in".into(),
-        "限流等待中" => "Rate limited".into(),
-        "使用上次缓存" => "Cached".into(),
-        "未获取到额度" => "Unavailable".into(),
-        "请打开 Codex 刷新登录" => "Sign in to Codex".into(),
-        "请在 Cursor 中登录" => "Sign in to Cursor".into(),
-        "登录已过期" => "Session expired".into(),
-        "请运行 grok login" => "Run grok login".into(),
-        "请在 Claude Code 中登录" => "Sign in to Claude Code".into(),
-        "请登录 GitHub Copilot" => "Sign in to Copilot".into(),
-        "未配置 GLM 密钥" => "API key required".into(),
-        "未找到数据库" => "Database not found".into(),
-        "暂无会话" => "No sessions yet".into(),
+        "实时" => lang.t("Live").into(),
+        "本地桥接" => lang.t("Local").into(),
+        "本地" => lang.t("Local").into(),
+        "本地日志" => lang.t("Local log").into(),
+        "本地日志 (需重新登录)" => lang.t("Cached · Sign in").into(),
+        "限流等待中" => lang.t("Rate limited").into(),
+        "使用上次缓存" => lang.t("Cached").into(),
+        "未获取到额度" => lang.t("Unavailable").into(),
+        "请打开 Codex 刷新登录" => lang.t("Sign in to Codex").into(),
+        "请在 Cursor 中登录" => lang.t("Sign in to Cursor").into(),
+        "登录已过期" => lang.t("Session expired").into(),
+        "请运行 grok login" => lang.t("Run grok login").into(),
+        "请在 Claude Code 中登录" => lang.t("Sign in to Claude Code").into(),
+        "请登录 GitHub Copilot" => lang.t("Sign in to Copilot").into(),
+        "未配置 GLM 密钥" => lang.t("API key required").into(),
+        "未找到数据库" => lang.t("Database not found").into(),
+        "暂无会话" => lang.t("No sessions yet").into(),
         other => other.to_string(),
     }
 }
@@ -447,7 +449,7 @@ pub fn build_tooltip(snapshots: &[ProviderSnapshot], lang: Lang, mode: QuotaMode
     if snapshots.is_empty() {
         return match lang {
             Lang::Zh => "Token 额度监控 — 暂无可用供应商".to_string(),
-            Lang::En => "Token Quota — No active providers".to_string(),
+            _ => lang.t("Token Quota — No active providers").to_string(),
         };
     }
     let mut parts = Vec::new();
@@ -461,9 +463,9 @@ pub fn build_tooltip(snapshots: &[ProviderSnapshot], lang: Lang, mode: QuotaMode
         if let Some(warning) = snap.warning(lang, mode) {
             let low = match (mode, lang) {
                 (QuotaMode::Used, Lang::Zh) => "用量高",
-                (QuotaMode::Used, Lang::En) => "High usage",
+                (QuotaMode::Used, _) => lang.t("High usage"),
                 (_, Lang::Zh) => "额度低",
-                (_, Lang::En) => "Low",
+                (_, _) => lang.t("Low"),
             };
             parts.push(format!("{low} · {warning}"));
         }
@@ -472,11 +474,11 @@ pub fn build_tooltip(snapshots: &[ProviderSnapshot], lang: Lang, mode: QuotaMode
         if s.lines.is_empty() {
             let tag = match (s.status.clone(), lang) {
                 (ProviderStatus::NeedsAuth, Lang::Zh) => "需登录",
-                (ProviderStatus::NeedsAuth, Lang::En) => "Sign in required",
+                (ProviderStatus::NeedsAuth, _) => lang.t("Sign in required"),
                 (ProviderStatus::Error, Lang::Zh) => "获取失败",
-                (ProviderStatus::Error, Lang::En) => "Unavailable",
+                (ProviderStatus::Error, _) => lang.t("Unavailable"),
                 (_, Lang::Zh) => "无数据",
-                (_, Lang::En) => "No data",
+                (_, _) => lang.t("No data"),
             };
             parts.push(format!("{}: {}", s.display_name(lang), tag));
             continue;
@@ -485,6 +487,9 @@ pub fn build_tooltip(snapshots: &[ProviderSnapshot], lang: Lang, mode: QuotaMode
             // Line 1: built-in, Line 2: 3rd-party
             let l0 = &s.lines[0];
             let l1 = &s.lines[1];
+            let builtin = lang.t("Built-in");
+            let third = lang.t("3rd-party");
+            let week = lang.t("Wk");
             let (s0, s1) = match lang {
                 Lang::Zh => (
                     match l0.secondary_remaining_pct {
@@ -508,24 +513,24 @@ pub fn build_tooltip(snapshots: &[ProviderSnapshot], lang: Lang, mode: QuotaMode
                         None => format!("三方 {}", mode.format_pct(l1.remaining_pct)),
                     },
                 ),
-                Lang::En => (
+                _ => (
                     match l0.secondary_remaining_pct {
                         Some(w) => {
                             format!(
-                                "Built-in {} (Wk {})",
+                                "{builtin} {} ({week} {})",
                                 mode.format_pct(l0.remaining_pct),
                                 mode.format_pct(w)
                             )
                         }
-                        None => format!("Built-in {}", mode.format_pct(l0.remaining_pct)),
+                        None => format!("{builtin} {}", mode.format_pct(l0.remaining_pct)),
                     },
                     match l1.secondary_remaining_pct {
                         Some(w) => format!(
-                            "3rd-party {} (Wk {})",
+                            "{third} {} ({week} {})",
                             mode.format_pct(l1.remaining_pct),
                             mode.format_pct(w)
                         ),
-                        None => format!("3rd-party {}", mode.format_pct(l1.remaining_pct)),
+                        None => format!("{third} {}", mode.format_pct(l1.remaining_pct)),
                     },
                 ),
             };
@@ -544,10 +549,11 @@ pub fn build_tooltip(snapshots: &[ProviderSnapshot], lang: Lang, mode: QuotaMode
                             mode.format_pct(w)
                         )
                     }
-                    (Some(w), Lang::En) => format!(
-                        "{} {} (Wk {})",
+                    (Some(w), _) => format!(
+                        "{} {} ({} {})",
                         s.display_name(lang),
                         mode.format_pct(l.remaining_pct),
+                        lang.t("Wk"),
                         mode.format_pct(w)
                     ),
                     (None, _) => format!(

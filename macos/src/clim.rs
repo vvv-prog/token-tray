@@ -116,7 +116,7 @@ fn output(m: &Manager, args: &[String]) -> i32 {
                 text("name"),
                 text("local"),
                 text("latest"),
-                text("policy"),
+                crate::lang::text(text("policy")),
                 crate::lang::text(text("detail")),
                 r["active"]
                     .as_str()
@@ -293,13 +293,11 @@ pub fn scheduled(force: bool) -> i32 {
                 "-e",
                 "on run args",
                 "-e",
-                crate::lang::pair(
-                    r#"display notification (item 1 of args) with title "TokenTray · CLI 更新""#,
-                    r#"display notification (item 1 of args) with title "TokenTray · CLI updates""#,
-                ),
+                r#"display notification (item 1 of args) with title (item 2 of args)"#,
                 "-e",
                 "end run",
                 &crate::lang::text(&message),
+                &format!("TokenTray · {}", crate::lang::pair("CLI 更新", "Update")),
             ])
             .status();
     }
@@ -389,7 +387,7 @@ pub fn entry() -> Option<i32> {
             0
         }
         _ => {
-            println!("clim list|check [--all] [--json] [--save]\nclim update [NAME ...|--auto|--all]  (only verified updates)\nclim config | policy NAME auto|notify|manual | pin NAME [VERSION] | unpin NAME\nclim ignore|unignore NAME | hide-uninstalled on|off | prune | history");
+            println!("clim list|check [--all] [--json] [--save]\nclim update [NAME ...|--auto|--all]  ({})\nclim config | policy NAME auto|notify|manual | pin NAME [VERSION] | unpin NAME\nclim ignore|unignore NAME | hide-uninstalled on|off | prune | history", crate::lang::pair("仅限已核实的更新","Verified updates only"));
             if matches!(cmd, "help" | "-h" | "--help") {
                 0
             } else {

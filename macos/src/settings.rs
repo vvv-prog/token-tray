@@ -156,7 +156,13 @@ fn local_version(name: &str) -> Option<String> {
 fn prune_store(dir: &Path, exe: &Path) -> io::Result<()> {
     let active = exe.canonicalize()?;
     if dir.canonicalize()? != dir || active.parent() != Some(dir) || !active.is_file() {
-        println!("prune skipped: unmanaged Claude installation");
+        println!(
+            "{}",
+            crate::lang::pair(
+                "非托管 Claude 安装，已跳过清理",
+                "Unmanaged Claude installation. Prune skipped."
+            )
+        );
         return Ok(());
     }
     let Some(current) = active.file_name().and_then(|v| v.to_str()).and_then(parts) else {
@@ -190,7 +196,11 @@ fn prune_store(dir: &Path, exe: &Path) -> io::Result<()> {
             continue;
         }
         fs::remove_file(&path)?;
-        println!("removed old Claude version {}", path.display());
+        println!(
+            "{} {}",
+            crate::lang::pair("已移除旧版 Claude", "Removed old Claude version"),
+            path.display()
+        );
     }
     Ok(())
 }
@@ -218,7 +228,11 @@ fn run(dir: &Path, args: &[String]) -> io::Result<()> {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match args.as_slice() {
         ["config"] => {
-            println!("config file: {}", file.display());
+            println!(
+                "{}: {}",
+                crate::lang::pair("配置文件", "Config file"),
+                file.display()
+            );
             println!(
                 "hide_uninstalled: {}",
                 if cfg["hide_uninstalled"].as_bool().unwrap_or(true) {
@@ -243,13 +257,13 @@ fn run(dir: &Path, args: &[String]) -> io::Result<()> {
                     .unwrap_or("auto");
                 let mut flags = Vec::new();
                 if let Some(v) = s["pin"].as_str() {
-                    flags.push(format!("pinned to {v}"))
+                    flags.push(format!("{} {v}", crate::lang::pair("锁定", "Pinned")))
                 }
                 if s["ignore"] == true {
-                    flags.push("ignored".into())
+                    flags.push(crate::lang::pair("已忽略", "Ignored by policy").into())
                 }
                 if custom(n) {
-                    flags.push("custom".into())
+                    flags.push(crate::lang::pair("自定义", "Custom").into())
                 }
                 println!("  {n:<14} policy={policy:<7} {}", flags.join(", "));
             }
@@ -321,7 +335,7 @@ pub fn command(args: &[String]) -> Option<i32> {
         match run(&home().join("Library/Application Support/CLIManager"), args) {
             Ok(()) => 0,
             Err(e) => {
-                eprintln!("clim: {e}");
+                eprintln!("clim: {}", crate::lang::text(&e.to_string()));
                 match e.kind() {
                     io::ErrorKind::InvalidInput => 2,
                     io::ErrorKind::WouldBlock => 3,

@@ -142,6 +142,7 @@ impl State {
         b.setTag(tag);
         b.setBordered(bordered);
         b.setFrame(frame);
+        b.setToolTip(Some(&ui(title)));
         b.setEnabled(enabled);
         b.setFont(Some(&NSFont::systemFontOfSize(13.)));
         v.addSubview(&b);
@@ -361,7 +362,7 @@ impl State {
             let (subtitle, action, enabled) = if let Some(r) = row {
                 let status = if let Some(active) = &r.active {
                     if lang::english() {
-                        format!("{} · Restart to apply", r.local)
+                        format!("{} · {}", r.local, lang::current().t("Restart to apply"))
                     } else {
                         format!("{} · 运行 {} · 待重启", r.local, active)
                     }
@@ -756,11 +757,11 @@ pub fn smoke(m: Main, online: bool) {
         .unwrap()
         .submenu()
         .unwrap();
-    assert_eq!(languages.numberOfItems(), 3);
+    assert_eq!(languages.numberOfItems(), 11);
     assert_eq!(languages.itemAtIndex(lang::choice()).unwrap().state(), 1);
     if std::env::args().any(|s| s == "--test-language-switch") {
         let original = lang::choice();
-        for choice in [1, 2, 0, original] {
+        for choice in (1..=10).chain([0, original]) {
             languages.performActionForItemAtIndex(choice);
             assert_eq!(lang::choice(), choice);
             let check = NSMenu::new(m);
