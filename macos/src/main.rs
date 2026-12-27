@@ -1,5 +1,6 @@
 mod app_bundle;
 mod app_feed;
+mod app_icon;
 mod app_menu;
 mod app_notice;
 mod clim;
@@ -795,6 +796,15 @@ impl State {
     }
 }
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--install-desktop-shortcut") {
+        autoreleasepool(|_| {
+            if let Err(e) = app_icon::install(&home(), app_icon::dark(Main::new().unwrap())) {
+                eprintln!("TokenTray: {e}");
+                std::process::exit(1);
+            }
+        });
+        return;
+    }
     autoreleasepool(|_| lang::init());
     // Recovery also runs for read-only invocations, before spawning CLIs.
     if releases::has_pending() && jobs::lock().is_none() {
@@ -901,6 +911,7 @@ fn main() {
             println!("AppKit menu OK");
             std::process::exit(0);
         }
+        app_icon::watch(m, &status);
         if std::env::args().nth(1).as_deref() == Some("--tokentray-relaunch") {
             dispatch2::DispatchQueue::main().exec_async(|| {
                 if !self_update::acknowledge() {

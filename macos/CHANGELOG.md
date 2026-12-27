@@ -2,6 +2,8 @@
 
 ## 0.4.11 · build 21 · unreleased
 
+- Embed light glass and dark graphite icons in the executable. An optional desktop launcher follows the running app’s effective appearance. The system icon preference, provider rotation and signed app layout stay unchanged. The Finder icon of the installed bundle itself does not switch.
+- Verified on macOS 27.2.1 arm64 with the default icon style. Finder displayed graphite, then glass, then graphite after restoring automatic appearance. Relaunch via the desktop shortcut succeeded. All 52 ordinary tests and the separate archive test passed with the same ZIP reader as 0.4.10.
 - Run up to two quota readers at once and display results as they arrive. Coalesce duplicate requests within a batch and discard hidden results. Automatic retries after consecutive failures use 1, 2, 4 and then 6 five-minute ticks per provider. Manual refresh bypasses the delay.
 - On Apple Silicon running macOS 27.2.1, an AppKit refresh of Codex, Antigravity and Kimi Code took 6.773 and 4.812 seconds on the serial baseline and 2.843 and 2.959 seconds on this build (ABBA order). All three returned fresh results each time. Grok was unavailable. Backoff was checked with simulated ticks.
 - Keep quota providers together above installation-only rows, including while checks are pending or unavailable. CLI Manager keeps its own ordering.

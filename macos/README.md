@@ -151,6 +151,20 @@ open dist/TokenTray.app
 
 Use a fresh output directory for repeat builds, for example `sh build.sh dist-next`. The build copies the license and dependency notices into the bundle. The command `dist/TokenTray.app/Contents/MacOS/TokenTray --smoke --check-manager` opens the UI and uses real version services without installing updates.
 
+### Optional desktop shortcut / 可选桌面快捷方式（0.4.11）
+
+For the development build installed at `/Applications/TokenTray.app`, run this once to create a desktop shortcut. Existing paths are never overwritten.
+
+将 0.4.11 开发版放在“应用程序”文件夹后，可运行一次以下命令创建桌面入口。已有同名文件时会停止安装。
+
+```sh
+/Applications/TokenTray.app/Contents/MacOS/TokenTray --install-desktop-shortcut
+```
+
+While TokenTray runs, the desktop icon follows the system appearance independently of global icon styling. Finder can take a few seconds to refresh. When TokenTray quits, the last icon stays until the next launch. The icon of the app bundle in Applications remains unchanged. No helper runs in the background. The two signed launchers live at `~/Desktop/TokenTray.app` and `~/Library/Application Support/TokenTray/Alternate.app`. To remove the feature, quit TokenTray and move just these two launchers to the Trash.
+
+运行时，桌面入口随系统外观切换浅蓝毛玻璃和深黑金属图标，访达可能延迟几秒刷新。退出后保留上次图标，下次启动时同步。不会更改“应用程序”中主程序的访达图标、其他应用的图标或全局设置，也没有额外常驻进程。如需移除，退出后仅将上面两个路径的启动器移到废纸篓。
+
 ## Mac release checks / Mac 发布检查
 
 After local Apple Silicon checks pass, merge Mac changes directly into main. Ask the owner before publishing a release. Pushes, pull requests and tags do not start a hosted Mac. Only when developing the Mac version on Windows, run **macOS CI** manually against the development branch and verify that the successful run covers its final commit. The manual workflow becomes available once it is on the default branch.
