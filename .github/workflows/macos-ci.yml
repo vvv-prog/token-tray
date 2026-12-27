@@ -1,0 +1,62 @@
+name: macOS CI
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: macos
+        shell: bash
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Verify Apple Silicon, localization and locked crate
+        run: |
+          test "$(uname -m)" = arm64
+          python3 check-languages.py
+          sh -n build.sh
+          sh -n background.sh
+          sh -n test-languages.sh
+          cargo fetch --locked
+          cargo clippy --locked --offline --all-targets -- -D warnings
+          cargo test --locked --offline
+      - name: Test AppKit and verify ad hoc signed archive
+        run: |
+          version=$(plutil -extract CFBundleShortVersionString raw Info.plist)
+          test "$version" = "$(cargo metadata --no-deps --locked --format-version 1 | jq -r '.packages[0].version')"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^macos-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            test "$GITHUB_REF_NAME" = "macos-v$version"
+          fi
+          sh build.sh
+          app=dist/TokenTray.app
+          exe="$app/Contents/MacOS/TokenTray"
+          test "$(lipo -archs "$exe")" = arm64
+          sh test-languages.sh "$exe"
+          mkdir artifacts
+          zip="TokenTray-$version-macos-arm64.zip"
+          (cd dist && COPYFILE_DISABLE=1 /usr/bin/zip -Xqr "../artifacts/$zip" TokenTray.app)
+          TOKENTRAY_TEST_ARCHIVE="$PWD/artifacts/$zip" cargo test --locked --offline packaged_update -- --ignored
+          ditto -x -k "artifacts/$zip" unpacked
+          test -x unpacked/TokenTray.app/Contents/MacOS/TokenTray
+          codesign --verify --strict --verbose unpacked/TokenTray.app
+          for file in LICENSE THIRD-PARTY-NOTICES.txt; do
+            cmp "$file" "unpacked/TokenTray.app/Contents/Resources/$file"
+            cp "$file" artifacts/
+          done
+          cd artifacts
+          shasum -a 256 "$zip" > SHA256SUMS.txt
+          shasum -a 256 -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: macos-arm64
+          path: macos/artifacts/
+          if-no-files-found: error
+          retention-days: 14

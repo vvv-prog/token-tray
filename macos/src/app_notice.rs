@@ -182,11 +182,11 @@ fn post(version: String, preview: bool) {
     }
     let content = UNMutableNotificationContent::new();
     let suffix = if preview {
-        pair(" 预览版", " preview")
+        pair("预览版", "Preview")
     } else {
         ""
     };
-    content.setTitle(&ns(&format!("TokenTray v{version}{suffix}")));
+    content.setTitle(&ns(format!("TokenTray v{version} {suffix}").trim_end()));
     content.setBody(&ns(pair(
         "发现新版本。点击查看更新，确认后才会下载并重启。",
         "An update is available. Click to review it before downloading and restarting.",
@@ -199,7 +199,13 @@ fn post(version: String, preview: bool) {
         if error.is_null() {
             remember(&version)
         } else {
-            eprintln!("macOS did not accept the TokenTray update notification.")
+            eprintln!(
+                "{}",
+                pair(
+                    "macOS 未接受 TokenTray 更新通知。",
+                    "macOS did not accept the TokenTray update notification."
+                )
+            )
         }
     });
     UNUserNotificationCenter::currentNotificationCenter()

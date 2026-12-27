@@ -315,6 +315,15 @@ mod tests {
     use super::*;
     use serde_json::json;
     #[test]
+    fn timeout_then_recovery() {
+        let mut stalled = Command::new("/bin/sleep");
+        assert!(capture(stalled.arg("5"), 1).is_none());
+        assert_eq!(
+            capture(Command::new("/bin/echo").arg("ok"), 2).unwrap(),
+            b"ok\n"
+        );
+    }
+    #[test]
     fn weekly_can_be_primary() {
         let r=parse_event(br#"{"timestamp":"2026-12-25T17:00:00Z","type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"window_minutes":10080,"used_percent":100},"credits":{"balance":"42.123"}}}}"#).unwrap();
         assert_eq!(r.lines[0].label, "本周");

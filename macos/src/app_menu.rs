@@ -106,7 +106,7 @@ fn offer(result: Result<Option<app_feed::Release>, String>) {
         reset();
         return;
     }
-    update(|s| s.app_status = Some(pair("正在下载 TokenTray…", "Downloading TokenTray…")));
+    update(|s| s.app_status = Some("正在下载 TokenTray…"));
     std::thread::spawn(move || {
         let result = self_update::install(&release, progress);
         dispatch2::DispatchQueue::main().exec_async(move || match result {
@@ -140,10 +140,7 @@ fn begin(manual: bool, force: bool) {
         }
         if manual {
             s.manager.running = true;
-            s.app_status = Some(pair(
-                "正在检查 TokenTray 更新…",
-                "Checking for TokenTray updates…",
-            ));
+            s.app_status = Some("正在检查 TokenTray 更新…");
             if s.tray.pop.isShown() {
                 s.paint(Main::new().unwrap())
             }

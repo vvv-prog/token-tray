@@ -4,6 +4,8 @@ mod app_menu;
 mod app_notice;
 mod clim;
 mod data;
+#[path = "../i18n/mod.rs"]
+mod i18n;
 mod jobs;
 mod lang;
 mod manager;
@@ -337,12 +339,25 @@ fn rect(x: f64, y: f64, w: f64, h: f64) -> NSRect {
 fn label(view: &NSView, s: &str, x: f64, y: f64, w: f64, size: f64, bold: bool, color: &NSColor) {
     let l = NSTextField::labelWithString(&ui(s), view.mtm());
     l.setFrame(rect(x, y, w, 20.));
+    l.setToolTip(Some(&ui(s)));
     let font = if bold {
         NSFont::boldSystemFontOfSize(size)
     } else {
         NSFont::systemFontOfSize(size)
     };
+    l.setUsesSingleLineMode(true);
+    l.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
     l.setFont(Some(&font));
+    let mut points = size;
+    while points > 11. && l.cell().unwrap().cellSize().width > w {
+        points -= 1.;
+        let smaller = if bold {
+            NSFont::boldSystemFontOfSize(points)
+        } else {
+            NSFont::systemFontOfSize(points)
+        };
+        l.setFont(Some(&smaller));
+    }
     l.setTextColor(Some(color));
     view.addSubview(&l);
 }
@@ -358,7 +373,7 @@ fn bar(view: &NSView, y: f64, width: f64, color: &NSColor) {
     b.setFillColor(color);
     view.addSubview(&b);
 }
-const WIDTH: f64 = 380.;
+const WIDTH: f64 = 420.;
 const META: f64 = 254.;
 const TRACK: f64 = 62.;
 fn heading(view: &NSView, index: usize, top: f64, primary: bool) {
@@ -383,7 +398,7 @@ fn compact(m: Main, index: usize, status: &str) -> Retained<NSView> {
         status,
         META,
         2.,
-        WIDTH - META - 4.,
+        WIDTH - META - 10.,
         11.,
         false,
         &NSColor::secondaryLabelColor(),
@@ -405,9 +420,9 @@ fn panel(m: Main, index: usize, r: &Report, t: i64, used: bool) -> Retained<NSVi
         label(
             &view,
             &format!("{}  {}", lang::text(src), stamp(r.at)),
-            META,
+            200.,
             h - 30.,
-            WIDTH - META - 4.,
+            WIDTH - 210.,
             11.,
             false,
             &muted,
@@ -446,7 +461,7 @@ fn panel(m: Main, index: usize, r: &Report, t: i64, used: bool) -> Retained<NSVi
             &reset,
             META,
             y - 1.,
-            WIDTH - META - 4.,
+            WIDTH - META - 10.,
             11.,
             false,
             &muted,
@@ -461,7 +476,7 @@ fn panel(m: Main, index: usize, r: &Report, t: i64, used: bool) -> Retained<NSVi
         y -= 28.;
     }
     if !r.note.is_empty() {
-        label(&view, &r.note, 18., 5., 310., 12., false, &muted)
+        label(&view, &r.note, 18., 5., WIDTH - 36., 12., false, &muted)
     }
     view
 }
@@ -593,7 +608,7 @@ impl State {
         sep();
         let languages = NSMenu::new(m);
         languages.setAutoenablesItems(false);
-        for (id, title) in ["跟随系统", "English", "简体中文"].iter().enumerate() {
+        for (id, title) in std::iter::once("跟随系统").chain(i18n::NAMES).enumerate() {
             let item = add(&languages, title, -1, true);
             item.setTag(id as isize);
             item.setState((lang::choice() == id as isize) as isize);
@@ -652,12 +667,18 @@ impl State {
     }
 }
 fn main() {
+    autoreleasepool(|_| lang::init());
     // Recovery also runs for read-only invocations, before spawning CLIs.
     if releases::has_pending() && jobs::lock().is_none() {
-        eprintln!("TokenTray: pending installation is busy or conflicts with changed files. Backups preserved in ~/.local/bin/.tokentray-pending-v1");
+        eprintln!(
+            "TokenTray: {} ~/.local/bin/.tokentray-pending-v1",
+            lang::pair(
+                "存在待恢复安装，无法取得锁或文件已被其他程序修改。保留原文件与备份。",
+                "Pending recovery blocked by a lock or changed files. Backups retained."
+            )
+        );
         std::process::exit(3);
     }
-    autoreleasepool(|_| lang::init());
     if let Some(code) = autoreleasepool(|_| clim::entry()) {
         std::process::exit(code)
     }
@@ -679,7 +700,7 @@ fn main() {
     {
         let result = manager::check(flag == "--check");
         if let Some(e) = result.error {
-            eprintln!("{e}");
+            eprintln!("{}", lang::text(e));
             std::process::exit(1)
         }
         for row in result.rows {
@@ -746,6 +767,7 @@ fn main() {
                 }
             });
             tray::smoke(m, std::env::args().any(|s| s == "--check-manager"));
+            lang::preferences().synchronize();
             println!("AppKit menu OK");
             std::process::exit(0);
         }

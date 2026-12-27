@@ -1,6 +1,6 @@
 # TokenTray for macOS
 
-A native Rust and AppKit menu bar utility for Apple Silicon. The app supports English and Simplified Chinese. [Download the macOS 0.4.4 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4) · [Windows](../README.md)
+A native Rust and AppKit menu bar utility for Apple Silicon. The 0.4.4 preview supports English and Simplified Chinese. [Download the macOS 0.4.4 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4) · [Windows](../README.md)
 
 <p align="center">
   <picture>
@@ -29,7 +29,9 @@ A native Rust and AppKit menu bar utility for Apple Silicon. The app supports En
 
 ### Interface introduced in 0.4.2
 
-**One app, two languages.** TokenTray starts in Simplified Chinese when the preferred system language is Chinese, and English otherwise. Choose **••• → Language / 语言 → English, 简体中文 or System default** to switch immediately. The choice is saved on this Mac. The screenshots show the English interface.
+**0.4.5 development build** · Choose English, Simplified or Traditional Chinese, Japanese, Korean, German, French, Spanish, Brazilian Portuguese or Russian under **••• → Language / 语言**. Changes apply immediately and persist across launches. System default reads the first preferred language on selection and startup. Unsupported languages use English. [Mac language resources](i18n/README.md).
+
+**Version 0.4.4.** TokenTray starts in Simplified Chinese when the preferred system language is Chinese, and English otherwise. Choose **••• → Language / 语言 → English, 简体中文 or System default** to switch immediately. The choice is saved on this Mac. The screenshots show the English interface.
 
 The quota panel, installed list and catalog now use distinct monochrome marks for all 15 command names. The marks follow the system appearance and load from the executable without network requests. Thirteen are based on [LobeHub Icons](https://github.com/lobehub/lobe-icons), with simplified marks for Aider and ego. See [third-party notices](THIRD-PARTY-NOTICES.txt) for attribution. Product marks belong to their owners.
 
@@ -98,7 +100,9 @@ You can review the code and build locally below. The deployment target is macOS 
 - 新安装默认关闭 CLI 自动更新。开启后，应用运行期间约每 6 小时检查一次，手动检查也可触发更新。可按工具选择自动、仅通知、手动或锁定版本。隐藏额度与更新策略互相独立。
 - 安装包不会添加登录项、创建定时任务、替换终端命令或停用其他管理器。已有 CLI Manager 配置会被复用，请避免重复调度。
 
-**0.4.2 更新**　同一个应用支持英文和简体中文。首次启动时，中文系统默认使用简体中文，其他系统使用英文。在「••• → 语言 / Language」中可以选择跟随系统、English 或简体中文，切换后立即生效并记住选择。页面截图使用英文界面。
+**0.4.5 开发版**　从「••• → 语言 / Language」选择简体中文、繁体中文、英语、日语、韩语、德语、法语、西班牙语、巴西葡语或俄语。切换立即生效，重启保留选择。启动或重新选择「跟随系统」时读取第一首选语言，未支持的语言回退到英语。 [Mac 语言资源](i18n/README.md)。
+
+**0.4.4 公开预览版**　同一个应用支持英文和简体中文。首次启动时，中文系统默认使用简体中文，其他系统使用英文。在「••• → 语言 / Language」中可以选择跟随系统、English 或简体中文，切换后立即生效并记住选择。页面截图使用英文界面。
 
 额度页、已安装列表和工具库统一使用 15 个单色品牌标志，自动适配深浅外观。图标内嵌在应用中，无需联网加载。[图标来源与许可](THIRD-PARTY-NOTICES.txt)
 
@@ -129,13 +133,25 @@ Use Xcode Command Line Tools and a recent stable Rust toolchain. Run from the re
 
 ```sh
 cd macos
+python3 check-languages.py
 cargo test --locked
 cargo clippy --locked --all-targets -- -D warnings
 sh build.sh
+sh test-languages.sh
 open dist/TokenTray.app
 ```
 
 Use a fresh output directory for repeat builds, for example `sh build.sh dist-next`. The build copies the license and dependency notices into the bundle. The command `dist/TokenTray.app/Contents/MacOS/TokenTray --smoke --check-manager` opens the UI and uses real version services without installing updates.
+
+## Mac release checks / Mac 发布检查
+
+After local Apple Silicon checks pass, merge Mac changes directly into main. Ask the owner before publishing a release. Pushes, pull requests and tags do not start a hosted Mac. Only when developing the Mac version on Windows, run **macOS CI** manually against the development branch and verify that the successful run covers its final commit. The manual workflow becomes available once it is on the default branch.
+
+Mac 开发以本机编译、测试和打包为准。本机测试通过后直接合入主线，正式发布前单独征得用户确认。仅当在 Windows 上开发 Mac 版时，开发助手需在 Actions 中手动运行 macOS CI，核对分支和提交。工作流进入默认分支后也可使用 `gh workflow run macos-ci.yml --ref <branch>`。
+
+After approval, a matching `macos-vX.Y.Z` tag on a main-line commit creates an empty prerelease draft on Linux. From macos, run `bash draft-assets.sh DIRECTORY` to verify the ZIP, SHA256SUMS.txt, LICENSE and THIRD-PARTY-NOTICES.txt locally. Add `--upload` only to attach the verified files to the approved empty draft. Requires gh and jq for upload. Check the release notes and all four digests before separately approving publication. Keep Windows Latest.
+
+经确认后，符合主线版本的 Mac 标签仅创建空的预发布草稿。先用 `bash draft-assets.sh 产物目录` 本地校验四个附件，获准后加 `--upload` 上传到草稿并核对摘要。发布前另行确认，保留 Windows Latest。
 
 [Project license](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.txt) · [Report a security issue](../SECURITY.md)
 

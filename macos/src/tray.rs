@@ -96,7 +96,7 @@ fn name(i: usize) -> &'static str {
     }
 }
 fn line(v: &NSView, y: f64) {
-    let b = NSBox::initWithFrame(NSBox::alloc(v.mtm()), rect(15., y, 350., 1.));
+    let b = NSBox::initWithFrame(NSBox::alloc(v.mtm()), rect(15., y, WIDTH - 30., 1.));
     b.setBoxType(NSBoxType::Separator);
     v.addSubview(&b);
 }
@@ -121,6 +121,21 @@ impl Tray {
         }
     }
 }
+fn fit_button(b: &NSButton, mut points: f64, bold: bool) {
+    loop {
+        let font = if bold {
+            NSFont::boldSystemFontOfSize(points)
+        } else {
+            NSFont::systemFontOfSize(points)
+        };
+        b.setFont(Some(&font));
+        if b.cell().unwrap().cellSize().width <= b.frame().size.width || points <= 11. {
+            break;
+        }
+        points -= 1.;
+    }
+}
+
 impl State {
     fn button(
         &self,
@@ -142,15 +157,17 @@ impl State {
         b.setTag(tag);
         b.setBordered(bordered);
         b.setFrame(frame);
+        b.setToolTip(Some(&ui(title)));
         b.setEnabled(enabled);
-        b.setFont(Some(&NSFont::systemFontOfSize(13.)));
+        b.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
+        fit_button(&b, 13., false);
         v.addSubview(&b);
         b
     }
     fn tab(&self, v: &NSView, title: &str, tag: isize, x: f64, y: f64, selected: bool) {
         let b = self.button(v, title, tag, rect(x, y, 103., 30.), false, true);
         if selected {
-            b.setFont(Some(&NSFont::boldSystemFontOfSize(14.)));
+            fit_button(&b, 14., true);
             let mark = NSBox::initWithFrame(NSBox::alloc(v.mtm()), rect(x + 20., y, 63., 2.));
             mark.setBoxType(NSBoxType::Custom);
             mark.setBorderWidth(0.);
@@ -209,8 +226,15 @@ impl State {
             !t.cli,
         );
         self.tab(v, "CLI 管理", 2, 114., h - 38., t.cli);
-        self.button(v, "•••", 3, rect(335., h - 38., 35., 30.), false, true)
-            .setToolTip(Some(&ui("显示设置、自动更新与退出")));
+        self.button(
+            v,
+            "•••",
+            3,
+            rect(WIDTH - 45., h - 38., 35., 30.),
+            false,
+            true,
+        )
+        .setToolTip(Some(&ui("显示设置、自动更新与退出")));
         line(v, h - 44.);
         if t.cli {
             self.tools_page(v)
@@ -222,7 +246,7 @@ impl State {
                     "暂无可显示的工具，请检查显示设置",
                     24.,
                     72.,
-                    330.,
+                    WIDTH - 50.,
                     13.,
                     false,
                     &NSColor::secondaryLabelColor(),
@@ -243,7 +267,7 @@ impl State {
                     "刷新额度"
                 }),
                 4,
-                rect(12., 10., 356., 30.),
+                rect(12., 10., WIDTH - 24., 30.),
                 true,
                 self.active.is_none() && self.app_status.is_none(),
             );
@@ -277,9 +301,9 @@ impl State {
             } else {
                 format!("{count} 项可更新")
             },
-            245.,
+            226.,
             HEIGHT - 36.,
-            92.,
+            WIDTH - 274.,
             11.,
             false,
             &muted,
@@ -304,7 +328,7 @@ impl State {
             v,
             "‹",
             7,
-            rect(242., HEIGHT - 81., 30., 30.),
+            rect(WIDTH - 138., HEIGHT - 81., 30., 30.),
             false,
             page > 0,
         );
@@ -312,14 +336,14 @@ impl State {
             v,
             "›",
             8,
-            rect(338., HEIGHT - 81., 30., 30.),
+            rect(WIDTH - 42., HEIGHT - 81., 30., 30.),
             false,
             page + 1 < pages,
         );
         label(
             v,
             &format!("{} / {pages}", page + 1),
-            291.,
+            WIDTH - 89.,
             HEIGHT - 79.,
             50.,
             12.,
@@ -347,7 +371,7 @@ impl State {
                 },
                 22.,
                 225.,
-                330.,
+                WIDTH - 50.,
                 13.,
                 false,
                 &muted,
@@ -360,8 +384,8 @@ impl State {
             let job = if ready { jobs::plan(id, row) } else { None };
             let (subtitle, action, enabled) = if let Some(r) = row {
                 let status = if let Some(active) = &r.active {
-                    if lang::english() {
-                        format!("{} · Restart to apply", r.local)
+                    if !lang::simplified_chinese() {
+                        format!("{} · {}", r.local, lang::current().t("Restart to apply"))
                     } else {
                         format!("{} · 运行 {} · 待重启", r.local, active)
                     }
@@ -423,7 +447,7 @@ impl State {
                 v,
                 name(idx),
                 500 + idx as isize,
-                rect(41., y + 24., 207., 24.),
+                rect(41., y + 24., WIDTH - 191., 24.),
                 false,
                 true,
             );
@@ -436,12 +460,12 @@ impl State {
                     lang::text(&r.policy)
                 ))))
             }
-            label(v, &subtitle, 42., y + 1., 207., 12., false, &muted);
+            label(v, &subtitle, 42., y + 1., WIDTH - 191., 12., false, &muted);
             self.button(
                 v,
                 action,
                 100 + idx as isize,
-                rect(251., y + 12., 115., 30.),
+                rect(WIDTH - 147., y + 12., 133., 30.),
                 enabled,
                 enabled,
             );
@@ -458,7 +482,7 @@ impl State {
                 "正在检查工具版本…".into()
             }
         });
-        label(v, &info, 17., 43., 350., 11., false, &muted);
+        label(v, &info, 17., 43., WIDTH - 30., 11., false, &muted);
         let bulk = if ready && !t.catalog {
             jobs::batch(mgr).len()
         } else {
@@ -472,7 +496,16 @@ impl State {
                 "检查更新"
             },
             9,
-            rect(12., 10., if bulk >= 2 { 174. } else { 356. }, 30.),
+            rect(
+                12.,
+                10.,
+                if bulk >= 2 {
+                    WIDTH / 2. - 16.
+                } else {
+                    WIDTH - 24.
+                },
+                30.,
+            ),
             true,
             !mgr.running,
         );
@@ -481,7 +514,7 @@ impl State {
                 v,
                 &format!("全部更新 ({bulk})"),
                 10,
-                rect(194., 10., 174., 30.),
+                rect(WIDTH / 2. + 4., 10., WIDTH / 2. - 16., 30.),
                 true,
                 true,
             );
@@ -685,6 +718,25 @@ pub fn policy(tag: usize) {
     });
 }
 pub fn smoke(m: Main, online: bool) {
+    // Exercise the actual AppKit font metrics of the fixture, including
+    // nested quota timestamps and CLI catalog subtitles.
+    fn check_labels(view: &NSView) {
+        let children = view.subviews();
+        for i in 0..children.count() {
+            let child = children.objectAtIndex(i);
+            if let Ok(label) = child.clone().downcast::<NSTextField>() {
+                let width = label.cell().unwrap().cellSize().width;
+                assert!(
+                    width <= label.frame().size.width + 1.,
+                    "{} needs {width} pt, available {}",
+                    label.stringValue(),
+                    label.frame().size.width
+                );
+            } else if child.clone().downcast::<NSButton>().is_err() {
+                check_labels(&child);
+            }
+        }
+    }
     fn pump() {
         unsafe {
             let loop_: *mut AnyObject = msg_send![objc2::class!(NSRunLoop), currentRunLoop];
@@ -756,13 +808,39 @@ pub fn smoke(m: Main, online: bool) {
         .unwrap()
         .submenu()
         .unwrap();
-    assert_eq!(languages.numberOfItems(), 3);
+    assert_eq!(languages.numberOfItems(), 11);
     assert_eq!(languages.itemAtIndex(lang::choice()).unwrap().state(), 1);
     if std::env::args().any(|s| s == "--test-language-switch") {
         let original = lang::choice();
-        for choice in [1, 2, 0, original] {
+        update(|s| {
+            s.found = (0..3).map(|i| (i, "fixture".into())).collect();
+            for (i, label) in ["5 小时", "本周", "Claude / GPT · 周"]
+                .into_iter()
+                .enumerate()
+            {
+                s.reports[i] = Some(Report {
+                    name: TOOLS[i].1.into(),
+                    at: now(),
+                    lines: vec![Line {
+                        label: label.into(),
+                        left: 8.,
+                        reset: Some(now() + 600),
+                    }],
+                    note: String::new(),
+                });
+            }
+        });
+        for choice in (1..=10).chain([0, original]) {
             languages.performActionForItemAtIndex(choice);
             assert_eq!(lang::choice(), choice);
+            if choice > 0 {
+                assert_eq!(lang::current(), crate::i18n::LANGS[choice as usize - 1]);
+            } else {
+                assert_eq!(
+                    lang::preferences().integerForKey(&ns("TokenTrayLanguage")),
+                    0
+                );
+            }
             let check = NSMenu::new(m);
             state(|s| s.populate(m, &check));
             let expected = match choice {
@@ -774,6 +852,46 @@ pub fn smoke(m: Main, online: bool) {
                 ),
             };
             assert_eq!(check.itemAtIndex(0).unwrap().title().to_string(), expected);
+            assert!(choice <= 2 || expected != "Automatically update installed CLIs");
+            for (title, width) in [
+                ("检查更新", WIDTH / 2. - 16.),
+                ("全部更新 (15)", WIDTH / 2. - 16.),
+                ("更新说明", 133.),
+                ("安装说明", 133.),
+            ] {
+                state(|s| {
+                    let view = NSView::new(m);
+                    let b = s.button(&view, title, 0, rect(0., 0., width, 30.), true, true);
+                    assert!(
+                        b.cell().unwrap().cellSize().width <= width + 1.,
+                        "{}",
+                        b.title()
+                    );
+                });
+            }
+            // Render both CLI pages without launching checks or installing tools.
+            for (cli, catalog) in [(true, false), (true, true), (false, false)] {
+                update(|s| {
+                    s.tray.cli = cli;
+                    s.tray.catalog = catalog;
+                });
+                state(|s| {
+                    let content = s.tray.root.subviews().objectAtIndex(0);
+                    check_labels(&content);
+                    let views = content.subviews();
+                    for i in 0..views.count() {
+                        if let Ok(b) = views.objectAtIndex(i).downcast::<NSButton>() {
+                            let width = b.cell().unwrap().cellSize().width;
+                            assert!(
+                                width <= b.frame().size.width + 1.,
+                                "{} needs {width} pt, available {}",
+                                b.title(),
+                                b.frame().size.width
+                            );
+                        }
+                    }
+                });
+            }
             println!("Language {choice}: {expected}");
         }
     }
