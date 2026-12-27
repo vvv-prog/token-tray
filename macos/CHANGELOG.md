@@ -2,6 +2,7 @@
 
 ## 0.4.10 · build 20 · unreleased
 
+- The Grok Build CLI installation link in the catalog opens the [official terminal installation instructions](https://docs.grok.com/build/overview#install).
 - Rotate the menu bar icon and percentage every five seconds across visible providers with fresh numeric quotas. Each provider shows its lowest remaining window once per cycle. A single provider stays in place. Rotation makes no network requests.
 - A live reading below 10% remaining shows an exclamation mark. When all readings expire, the last reading stays gray. Without a reading the menu bar shows just the app icon.
 - Local Apple Silicon validation passed 44 tests, the packaged updater and AppKit rotation with three simulated providers. The open panel remained unchanged while the status icon and tooltip switched.

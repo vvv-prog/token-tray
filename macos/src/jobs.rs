@@ -197,7 +197,7 @@ pub fn catalog() -> Vec<&'static str> {
 pub fn homepage(name: &str) -> &'static str {
     match name {
         "agy" => "https://antigravity.google",
-        "grok" => "https://grok.com",
+        "grok" => "https://docs.grok.com/build/overview#install",
         "codex" => "https://github.com/openai/codex",
         "gemini" => "https://github.com/google-gemini/gemini-cli",
         "gemini-api" => "https://github.com/google-gemini/gemini-api-cli",
