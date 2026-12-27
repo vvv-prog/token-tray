@@ -4,7 +4,7 @@
   <strong>Track AI coding quotas, reset times and CLI updates in the Windows system tray or Mac menu bar.</strong><br>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4"><img alt="Windows v0.2.4" src="https://img.shields.io/badge/Windows-v0.2.4-2563a0?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.13"><img alt="macOS v0.4.13 Preview" src="https://img.shields.io/badge/macOS-v0.4.13%20Preview-566c7f?style=flat-square"></a>
-  <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/vvv-prog/token-tray/total?style=flat-square&amp;color=2da44e&amp;cacheSeconds=300"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="Total downloads" src="docs/badges/downloads.svg"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
 </p>
 

@@ -4,7 +4,7 @@
   <strong>在 Windows 托盘和 Mac 菜单栏查看 AI 编程额度、重置时间和 CLI 更新。</strong><br>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4"><img alt="Windows v0.2.4" src="https://img.shields.io/badge/Windows-v0.2.4-2563a0?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.13"><img alt="macOS v0.4.13 Preview" src="https://img.shields.io/badge/macOS-v0.4.13%20Preview-566c7f?style=flat-square"></a>
-  <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="累计下载次数" src="https://img.shields.io/github/downloads/vvv-prog/token-tray/total?style=flat-square&amp;color=2da44e&amp;cacheSeconds=300"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="累计下载次数" src="docs/badges/downloads.svg"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
 </p>
 

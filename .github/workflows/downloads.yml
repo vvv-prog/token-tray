@@ -1,0 +1,61 @@
+name: Update downloads badge
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: downloads-badge
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.repository == 'vvv-prog/token-tray' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Count public release assets and update the SVG if changed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          # Include prereleases and all attachments, as the previous total badge did.
+          total=$(gh api --paginate --slurp "$repo/releases?per_page=100" |
+            jq -er 'add | map(select(.draft == false)) |
+              if length == 0 then error("No public releases") else
+                [.[] | .assets[] | .download_count |
+                  if type == "number" and . >= 0 then . else error("Missing count") end]
+                | add
+              end')
+          [[ "$total" =~ ^[0-9]+$ ]]
+          echo "Total downloads: $total"
+          right=$(( 16 + 8 * ${#total} ))
+          width=$(( 80 + right ))
+          cat > badge.svg <<SVG
+          <svg xmlns="http://www.w3.org/2000/svg" width="$width" height="20" role="img" aria-label="downloads: $total">
+            <title>downloads: $total</title>
+            <path fill="#555" d="M0 0h80v20H0z"/>
+            <path fill="#2da44e" d="M80 0h${right}v20H80z"/>
+            <g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" text-anchor="middle">
+              <text x="40" y="14">downloads</text>
+              <text x="$(( 80 + right / 2 ))" y="14">$total</text>
+            </g>
+          </svg>
+          SVG
+          endpoint="$repo/contents/docs/badges/downloads.svg"
+          current=$(gh api "$endpoint?ref=main")
+          jq -er .content <<<"$current" | base64 --decode > current.svg
+          if cmp -s current.svg badge.svg; then
+            echo "Badge already up to date"
+            exit 0
+          fi
+          gh api --method PUT "$endpoint" -f branch=main \
+            -f sha="$(jq -er .sha <<<"$current")" \
+            -f message="docs: update downloads badge to $total" \
+            -f content="$(base64 -w 0 badge.svg)" --jq .commit.html_url
