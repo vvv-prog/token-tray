@@ -184,10 +184,11 @@ impl State {
         let t = &self.tray;
         let mut quota = vec![];
         if !t.cli {
-            for (i, path) in &self.found {
-                if !visible(*i) {
-                    continue;
-                }
+            // Group by capability, not the latest response, so loading and
+            // failed checks keep their place. Leave CLI Manager order intact.
+            let mut rows: Vec<_> = self.found.iter().filter(|(i, _)| visible(*i)).collect();
+            rows.sort_by_key(|(i, _)| quota_reader(TOOLS[*i].0).is_none());
+            for (i, path) in rows {
                 let view = match self.reports.get(*i).and_then(Option::as_ref) {
                     Some(r) => panel(m, *i, r, now(), used_mode()),
                     None => compact(
@@ -1021,10 +1022,31 @@ pub fn smoke(m: Main, online: bool) {
             (kimi_index, "本月", 61.),
         ];
         update(|s| {
-            s.found = fixtures
-                .iter()
-                .map(|&(i, _, _)| (i, "fixture".into()))
+            s.found = [0, 1, 2, 4, 6, kimi_index]
+                .into_iter()
+                .map(|i| (i, format!("fixture/{}", TOOLS[i].0).into()))
                 .collect();
+        });
+        let check_order = || {
+            let views = state(|s| s.tray.root.subviews().objectAtIndex(0).subviews());
+            let mut rows = Vec::new();
+            for idx in 0..views.count() {
+                let view = views.objectAtIndex(idx);
+                if let Some(tip) = view.toolTip() {
+                    if let Some(id) = tip.to_string().strip_prefix("fixture/") {
+                        rows.push((view.frame().origin.y, id.to_owned()));
+                    }
+                }
+            }
+            rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+            let ids: Vec<_> = rows.iter().map(|(_, id)| id.as_str()).collect();
+            assert_eq!(
+                ids,
+                ["codex", "grok", "agy", "kimi", "cursor-agent", "gemini-api"]
+            );
+        };
+        check_order();
+        update(|s| {
             for (i, label, left) in fixtures {
                 s.reports[i] = Some(Report {
                     source: Source::Online,
@@ -1067,6 +1089,8 @@ pub fn smoke(m: Main, online: bool) {
                 |s| s.tray.pop.isShown() && s.tray.root.subviews().objectAtIndex(0) == first
             ));
         }
+        check_order();
+        println!("Quota rows precede installation status OK");
         println!("Menu bar quota rotation OK");
         for choice in (1..=10).chain([0, original]) {
             languages.performActionForItemAtIndex(choice);
