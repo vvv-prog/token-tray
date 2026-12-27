@@ -1,5 +1,9 @@
 # macOS development log
 
+## 0.4.7 · build 17 · unreleased
+
+- Close the panel when clicking elsewhere on the macOS menu bar, including empty space. The TokenTray button still toggles the panel. Mouse checks run only while it is open.
+
 ## 0.4.6 · build 16 · 2026-12-27 · [preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.6)
 
 - The menu bar keeps the last quota in gray when no current reading is available. Hover to see the source, quota window and last update time in your chosen language. A stale quota stays clickable and never triggers the low-quota warning.

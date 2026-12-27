@@ -66,6 +66,7 @@ fn turn(next: bool) {
 const PAGE: usize = 5;
 const HEIGHT: f64 = 432.;
 pub struct Tray {
+    opening: std::cell::Cell<u64>,
     pub pop: Retained<NSPopover>,
     root: Retained<NSView>,
     pub cli: bool,
@@ -112,6 +113,7 @@ impl Tray {
         controller.setView(&root);
         pop.setContentViewController(Some(&controller));
         Self {
+            opening: Default::default(),
             pop,
             root,
             cli: false,
@@ -521,6 +523,60 @@ impl State {
         }
     }
 }
+// System menu tracking can consume a click without deactivating the popover.
+// Sample only mouse-down counts while shown, so even a short click is detected.
+fn mouse_downs() -> [u32; 3] {
+    #[link(name = "CoreGraphics", kind = "framework")]
+    extern "C" {
+        fn CGEventSourceCounterForEventType(state: i32, event: u32) -> u32;
+    }
+    // Combined session state, left / right / other mouse down.
+    [1, 3, 25].map(|event| unsafe { CGEventSourceCounterForEventType(0, event) })
+}
+
+fn dismiss_at(m: Main, point: NSPoint) {
+    use objc2_foundation::NSPointInRect;
+    let (pop, button) = state(|s| (s.tray.pop.clone(), s.item.button(m).unwrap()));
+    let Some(window) = button.window() else {
+        return;
+    };
+    // Let the status button toggle on mouse-up without reopening the panel.
+    let item = window.frame();
+    if NSPointInRect(point, item) {
+        return;
+    }
+    let screens = NSScreen::screens(m);
+    for i in 0..screens.count() {
+        let screen = screens.objectAtIndex(i);
+        let frame = screen.frame();
+        let top = frame.max().y;
+        let height = (top - screen.visibleFrame().max().y).max(item.size.height);
+        if NSPointInRect(
+            point,
+            rect(frame.origin.x, top - height, frame.size.width, height),
+        ) {
+            pop.close();
+            return;
+        }
+    }
+}
+
+fn watch_menu_bar(opening: u64, previous: [u32; 3]) {
+    let Ok(when) = dispatch2::DispatchTime::try_from(std::time::Duration::from_millis(40)) else {
+        return;
+    };
+    let _ = dispatch2::DispatchQueue::main().after(when, move || {
+        if !state(|s| s.tray.opening.get() == opening && s.tray.pop.isShown()) {
+            return;
+        }
+        let current = mouse_downs();
+        if current != previous {
+            dismiss_at(Main::new().unwrap(), NSEvent::mouseLocation());
+        }
+        watch_menu_bar(opening, current);
+    });
+}
+
 pub fn show(m: Main) {
     let (pop, button) = state(|s| (s.tray.pop.clone(), s.item.button(m).unwrap()));
     if pop.isShown() {
@@ -529,6 +585,12 @@ pub fn show(m: Main) {
     }
     state(|s| s.paint(m));
     pop.showRelativeToRect_ofView_preferredEdge(button.bounds(), &button, NSRectEdge::MinY);
+    let opening = state(|s| {
+        let n = s.tray.opening.get().wrapping_add(1);
+        s.tray.opening.set(n);
+        n
+    });
+    watch_menu_bar(opening, mouse_downs());
     let root = state(|s| s.tray.root.clone());
     if let Some(w) = root.window() {
         w.makeFirstResponder(Some(&root));
@@ -805,6 +867,27 @@ pub fn smoke(m: Main, online: bool) {
         unsafe { b.performClick(None) };
     };
     assert!(state(|s| s.tray.pop.isShown()));
+    if !online {
+        let window = button.window().unwrap();
+        let item = window.frame();
+        let pop = state(|s| s.tray.pop.clone());
+        let panel = state(|s| s.tray.root.window().unwrap().frame());
+        dismiss_at(m, panel.mid());
+        dismiss_at(m, item.mid());
+        dismiss_at(m, NSPoint::new(item.mid().x, item.max().y - 1.));
+        assert!(pop.isShown());
+        unsafe { button.performClick(None) };
+        assert!(!pop.isShown());
+        unsafe { button.performClick(None) };
+        assert!(pop.isShown());
+        let screen = window.screen().unwrap().frame();
+        dismiss_at(m, NSPoint::new(screen.origin.x + 5., screen.max().y - 5.));
+        assert!(!pop.isShown());
+        unsafe { button.performClick(None) };
+        pump();
+        assert!(pop.isShown());
+        println!("Menu bar dismissal and status item toggle OK");
+    }
     if online {
         click(2);
         let start = std::time::Instant::now();
