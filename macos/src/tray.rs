@@ -96,7 +96,7 @@ fn name(i: usize) -> &'static str {
     }
 }
 fn line(v: &NSView, y: f64) {
-    let b = NSBox::initWithFrame(NSBox::alloc(v.mtm()), rect(15., y, 350., 1.));
+    let b = NSBox::initWithFrame(NSBox::alloc(v.mtm()), rect(15., y, WIDTH - 30., 1.));
     b.setBoxType(NSBoxType::Separator);
     v.addSubview(&b);
 }
@@ -226,8 +226,15 @@ impl State {
             !t.cli,
         );
         self.tab(v, "CLI 管理", 2, 114., h - 38., t.cli);
-        self.button(v, "•••", 3, rect(335., h - 38., 35., 30.), false, true)
-            .setToolTip(Some(&ui("显示设置、自动更新与退出")));
+        self.button(
+            v,
+            "•••",
+            3,
+            rect(WIDTH - 45., h - 38., 35., 30.),
+            false,
+            true,
+        )
+        .setToolTip(Some(&ui("显示设置、自动更新与退出")));
         line(v, h - 44.);
         if t.cli {
             self.tools_page(v)
@@ -239,7 +246,7 @@ impl State {
                     "暂无可显示的工具，请检查显示设置",
                     24.,
                     72.,
-                    330.,
+                    WIDTH - 50.,
                     13.,
                     false,
                     &NSColor::secondaryLabelColor(),
@@ -260,7 +267,7 @@ impl State {
                     "刷新额度"
                 }),
                 4,
-                rect(12., 10., 356., 30.),
+                rect(12., 10., WIDTH - 24., 30.),
                 true,
                 self.active.is_none() && self.app_status.is_none(),
             );
@@ -294,9 +301,9 @@ impl State {
             } else {
                 format!("{count} 项可更新")
             },
-            220.,
+            226.,
             HEIGHT - 36.,
-            114.,
+            WIDTH - 274.,
             11.,
             false,
             &muted,
@@ -321,7 +328,7 @@ impl State {
             v,
             "‹",
             7,
-            rect(242., HEIGHT - 81., 30., 30.),
+            rect(WIDTH - 138., HEIGHT - 81., 30., 30.),
             false,
             page > 0,
         );
@@ -329,14 +336,14 @@ impl State {
             v,
             "›",
             8,
-            rect(338., HEIGHT - 81., 30., 30.),
+            rect(WIDTH - 42., HEIGHT - 81., 30., 30.),
             false,
             page + 1 < pages,
         );
         label(
             v,
             &format!("{} / {pages}", page + 1),
-            291.,
+            WIDTH - 89.,
             HEIGHT - 79.,
             50.,
             12.,
@@ -364,7 +371,7 @@ impl State {
                 },
                 22.,
                 225.,
-                330.,
+                WIDTH - 50.,
                 13.,
                 false,
                 &muted,
@@ -440,7 +447,7 @@ impl State {
                 v,
                 name(idx),
                 500 + idx as isize,
-                rect(41., y + 24., 189., 24.),
+                rect(41., y + 24., WIDTH - 191., 24.),
                 false,
                 true,
             );
@@ -453,12 +460,12 @@ impl State {
                     lang::text(&r.policy)
                 ))))
             }
-            label(v, &subtitle, 42., y + 1., 189., 12., false, &muted);
+            label(v, &subtitle, 42., y + 1., WIDTH - 191., 12., false, &muted);
             self.button(
                 v,
                 action,
                 100 + idx as isize,
-                rect(233., y + 12., 133., 30.),
+                rect(WIDTH - 147., y + 12., 133., 30.),
                 enabled,
                 enabled,
             );
@@ -475,7 +482,7 @@ impl State {
                 "正在检查工具版本…".into()
             }
         });
-        label(v, &info, 17., 43., 350., 11., false, &muted);
+        label(v, &info, 17., 43., WIDTH - 30., 11., false, &muted);
         let bulk = if ready && !t.catalog {
             jobs::batch(mgr).len()
         } else {
@@ -489,7 +496,16 @@ impl State {
                 "检查更新"
             },
             9,
-            rect(12., 10., if bulk >= 2 { 174. } else { 356. }, 30.),
+            rect(
+                12.,
+                10.,
+                if bulk >= 2 {
+                    WIDTH / 2. - 16.
+                } else {
+                    WIDTH - 24.
+                },
+                30.,
+            ),
             true,
             !mgr.running,
         );
@@ -498,7 +514,7 @@ impl State {
                 v,
                 &format!("全部更新 ({bulk})"),
                 10,
-                rect(194., 10., 174., 30.),
+                rect(WIDTH / 2. + 4., 10., WIDTH / 2. - 16., 30.),
                 true,
                 true,
             );
@@ -702,6 +718,25 @@ pub fn policy(tag: usize) {
     });
 }
 pub fn smoke(m: Main, online: bool) {
+    // Exercise the actual AppKit font metrics of the fixture, including
+    // nested quota timestamps and CLI catalog subtitles.
+    fn check_labels(view: &NSView) {
+        let children = view.subviews();
+        for i in 0..children.count() {
+            let child = children.objectAtIndex(i);
+            if let Ok(label) = child.clone().downcast::<NSTextField>() {
+                let width = label.cell().unwrap().cellSize().width;
+                assert!(
+                    width <= label.frame().size.width + 1.,
+                    "{} needs {width} pt, available {}",
+                    label.stringValue(),
+                    label.frame().size.width
+                );
+            } else if child.clone().downcast::<NSButton>().is_err() {
+                check_labels(&child);
+            }
+        }
+    }
     fn pump() {
         unsafe {
             let loop_: *mut AnyObject = msg_send![objc2::class!(NSRunLoop), currentRunLoop];
@@ -819,8 +854,8 @@ pub fn smoke(m: Main, online: bool) {
             assert_eq!(check.itemAtIndex(0).unwrap().title().to_string(), expected);
             assert!(choice <= 2 || expected != "Automatically update installed CLIs");
             for (title, width) in [
-                ("检查更新", 174.),
-                ("全部更新 (15)", 174.),
+                ("检查更新", WIDTH / 2. - 16.),
+                ("全部更新 (15)", WIDTH / 2. - 16.),
                 ("更新说明", 133.),
                 ("安装说明", 133.),
             ] {
@@ -842,6 +877,7 @@ pub fn smoke(m: Main, online: bool) {
                 });
                 state(|s| {
                     let content = s.tray.root.subviews().objectAtIndex(0);
+                    check_labels(&content);
                     let views = content.subviews();
                     for i in 0..views.count() {
                         if let Ok(b) = views.objectAtIndex(i).downcast::<NSButton>() {

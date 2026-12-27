@@ -373,7 +373,7 @@ fn bar(view: &NSView, y: f64, width: f64, color: &NSColor) {
     b.setFillColor(color);
     view.addSubview(&b);
 }
-const WIDTH: f64 = 380.;
+const WIDTH: f64 = 420.;
 const META: f64 = 254.;
 const TRACK: f64 = 62.;
 fn heading(view: &NSView, index: usize, top: f64, primary: bool) {
@@ -398,7 +398,7 @@ fn compact(m: Main, index: usize, status: &str) -> Retained<NSView> {
         status,
         META,
         2.,
-        WIDTH - META - 4.,
+        WIDTH - META - 10.,
         11.,
         false,
         &NSColor::secondaryLabelColor(),
@@ -420,9 +420,9 @@ fn panel(m: Main, index: usize, r: &Report, t: i64, used: bool) -> Retained<NSVi
         label(
             &view,
             &format!("{}  {}", lang::text(src), stamp(r.at)),
-            META,
+            200.,
             h - 30.,
-            WIDTH - META - 4.,
+            WIDTH - 210.,
             11.,
             false,
             &muted,
@@ -461,7 +461,7 @@ fn panel(m: Main, index: usize, r: &Report, t: i64, used: bool) -> Retained<NSVi
             &reset,
             META,
             y - 1.,
-            WIDTH - META - 4.,
+            WIDTH - META - 10.,
             11.,
             false,
             &muted,
