@@ -1,6 +1,6 @@
 # TokenTray for macOS
 
-A native Rust and AppKit menu bar utility for Apple Silicon. The 0.4.7 preview supports ten interface languages. [Download the macOS 0.4.7 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.7) · [Windows](../README.md)
+A native Rust and AppKit menu bar utility for Apple Silicon. The 0.4.8 preview supports ten interface languages. [Download the macOS 0.4.8 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.8) · [Windows](../README.md)
 
 <p align="center">
   <picture>
@@ -16,11 +16,11 @@ A native Rust and AppKit menu bar utility for Apple Silicon. The 0.4.7 preview s
 
 ## Updating TokenTray
 
-**Fixed in 0.4.7** · Clicking empty space or another icon in the menu bar now closes the TokenTray panel. Click the TokenTray icon again to toggle the panel.
+**Fixed in 0.4.8** · The menu bar panel now closes before TokenTray shows an update, a check result or an error. You can reopen the panel after dismissing the dialog.
 
 **Quota readings** · Hover over the menu bar percentage to see when it was last updated. If all readings expire, the last percentage stays visible in gray. Click it to open the panel. Fresh readings restore the normal appearance.
 
-**Using 0.4.3 through 0.4.6?** Choose **••• → Check for TokenTray Updates… → Download and Restart**. If you use the public 0.4.2 release or earlier, download the ZIP once and follow the manual steps below.
+**Using 0.4.3 through 0.4.7?** Choose **••• → Check for TokenTray Updates… → Download and Restart**. If the panel covers the update dialog or you use 0.4.2 or earlier, follow the manual ZIP installation steps below.
 
 **Update notifications** · TokenTray checks GitHub at launch and about every 12 hours while running. A newer Mac release, including a preview, appears under **•••** with its version number. Allow macOS notifications for a one-time alert per version. Click the alert to review the update. The app downloads and restarts only after you confirm.
 
@@ -49,7 +49,7 @@ The quota panel, installed list and catalog now use distinct monochrome marks fo
 
 This Apple Silicon preview is ad hoc signed and has no Apple notarization. Only continue if you trust the source.
 
-1. Download the **arm64 ZIP** and **SHA256SUMS.txt** from the same [TokenTray release](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.7). In Terminal, run `shasum -a 256 -c SHA256SUMS.txt` in the folder containing both files. Check that the ZIP reports **OK**.
+1. Download the **arm64 ZIP** and **SHA256SUMS.txt** from the same [TokenTray release](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.8). In Terminal, run `shasum -a 256 -c SHA256SUMS.txt` in the folder containing both files. Check that the ZIP reports **OK**.
 2. Quit any older copy. Double-click the ZIP in Finder, drag **TokenTray.app** to **Applications**, then double-click it there.
 3. If macOS cannot verify the developer or check the app for malicious software, dismiss the alert without moving the app to the Trash. Go to **Apple menu  → System Settings → Privacy & Security**. Scroll to **Security**, find **TokenTray** and click **Open Anyway**. Authenticate if prompted and confirm **Open**.
 4. Click the quota indicator in the **menu bar** at the top of your screen. TokenTray has no Dock icon.
@@ -74,11 +74,11 @@ You can review the code and build locally below. The deployment target is macOS 
 
 ## 简体中文
 
-**0.4.7 修复**　点击菜单栏空白处或其他图标时，TokenTray 面板会自动收起。点击 TokenTray 图标仍可打开或关闭面板。
+**0.4.8 修复**　显示新版本提示、检查结果或错误信息前，菜单栏面板会自动收起，不再遮挡更新窗口。关闭提示后即可重新打开面板。
 
 **额度显示**　把鼠标悬停在菜单栏百分比上，即可查看上次更新时间。所有读数都过期时，上次的百分比会变灰，仍可点击打开面板。获取新读数后恢复正常显示。
 
-**正在使用 0.4.3 至 0.4.6？** 点开 **••• → 检查 TokenTray 更新… → 下载并重启**。使用 GitHub 公开版 0.4.2 或更早版本时，请按下方步骤手动安装一次。
+**正在使用 0.4.3 至 0.4.7？** 点开 **••• → 检查 TokenTray 更新… → 下载并重启**。如果面板挡住更新窗口，或你使用的是 0.4.2 及更早版本，请按下方步骤手动安装 ZIP。
 
 **更新提醒**　TokenTray 启动时检查 GitHub，运行期间约每 12 小时再检查一次。发现 Mac 新版（含预览版）后，**•••** 菜单会显示版本号。允许 macOS 通知后，每个版本只提醒一次。点击通知可以查看更新，确认后才会下载并重启。
 
@@ -93,7 +93,7 @@ You can review the code and build locally below. The deployment target is macOS 
 
 此预览版适用于 Apple Silicon，使用临时签名，未经 Apple 公证。请先确认下载来源可信。
 
-1. 从[同一版 TokenTray 的发布页](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.7)下载 **arm64 ZIP** 和 **SHA256SUMS.txt**。在「终端」中进入存放这两个文件的文件夹，运行 `shasum -a 256 -c SHA256SUMS.txt`，确认 ZIP 文件名后显示 **OK**。
+1. 从[同一版 TokenTray 的发布页](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.8)下载 **arm64 ZIP** 和 **SHA256SUMS.txt**。在「终端」中进入存放这两个文件的文件夹，运行 `shasum -a 256 -c SHA256SUMS.txt`，确认 ZIP 文件名后显示 **OK**。
 2. 如已安装旧版，请先退出。在「访达」中双击 ZIP 解压，将 **TokenTray.app** 拖入「应用程序」，再从那里双击打开。
 3. 如果系统提示无法验证开发者，或无法检查 App 是否含有恶意软件，请先关闭提示，保留应用。打开 **苹果菜单  → 系统设置 → 隐私与安全性**，向下滚动到「安全性」，找到 **TokenTray**，点按 **「仍要打开」**。按提示验证身份，再点按「打开」。
 4. 打开后，点击屏幕顶部**菜单栏**中的额度图标即可使用。程序坞中不会显示图标。

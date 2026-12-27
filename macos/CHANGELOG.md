@@ -1,6 +1,6 @@
 # macOS development log
 
-## 0.4.8 · build 18 · unreleased
+## 0.4.8 · build 18 · 2026-12-27 · [preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.8)
 
 - Close the menu bar panel before showing an update offer, check result or error. Keep it closed until the dialog is dismissed so the update controls remain accessible.
 
