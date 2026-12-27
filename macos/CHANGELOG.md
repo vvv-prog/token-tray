@@ -2,6 +2,7 @@
 
 ## 0.4.10 · build 20 · unreleased
 
+- Fade the menu bar icon and quota together over 0.28 seconds. Respect Reduce Motion. Align the icons and decimal points with fixed image boxes, tabular digits and a reserved warning slot. The panel and menu bar show one decimal place, retaining <0.1% and >99.9% for near-boundary values.
 - The Grok Build CLI installation link in the catalog opens the [official terminal installation instructions](https://docs.grok.com/build/overview#install).
 - Rotate the menu bar icon and percentage every five seconds across visible providers with fresh numeric quotas. Each provider shows its lowest remaining window once per cycle. A single provider stays in place. Rotation makes no network requests.
 - A live reading below 10% remaining shows an exclamation mark. When all readings expire, the last reading stays gray. Without a reading the menu bar shows just the app icon.

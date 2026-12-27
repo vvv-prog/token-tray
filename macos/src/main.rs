@@ -495,6 +495,45 @@ fn panel(m: Main, index: usize, r: &Report, t: i64, used: bool) -> Retained<NSVi
     }
     view
 }
+// Animate only the status item. Keep the panel, click target and polling schedule intact.
+fn rotate_status() {
+    let m = Main::new().unwrap();
+    let (button, multiple) = APP.with(|app| {
+        let s = app.get().unwrap().borrow();
+        let t = now();
+        let mut live = s
+            .reports
+            .iter()
+            .flatten()
+            .filter(|r| r.lines.iter().any(|l| r.fresh(l, t)));
+        (s.item.button(m).unwrap(), live.nth(1).is_some())
+    });
+    let advance = move || {
+        APP.with(|app| {
+            let mut s = app.get().unwrap().borrow_mut();
+            s.rotation_pending = false;
+            s.render_status(m, true);
+        })
+    };
+    if !multiple || NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion() {
+        advance();
+        return;
+    }
+    let incoming = button.clone();
+    let swap = block2::RcBlock::new(move || {
+        advance();
+        NSAnimationContext::beginGrouping();
+        NSAnimationContext::currentContext().setDuration(0.16);
+        incoming.animator().setAlphaValue(1.);
+        NSAnimationContext::endGrouping();
+    });
+    NSAnimationContext::beginGrouping();
+    let context = NSAnimationContext::currentContext();
+    context.setDuration(0.12);
+    context.setCompletionHandler(Some(&swap));
+    button.animator().setAlphaValue(0.16);
+    NSAnimationContext::endGrouping();
+}
 impl State {
     // Change the appearance at expiry without polling the providers again.
     fn watch_expiry(&mut self, at: i64, t: i64) {
@@ -531,14 +570,7 @@ impl State {
             let delay = std::time::Duration::from_secs(5);
             if let Ok(when) = dispatch2::DispatchTime::try_from(delay) {
                 self.rotation_pending = dispatch2::DispatchQueue::main()
-                    .after(when, || {
-                        // Touch only the status button. Never rebuild the open panel or query CLIs.
-                        APP.with(|app| {
-                            let mut s = app.get().unwrap().borrow_mut();
-                            s.rotation_pending = false;
-                            s.render_status(Main::new().unwrap(), true);
-                        });
-                    })
+                    .after(when, rotate_status)
                     .is_ok();
             }
         }
@@ -564,11 +596,17 @@ impl State {
                 lang::pair("上次更新", "Last updated"),
                 stamp(r.at)
             ));
-            let warning = if !stale && r.line.left < 10. { "!" } else { "" };
+            // Figure spaces align the decimal point. A punctuation space reserves the alert slot.
+            let padding = "\u{2007}".repeat(6usize.saturating_sub(value.len()));
+            let warning = if !stale && r.line.left < 10. {
+                "!"
+            } else {
+                "\u{2008}"
+            };
             (
-                format!(" {value}{warning}"),
+                format!(" {padding}{value}{warning}"),
                 tip,
-                marks::icon(r.provider, m),
+                marks::status_icon(r.provider, m),
             )
         } else {
             (
@@ -585,6 +623,10 @@ impl State {
         if self.item.length() != width {
             self.item.setLength(width);
         }
+        button.setAlignment(NSTextAlignment::Left);
+        button.setFont(Some(&NSFont::monospacedDigitSystemFontOfSize_weight(
+            13., 0.,
+        )));
         button.setTitle(&ns(&text));
         button.setAppearsDisabled(stale);
         button.setToolTip(Some(&ns(&tip)));

@@ -983,7 +983,7 @@ pub fn smoke(m: Main, online: bool) {
                     at: now(),
                     lines: vec![Line {
                         label: label.into(),
-                        left: 8.,
+                        left: [89., 87.565, 100.][i],
                         reset: Some(now() + 600),
                     }],
                     note: String::new(),
@@ -991,6 +991,7 @@ pub fn smoke(m: Main, online: bool) {
             }
         });
         let width = button.bounds().size.width;
+        let cell_width = button.cell().unwrap().cellSize().width;
         let first = state(|s| s.tray.root.subviews().objectAtIndex(0));
         for (provider, tool) in TOOLS.iter().enumerate().take(PROVIDERS) {
             let start = std::time::Instant::now();
@@ -999,7 +1000,18 @@ pub fn smoke(m: Main, online: bool) {
                 pump();
             }
             assert!(button.toolTip().unwrap().to_string().contains(tool.1));
-            assert_eq!(button.image(), marks::icon(provider, m));
+            assert_eq!(button.image(), marks::status_icon(provider, m));
+            assert_eq!(button.image().unwrap().size(), NSSize::new(17., 17.));
+            assert_eq!(
+                button.title().to_string().trim(),
+                pct([89., 87.565, 100.][provider], used_mode())
+            );
+            assert!(button.cell().unwrap().cellSize().width <= width);
+            assert!((button.cell().unwrap().cellSize().width - cell_width).abs() <= 1.);
+            for _ in 0..6 {
+                pump();
+            }
+            assert_eq!(button.alphaValue(), 1.);
             assert_eq!(button.bounds().size.width, width);
             assert!(state(
                 |s| s.tray.pop.isShown() && s.tray.root.subviews().objectAtIndex(0) == first

@@ -343,8 +343,6 @@ pub fn pct(left: f64, used: bool) -> String {
         "<0.1%".into()
     } else if n < 100. && n > 99.9 {
         ">99.9%".into()
-    } else if n.fract() == 0. {
-        format!("{n:.0}%")
     } else {
         format!("{n:.1}%")
     }
@@ -416,8 +414,10 @@ mod tests {
     }
     #[test]
     fn percent_boundaries() {
-        assert_eq!(pct(100., true), "0%");
-        assert_eq!(pct(0., true), "100%");
+        assert_eq!(pct(100., true), "0.0%");
+        assert_eq!(pct(89., false), "89.0%");
+        assert_eq!(pct(87.565, false), "87.6%");
+        assert_eq!(pct(0., true), "100.0%");
         assert_eq!(pct(99.99, false), ">99.9%");
         assert_eq!(pct(99.99, true), "<0.1%");
     }

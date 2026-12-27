@@ -26,20 +26,39 @@ fn artwork(id: &str) -> Option<&'static [u8]> {
     })
 }
 thread_local! {
+    static STATUS_ICONS: [OnceCell<Option<Retained<NSImage>>>; super::PROVIDERS] = const { [const { OnceCell::new() }; super::PROVIDERS] };
     static ICONS:[OnceCell<Option<Retained<NSImage>>>;TOOLS.len()]=const{[const { OnceCell::new() };TOOLS.len()]};
+}
+fn template(svg: &[u8]) -> Option<Retained<NSImage>> {
+    let data = NSData::with_bytes(svg);
+    let image = NSImage::initWithData(NSImage::alloc(), &data)?;
+    if !image.isValid() {
+        return None;
+    }
+    image.setSize(NSSize::new(17., 17.));
+    image.setTemplate(true);
+    Some(image)
 }
 pub fn icon(index: usize, _m: Main) -> Option<Retained<NSImage>> {
     ICONS.with(|cache| {
         cache[index]
+            .get_or_init(|| template(artwork(TOOLS[index].0)?))
+            .clone()
+    })
+}
+pub fn status_icon(index: usize, m: Main) -> Option<Retained<NSImage>> {
+    // Keep the same 17 pt image box. The solid marks need more optical
+    // padding than Grok's thin strokes. Leave panel artwork unchanged.
+    let viewport = match TOOLS[index].0 {
+        "codex" => "-1.5 -1.5 27 27",
+        "agy" => "-0.5 -0.5 25 25",
+        _ => return icon(index, m),
+    };
+    STATUS_ICONS.with(|cache| {
+        cache[index]
             .get_or_init(|| {
-                let data = NSData::with_bytes(artwork(TOOLS[index].0)?);
-                let image = NSImage::initWithData(NSImage::alloc(), &data)?;
-                if !image.isValid() {
-                    return None;
-                }
-                image.setSize(NSSize::new(17., 17.));
-                image.setTemplate(true);
-                Some(image)
+                let svg = std::str::from_utf8(artwork(TOOLS[index].0)?).ok()?;
+                template(svg.replacen("0 0 24 24", viewport, 1).as_bytes())
             })
             .clone()
     })
