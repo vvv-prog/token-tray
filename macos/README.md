@@ -65,7 +65,7 @@ You can review the code and build locally below. The deployment target is macOS 
 ## What runs on your Mac
 
 - **Menu bar.** Hover for the time of the last reading. The lowest current quota takes priority. If all readings expire, the last percentage stays visible in gray. A dash means there is no reading to show. The menu bar cache is in memory only.
-- **Quotas.** TokenTray looks for 15 command names in `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` and `~/.cargo/bin`. It reads recent local Codex session records for limits, resets and credits. Data can be stale, missing or from the last account used. It does not send those records to a server.
+- **Quotas.** TokenTray looks for 15 command names in `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` and `~/.cargo/bin`. The 0.4.8 preview reads local Codex session records. Starting with 0.4.9, the panel uses the signed-in Codex CLI (`codex app-server`, `account/rateLimits/read`) on startup, manual refresh and approximately every five minutes. No chat message is sent. If the query fails, the last successful reading or a local record is shown in gray. Local records may belong to a previous account. To disable Codex before launch, run `defaults write io.github.vvv-prog.TokenTray Codex -bool false`.
 - **Network access.** From first launch, detected Grok and Antigravity tools run `grok usage --json` and `agy usage --json` about every five minutes using their own sign-ins. Only use trusted installations. Disable individual quota sources via **••• → Visible CLIs**. To opt out before launching, run `defaults write io.github.vvv-prog.TokenTray Grok -bool false` and `defaults write io.github.vvv-prog.TokenTray Antigravity -bool false`.
 - **CLI management.** Opening the CLI tab checks versions using local commands and upstream sources including npm, PyPI, GitHub and vendor services. Install and update options depend on the detected distribution channel. Review the proposed command before confirming. The app can replace supported standalone Codex and Gemini API binaries. Third-party installers manage their own changes.
 - **Automatic CLI updates** are off on a fresh installation. If enabled, eligible installed tools are checked about every six hours while the app runs. A manual version check can also trigger enabled updates. Quota visibility and update policy are independent. TokenTray asks you to confirm before downloading its own update.
@@ -103,7 +103,7 @@ You can review the code and build locally below. The deployment target is macOS 
 **如果校验失败、应用已损坏，或系统提示检测到恶意软件或应用将损坏电脑，请停止安装，不要强行打开。** [查看 Apple 官方说明](https://support.apple.com/zh-cn/102445)
 
 - **菜单栏**　悬停可见上次更新时间。优先显示有效额度中的最低值。全部过期时保留上次的百分比并显示为灰色，没有可显示的记录时才显示横杠。菜单栏只在内存中保留上次读数。
-- 默认读取本机 Codex 近期记录。检测到 Grok 或 Antigravity 后，会调用已登录的 CLI 联网读取额度。请只使用可信安装来源。可从右上角「••• → 显示 CLI」关闭单项查询。
+- 0.4.8 预览版读取本机 Codex 近期记录。自 0.4.9 起，面板通过已登录的 Codex CLI 在启动时、手动刷新时及约每 5 分钟联网查询额度，无需发送对话消息。查询失败时，灰色显示上次成功读数或本地记录。本地记录可能来自此前登录的账号。启动前可执行 `defaults write io.github.vvv-prog.TokenTray Codex -bool false` 关闭 Codex 查询。检测到 Grok 或 Antigravity 后，会调用已登录的 CLI 联网读取额度。请只使用可信安装来源。可从右上角「••• → 显示 CLI」关闭单项查询。
 - 「CLI 管理」首次打开会联网检查版本。可切换「已安装」和「工具库」，查看更新、安装说明和批量更新入口。15 个命令中只有 Codex、Grok 和 Antigravity 提供额度数据。
 - 新安装默认关闭 CLI 自动更新。开启后，应用运行期间约每 6 小时检查一次，手动检查也可触发更新。可按工具选择自动、仅通知、手动或锁定版本。隐藏额度与更新策略互相独立。
 - 安装包不会添加登录项、创建定时任务、替换终端命令或停用其他管理器。已有 CLI Manager 配置会被复用，请避免重复调度。

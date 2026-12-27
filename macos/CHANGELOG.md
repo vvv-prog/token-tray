@@ -1,5 +1,11 @@
 # macOS development log
 
+## 0.4.9 · build 19 · unreleased
+
+- On startup, manual refresh and the five-minute timer, the panel asks the signed-in Codex CLI for account limits via `account/rateLimits/read`. No prompt is sent. Hidden sources are skipped.
+- On failure, show the last successful reading in gray with its original timestamp. If unavailable, use a local record as a stale fallback. Neither triggers a low-quota warning.
+- Local Apple Silicon validation with Codex CLI 0.177.3 passed both the AppKit refresh button and the timer callback against live data. The callback was invoked directly. 43 tests and the separate packaged update check passed. Other CLI versions and the second Mac remain unverified.
+
 ## 0.4.8 · build 18 · 2026-12-27 · [preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.8)
 
 - Close the menu bar panel before showing an update offer, check result or error. Keep it closed until the dialog is dismissed so the update controls remain accessible.

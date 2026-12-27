@@ -832,6 +832,7 @@ pub fn smoke(m: Main, online: bool) {
         let at = now() - 899;
         update(|s| {
             s.reports[0] = Some(Report {
+                source: Source::Online,
                 name: "Codex".into(),
                 at,
                 lines: vec![Line {
@@ -898,6 +899,34 @@ pub fn smoke(m: Main, online: bool) {
         assert!(pop.isShown());
         println!("Menu bar dismissal and status item toggle OK");
     }
+    if std::env::args().any(|a| a == "--test-codex-refresh") {
+        assert!(visible(0) && !visible(1) && !visible(2));
+        for manual in [true, false] {
+            let started = now();
+            if manual {
+                click(4);
+            } else {
+                let target = state(|s| s.target.clone());
+                unsafe {
+                    let _: () = msg_send![&*target, tick:&*button];
+                }
+            }
+            assert_eq!(state(|s| s.active), Some(0));
+            while state(|s| s.active.is_some()) {
+                assert!(now() - started < 25);
+                pump();
+            }
+            state(|s| {
+                let report = s.reports[0].as_ref().unwrap();
+                assert_eq!(report.source, Source::Online);
+                assert!(
+                    report.at >= started && report.lines.iter().any(|l| report.fresh(l, now()))
+                );
+                assert!(!button.appearsDisabled());
+            });
+            println!("Codex online refresh OK (manual={manual})");
+        }
+    }
     if online {
         click(2);
         let start = std::time::Instant::now();
@@ -945,6 +974,7 @@ pub fn smoke(m: Main, online: bool) {
                 .enumerate()
             {
                 s.reports[i] = Some(Report {
+                    source: Source::Online,
                     name: TOOLS[i].1.into(),
                     at: now(),
                     lines: vec![Line {
@@ -973,6 +1003,9 @@ pub fn smoke(m: Main, online: bool) {
                 .unwrap()
                 .to_string()
                 .contains(lang::pair("上次更新", "Last updated")));
+            let mut cached = state(|s| s.reports[0].clone().unwrap());
+            cached.source = Source::Cached;
+            check_labels(&panel(m, 0, &cached, now(), false));
             let check = NSMenu::new(m);
             state(|s| s.populate(m, &check));
             let expected = match choice {

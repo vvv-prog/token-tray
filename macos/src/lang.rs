@@ -99,6 +99,8 @@ fn translate(s: &str) -> Cow<'_, str> {
         "当前"=>"Current",
         "本地"=>"Local",
         "查询"=>"As of",
+        "上次更新"=>"Last updated",
+        "查询失败"=>"Refresh failed",
         "记录已过期"=>"Stale data",
         "重置时间未知"=>"Reset unknown",
         "积分不限"=>"Unlimited credits",

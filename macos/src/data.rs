@@ -35,12 +35,31 @@ pub struct Line {
     pub left: f64,
     pub reset: Option<i64>,
 }
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Source {
+    #[default]
+    Online,
+    Local,
+    Cached,
+}
+#[derive(Clone, Default)]
 pub struct Report {
+    pub source: Source,
     pub name: String,
     pub at: i64,
     pub lines: Vec<Line>,
     pub note: String,
+}
+// Keep the existing --snapshot and --all output stable.
+impl std::fmt::Debug for Report {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Report")
+            .field("name", &self.name)
+            .field("at", &self.at)
+            .field("lines", &self.lines)
+            .field("note", &self.note)
+            .finish()
+    }
 }
 impl Report {
     fn add(&mut self, label: &str, left: f64, reset: Option<i64>) {
@@ -58,33 +77,49 @@ impl Report {
         line.reset.map_or(limit, |reset| reset.min(limit))
     }
     pub fn fresh(&self, line: &Line, t: i64) -> bool {
-        self.at <= t && t < self.expires_at(line)
+        self.source == Source::Online && self.at <= t && t < self.expires_at(line)
     }
 }
 fn parse_event(bytes: &[u8]) -> Option<Report> {
     let v: Value = serde_json::from_slice(bytes).ok()?;
     let p = &v["payload"];
     let q = &p["rate_limits"];
-    if v["type"] != "event_msg"
-        || p["type"] != "token_count"
-        || !matches!(q["limit_id"].as_str(), None | Some("codex"))
-    {
+    if v["type"] != "event_msg" || p["type"] != "token_count" {
+        return None;
+    }
+    parse_limits(q, timestamp(&v["timestamp"])?, Source::Local)
+}
+pub(crate) fn parse_limits(q: &Value, at: i64, source: Source) -> Option<Report> {
+    let key = |local, online| {
+        if source == Source::Local {
+            local
+        } else {
+            online
+        }
+    };
+    let id = &q[key("limit_id", "limitId")];
+    if !id.is_null() && id != "codex" {
         return None;
     }
     let mut r = Report {
         name: "Codex".into(),
-        at: timestamp(&v["timestamp"])?,
+        source,
+        at,
         ..Default::default()
     };
     for w in [&q["primary"], &q["secondary"]] {
-        if let Some(u) = w["used_percent"].as_f64() {
-            let label = match w["window_minutes"].as_u64() {
+        if let Some(u) = w[key("used_percent", "usedPercent")].as_f64() {
+            let label = match w[key("window_minutes", "windowDurationMins")].as_u64() {
                 Some(10080) => "本周".into(),
                 Some(300) => "5 小时".into(),
                 Some(n) => format!("{n} 分钟"),
                 None => "当前".into(),
             };
-            r.add(&label, 100. - u, timestamp(&w["resets_at"]));
+            r.add(
+                &label,
+                100. - u,
+                timestamp(&w[key("resets_at", "resetsAt")]),
+            );
         }
     }
     let c = &q["credits"];

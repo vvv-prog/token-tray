@@ -3,6 +3,7 @@ mod app_feed;
 mod app_menu;
 mod app_notice;
 mod clim;
+mod codex;
 mod data;
 #[path = "../i18n/mod.rs"]
 mod i18n;
@@ -318,11 +319,19 @@ fn next_query() {
             return None;
         }
         s.active = s.pending.pop_front();
+        if s.active.is_some() && s.tray.pop.isShown() {
+            s.paint(Main::new().unwrap());
+        }
         s.active
+            .map(|i| (i, if i == 0 { s.reports[0].clone() } else { None }))
     });
-    if let Some(i) = next {
+    if let Some((i, previous)) = next {
         std::thread::spawn(move || {
-            let r = if i == 0 { local() } else { query(TOOLS[i].0) };
+            let r = if i == 0 {
+                codex::refresh(previous)
+            } else {
+                query(TOOLS[i].0)
+            };
             dispatch2::DispatchQueue::main().exec_async(move || {
                 update(|s| {
                     s.active = None;
@@ -415,10 +424,10 @@ fn panel(m: Main, index: usize, r: &Report, t: i64, used: bool) -> Retained<NSVi
     let muted = NSColor::secondaryLabelColor();
     heading(&view, index, h - 8., true);
     if r.at > 0 {
-        let src = if r.name == "Codex" {
-            "本地"
-        } else {
-            "查询"
+        let src = match r.source {
+            Source::Online => "查询",
+            Source::Local => "本地",
+            Source::Cached => "上次更新",
         };
         label(
             &view,
@@ -452,7 +461,9 @@ fn panel(m: Main, index: usize, r: &Report, t: i64, used: bool) -> Retained<NSVi
             fresh && l.left < 10.,
             if fresh { &main } else { &muted },
         );
-        let reset = if !fresh {
+        let reset = if r.source != Source::Online {
+            "查询失败".into()
+        } else if !fresh {
             "记录已过期".into()
         } else {
             l.reset
@@ -664,8 +675,8 @@ impl State {
         for (i, path) in &self.found {
             let i = *i;
             let kind = match i {
-                0 => "本地记录",
-                1 | 2 => "联网查询",
+                0 if path.is_dir() => "本地记录",
+                0..=2 => "联网查询",
                 _ => "仅显示安装状态",
             };
             let it = add(
