@@ -237,15 +237,15 @@ impl State {
             }
             self.button(
                 v,
-                if self.active.is_some() {
+                self.app_status.unwrap_or(if self.active.is_some() {
                     "正在刷新…"
                 } else {
                     "刷新额度"
-                },
+                }),
                 4,
                 rect(12., 10., 356., 30.),
                 true,
-                self.active.is_none(),
+                self.active.is_none() && self.app_status.is_none(),
             );
         }
         let size = NSSize::new(WIDTH, h);
@@ -448,7 +448,9 @@ impl State {
             line(v, y - 2.);
         }
         let info = mgr.error.map(String::from).unwrap_or_else(|| {
-            if !t.message.is_empty() {
+            if let Some(status) = self.app_status {
+                status.into()
+            } else if !t.message.is_empty() {
                 t.message.clone()
             } else if mgr.checked > 0 {
                 format!("上次检查  {}", stamp(mgr.checked))
@@ -789,5 +791,17 @@ pub fn smoke(m: Main, online: bool) {
     }
     assert!(menu.itemAtIndex(1).unwrap().submenu().is_some());
     assert_eq!(menu.itemAtIndex(0).unwrap().state() != 0, automatic());
+    let app_check = menu.itemWithTag(9).expect("self-update menu item");
+    assert!(app_check.isEnabled());
+    assert_eq!(app_check.title().to_string(), app_menu::label());
+    if std::env::args().any(|a| a == "--check-app") {
+        menu.performActionForItemAtIndex(menu.indexOfItemWithTag(9));
+        assert!(state(|s| s.app_status.is_some()));
+        let start = std::time::Instant::now();
+        while state(|s| s.manager.running) {
+            assert!(start.elapsed().as_secs() < 120);
+            pump();
+        }
+    }
     state(|s| s.tray.pop.close());
 }

@@ -1,3 +1,6 @@
+mod app_bundle;
+mod app_feed;
+mod app_menu;
 mod clim;
 mod data;
 mod jobs;
@@ -5,6 +8,7 @@ mod lang;
 mod manager;
 mod marks;
 mod releases;
+mod self_update;
 mod settings;
 mod tray;
 use data::*;
@@ -75,6 +79,7 @@ struct State {
     pending: std::collections::VecDeque<usize>,
     active: Option<usize>,
     manager: manager::Manager,
+    app_status: Option<&'static str>,
     tray: tray::Tray,
 }
 thread_local! {static APP:OnceCell<RefCell<State>>=const{OnceCell::new()};}
@@ -101,6 +106,7 @@ define_class!(
             3 => refresh(),
             4 => NSApplication::sharedApplication(self.mtm()).terminate(None),
             7=>tray::toggle_auto(),
+            9=>app_menu::check(),
             8=>{let _=std::process::Command::new("/usr/bin/open").arg("-R").arg(home().join("Library/Application Support/CLIManager/tokentray-auto.json")).spawn();},
             200..=299=>tray::policy((item.tag()-200) as usize),
             tag if tag>=100=>reveal((tag-100) as usize),
@@ -622,7 +628,13 @@ impl State {
         add(&sources, "每 5 分钟重新扫描，隐藏后停止刷新", -1, false);
         add(menu, "显示 CLI", -1, !self.found.is_empty()).setSubmenu(Some(&sources));
         sep();
-        add(menu, "退出 TokenTray", 4, true);
+        add(
+            menu,
+            self.app_status.unwrap_or(&app_menu::label()),
+            9,
+            !self.manager.running,
+        );
+        add(menu, "退出 TokenTray", 4, self.app_status.is_none());
     }
 }
 fn main() {
@@ -693,6 +705,7 @@ fn main() {
                 pending: Default::default(),
                 active: None,
                 manager: Default::default(),
+                app_status: None,
                 tray: tray::Tray::new(m),
             }))
             .ok()
@@ -716,8 +729,16 @@ fn main() {
             println!("AppKit menu OK");
             std::process::exit(0);
         }
-        refresh();
-
+        if std::env::args().nth(1).as_deref() == Some("--tokentray-relaunch") {
+            dispatch2::DispatchQueue::main().exec_async(|| {
+                if !self_update::acknowledge() {
+                    std::process::exit(1)
+                }
+                refresh();
+            });
+        } else {
+            refresh()
+        }
         app
     });
     app.run();
