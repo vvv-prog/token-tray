@@ -3,7 +3,7 @@
 <p align="center">
   <strong>在 Windows 托盘和 Mac 菜单栏查看 AI 编程额度、重置时间和 CLI 更新。</strong><br>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4"><img alt="Windows v0.2.4" src="https://img.shields.io/badge/Windows-v0.2.4-2563a0?style=flat-square"></a>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.8"><img alt="macOS v0.4.8 Preview" src="https://img.shields.io/badge/macOS-v0.4.8%20Preview-566c7f?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.9"><img alt="macOS v0.4.9 Preview" src="https://img.shields.io/badge/macOS-v0.4.9%20Preview-566c7f?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="累计下载次数" src="https://img.shields.io/github/downloads/vvv-prog/token-tray/total?style=flat-square&amp;color=2da44e&amp;cacheSeconds=300"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
 </p>
@@ -16,7 +16,7 @@
 |---|---|---|---|
 | Windows x64 · 安装版（推荐一般用户） | [v0.2.4 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4) | [下载安装包](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 家额度来源，14 款 CLI |
 | Windows x64 · 便携版 | [v0.2.4 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 家额度来源，14 款 CLI |
-| macOS · Apple Silicon | [v0.4.8 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.8) | [下载 ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.8/TokenTray-0.4.8-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.8/SHA256SUMS.txt) | 3 家额度来源，检测 15 个命令名 |
+| macOS · Apple Silicon | [v0.4.9 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.9) | [下载 ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.9/TokenTray-0.4.9-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.9/SHA256SUMS.txt) | 3 家额度来源，检测 15 个命令名 |
 
 **安装版**适合日常使用。安装后可删除安装包，从开始菜单启动。**便携版**免安装，请将下载的 EXE 保留在固定位置。开机自启默认关闭，可在首次安装时勾选，也可右键托盘图标切换 **开机自启**。
 
@@ -24,13 +24,13 @@ Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 
 
 ## macOS 菜单栏
 
-**0.4.8 修复**　显示新版本提示、检查结果或错误信息前，菜单栏面板会自动收起，不再遮挡更新窗口。关闭提示后即可重新打开面板。
+**0.4.9 新功能**　TokenTray 通过已登录的 Codex CLI 联网查询额度，启动时和约每 5 分钟自动查询一次，也可以点击「刷新额度」立即查询，无需发送对话消息。查询失败时，面板以灰色显示上次读数，并保留原始时间。
 
 **额度显示**　把鼠标悬停在菜单栏百分比上，即可查看上次更新时间。所有读数都过期时，上次的百分比会变灰，仍可点击打开面板。获取新读数后恢复正常显示。
 
 **十种界面语言**　从「••• → 语言 / Language」选择简体中文、繁体中文、英语、日语、韩语、德语、法语、西班牙语、巴西葡语或俄语。切换立即生效，重启保留选择。启动或重新选择「跟随系统」时读取第一首选语言，未支持的语言回退到英语。
 
-**正在使用 0.4.3 至 0.4.7？** 点开 **••• → 检查 TokenTray 更新… → 下载并重启**。如果面板挡住更新窗口，或你使用的是 0.4.2 及更早版本，请按下方步骤手动安装 ZIP。
+**正在使用 0.4.3 至 0.4.8？** 点开 **••• → 检查 TokenTray 更新… → 下载并重启**。如果面板挡住更新窗口，或你使用的是 0.4.2 及更早版本，请按下方步骤手动安装 ZIP。
 
 **更新提醒**　TokenTray 启动时检查 GitHub，运行期间约每 12 小时再检查一次。发现 Mac 新版（含预览版）后，**•••** 菜单会显示版本号。允许 macOS 通知后，每个版本只提醒一次。点击通知可以查看更新，确认后才会下载并重启。
 
@@ -38,7 +38,7 @@ Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 
 
 此预览版适用于 Apple Silicon，使用临时签名，未经 Apple 公证。请先确认下载来源可信。
 
-1. 从[同一版 TokenTray 的发布页](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.8)下载 **arm64 ZIP** 和 **SHA256SUMS.txt**。在「终端」中进入存放这两个文件的文件夹，运行 `shasum -a 256 -c SHA256SUMS.txt`，确认 ZIP 文件名后显示 **OK**。
+1. 从[同一版 TokenTray 的发布页](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.9)下载 **arm64 ZIP** 和 **SHA256SUMS.txt**。在「终端」中进入存放这两个文件的文件夹，运行 `shasum -a 256 -c SHA256SUMS.txt`，确认 ZIP 文件名后显示 **OK**。
 2. 如已安装旧版，请先退出。在「访达」中双击 ZIP 解压，将 **TokenTray.app** 拖入「应用程序」，再从那里双击打开。
 3. 如果系统提示无法验证开发者，或无法检查 App 是否含有恶意软件，请先关闭提示，保留应用。打开 **苹果菜单  → 系统设置 → 隐私与安全性**，向下滚动到「安全性」，找到 **TokenTray**，点按 **「仍要打开」**。按提示验证身份，再点按「打开」。
 4. 打开后，点击屏幕顶部**菜单栏**中的额度图标即可使用。程序坞中不会显示图标。
@@ -61,7 +61,7 @@ Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 
   <sub>Mac 英文界面 · 额度为示例数据，版本状态仅供演示</sub>
 </p>
 
-- **剩余额度** 从本地会话读取 Codex 用量和积分。检测到 Grok 或 Antigravity 后，会调用已登录的 CLI 联网查询。可在「••• → 显示 CLI」逐项关闭。[首次启动前关闭联网查询](macos/README.md#what-runs-on-your-mac)
+- **剩余额度**　从首次启动起，TokenTray 会调用检测到的 Codex、Grok 和 Antigravity CLI，使用已有登录状态联网查询额度。可在「••• → 显示 CLI」逐项关闭。[首次启动前关闭联网查询](macos/README.md#what-runs-on-your-mac)
 - **CLI 管理** 首次打开会检查版本。可切换已安装列表与工具库，按工具选择自动、仅通知、手动或锁定版本。命令名可能指向同一个程序。
 - **应用更新与 CLI 更新分别设置**。取消勾选「••• → 自动检查 TokenTray 更新」，即可仅保留手动检查。[首次启动前关闭及通知设置](macos/README.md#简体中文) · [可选的 CLI 后台检查](macos/README.md#optional-background-checks)
 

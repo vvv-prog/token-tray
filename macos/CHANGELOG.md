@@ -1,6 +1,6 @@
 # macOS development log
 
-## 0.4.9 · build 19 · unreleased
+## 0.4.9 · build 19 · 2026-12-27 · [preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.9)
 
 - On startup, manual refresh and the five-minute timer, the panel asks the signed-in Codex CLI for account limits via `account/rateLimits/read`. No prompt is sent. Hidden sources are skipped.
 - On failure, show the last successful reading in gray with its original timestamp. If unavailable, use a local record as a stale fallback. Neither triggers a low-quota warning.
