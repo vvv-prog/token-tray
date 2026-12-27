@@ -577,7 +577,17 @@ fn watch_menu_bar(opening: u64, previous: [u32; 3]) {
     });
 }
 
+pub fn close() {
+    let pop = state(|s| s.tray.pop.clone());
+    if pop.isShown() {
+        pop.close();
+    }
+}
+
 pub fn show(m: Main) {
+    if NSApplication::sharedApplication(m).modalWindow().is_some() {
+        return;
+    }
     let (pop, button) = state(|s| (s.tray.pop.clone(), s.item.button(m).unwrap()));
     if pop.isShown() {
         pop.close();
@@ -1037,6 +1047,9 @@ pub fn smoke(m: Main, online: bool) {
     let app_check = menu.itemWithTag(9).expect("self-update menu item");
     assert!(app_check.isEnabled());
     assert_eq!(app_check.title().to_string(), app_menu::label());
+    if std::env::args().any(|a| a == "--test-update-dialog") {
+        app_menu::smoke_dialogs(m);
+    }
     if std::env::args().any(|a| a == "--check-app") {
         menu.performActionForItemAtIndex(menu.indexOfItemWithTag(9));
         assert!(state(|s| s.app_status.is_some()));

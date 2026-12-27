@@ -14,6 +14,9 @@ pub fn label() -> String {
 }
 fn message(title: &str, body: &str, version: Option<&str>) -> bool {
     let m = Main::new().unwrap();
+    // The status popover can float above an app-modal alert. Close it here,
+    // after the asynchronous check, even if it was reopened during the wait.
+    tray::close();
     let alert = NSAlert::new(m);
     alert.setMessageText(&ns(title));
     alert.setInformativeText(&ns(body));
@@ -161,4 +164,30 @@ fn begin(manual: bool, force: bool) {
             });
         });
     }
+}
+
+// Exercise both dialog layouts without contacting GitHub or starting an install.
+pub fn smoke_dialogs(m: Main) {
+    for version in [None, Some("test")] {
+        let pop = APP.with(|a| a.get().unwrap().borrow().tray.pop.clone());
+        assert!(pop.isShown());
+        let check = block2::RcBlock::new(move || {
+            let app = NSApplication::sharedApplication(m);
+            assert!(app.modalWindow().is_some_and(|w| w.isVisible()));
+            assert!(!pop.isShown());
+            tray::show(m);
+            assert!(!pop.isShown());
+            app.stopModalWithCode(NSAlertFirstButtonReturn);
+        });
+        // Run inside NSAlert's nested modal loop on the main thread.
+        unsafe {
+            let modes = objc2_foundation::NSArray::from_slice(&[NSModalPanelRunLoopMode]);
+            let run_loop: *mut AnyObject = msg_send![objc2::class!(NSRunLoop), currentRunLoop];
+            let _: () = msg_send![run_loop, performInModes:&*modes, block:&*check];
+        }
+        assert!(!message("TokenTray", "AppKit test", version));
+        tray::show(m);
+        assert!(APP.with(|a| a.get().unwrap().borrow().tray.pop.isShown()));
+    }
+    println!("Update dialogs OK");
 }

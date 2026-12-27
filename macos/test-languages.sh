@@ -17,7 +17,8 @@ smoke() {
 }
 # The switch test restores the original selection through the actual menu action.
 defaults write "$suite" TokenTrayLanguage -int 6
-smoke --test-language-switch -AppleInterfaceStyle Dark
+smoke --test-language-switch --test-update-dialog -AppleInterfaceStyle Dark
+grep -Fx "Update dialogs OK" "$tmp/result"
 grep '^Language ' "$tmp/result"
 smoke -AppleLanguages '(ja)' -AppleInterfaceStyle Light
 grep -q '^locale 6 / Verfügbar$' "$tmp/result"
