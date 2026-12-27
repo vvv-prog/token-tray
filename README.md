@@ -14,8 +14,11 @@
 
 | Platform | Current version | Download | Coverage |
 |---|---|---|---|
-| Windows x64 | [v0.2.0 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 quota providers, 14 CLIs |
+| Windows x64 · Installer (recommended for most users) | Not yet released | [Check Releases](https://github.com/vvv-prog/token-tray/releases) for `token-tray-setup-x64.exe` | 8 quota providers, 14 CLIs |
+| Windows x64 · Portable | [v0.2.0 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 quota providers, 14 CLIs |
 | macOS · Apple Silicon | [v0.4.4 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/TokenTray-0.4.4-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/SHA256SUMS.txt) | 3 quota providers, 15 command names |
+
+**Installer** for everyday use. After setup, delete the downloaded installer and launch TokenTray from Start. **Portable** needs no installation. Keep the downloaded EXE in a fixed location. Startup is off by default. Opt in during setup or right-click the tray icon and choose **Launch at startup**.
 
 Windows and macOS ship separately. GitHub’s **Latest** points to Windows stable. Use the Mac preview link above for Apple Silicon. Both apps use Rust and native controls. Automatic CLI updates are opt-in and depend on the installation channel.
 
@@ -78,6 +81,12 @@ Switching between Claude Code, Codex and Cursor? Click the tray icon to see whic
 - **Keep CLIs up to date.** Check installed versions, update individual tools or a batch, or opt in to daily updates.
 
 ### First run
+
+**Installer (once released)** — Run `token-tray-setup-x64.exe` to install for your account in `%LOCALAPPDATA%\Programs\TokenTray-Installed` without admin rights. Setup creates a Start menu shortcut and offers a desktop shortcut and launch at sign-in. Keep portable copies outside this folder.
+
+Both editions share your settings. Only one copy runs at a time. Before switching, disable startup in the original copy and quit it. Setup preserves an existing TokenTray startup command and hides the startup option if the entry is occupied.
+
+**Portable**
 
 1. Save [token-tray.exe](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) in a writable folder such as `%LOCALAPPDATA%\Programs\TokenTray`. No setup or extraction is needed.
 2. Double-click the file. Look for TokenTray in the system tray, including the hidden icons menu.
@@ -204,6 +213,8 @@ Please follow the [security policy](SECURITY.md#reporting-a-vulnerability) to re
 
 Right-click **Check for updates**. If a newer stable release is available, confirm once to download, verify, replace the executable in place and restart. The Windows app checks for its own updates only on request.
 
+Both editions update using only `token-tray.exe` and `SHA256SUMS.txt`. To upgrade an installation manually, quit and run the newer installer. Settings and startup choices are preserved. Compare `Get-FileHash .\token-tray-setup-x64.exe -Algorithm SHA256` with `SHA256SUMS-setup.txt`. To uninstall, quit and use Windows Settings → Apps → Installed apps. User settings, update backups and other copies remain.
+
 <details>
 <summary>Verification, automatic rollback and backups</summary>
 
@@ -220,7 +231,7 @@ Right-click **Check for updates**. If a newer stable release is available, confi
 
 1. Download the new `token-tray.exe` and `SHA256SUMS.txt` from this repository’s **Releases** into a temporary folder. Run `Get-FileHash .\token-tray.exe -Algorithm SHA256` there and compare the hash with the checksum. Stop if they differ.
 2. Select `Quit` and wait for TokenTray to exit. Rename the installed file to `token-tray.previous.exe` and put the new `token-tray.exe` in its original location.
-3. Start the new version and check the menu version and your settings. Keeping the same path preserves startup behavior. If you moved the executable and previously enabled `Launch at startup`, toggle it off and back on in the new location.
+3. Start the new version and check the menu version and your settings. Keeping the same path preserves startup behavior. Before moving a portable copy, disable startup at the original location. Enable it again after moving.
 
 Settings live outside the program folder. No credentials need to be copied. To roll back, quit the new version and restore the backup under the original filename. If the release notes mention a settings migration, back up `%APPDATA%\token-tray\config.json` before upgrading if it exists.
 
@@ -240,7 +251,9 @@ cargo test --offline --locked
 cargo build --release --offline --locked
 ```
 
-Local builds can contain user paths. Use the release workflow for distribution. The executable is written to `target\release\token-tray.exe`. Pushing a tag matching the package version (e.g. `v0.2.0`) builds a draft GitHub Release with the executable, SHA-256 checksum, license and dependency notices. The workflow checks the uploaded SHA-256 digests of all four assets. Review the draft and publish it manually only after the workflow succeeds.
+Run `./packaging/package.ps1` to download and verify Inno Setup 6.7.3 and generate the installer and two checksum files in `target\release`. Run `./packaging/test.ps1` for isolated installation and removal tests. The portable checksum stays in a single-entry `SHA256SUMS.txt` for existing updaters.
+
+Local builds can contain user paths. Use the release workflow for distribution. A tag matching the package version creates a draft and checks SHA-256 digests for all six assets (both executables, both checksum files, license and dependency notices). Review before publishing. Once the first installer is published and verified under Latest, update both README files with the new status, version and direct links to `releases/latest/download/token-tray-setup-x64.exe` and `releases/latest/download/SHA256SUMS-setup.txt`.
 
 ## Contributors
 

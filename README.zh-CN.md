@@ -14,8 +14,11 @@
 
 | 平台 | 当前版本 | 下载 | 额度与 CLI |
 |---|---|---|---|
-| Windows x64 | [v0.2.0 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 家额度来源，14 款 CLI |
+| Windows x64 · 安装版（推荐一般用户） | 尚未发布 | [查看 Releases](https://github.com/vvv-prog/token-tray/releases) · 发布后选择 `token-tray-setup-x64.exe` | 8 家额度来源，14 款 CLI |
+| Windows x64 · 便携版 | [v0.2.0 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.0) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 家额度来源，14 款 CLI |
 | macOS · Apple Silicon | [v0.4.4 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.4) | [下载 ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/TokenTray-0.4.4-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.4/SHA256SUMS.txt) | 3 家额度来源，检测 15 个命令名 |
+
+**安装版**适合日常使用，安装后可删除安装包，从开始菜单启动。**便携版**免安装，下载的 EXE 就是程序，请保留在固定位置。开机自启默认关闭，可在首次安装时勾选，也可右键托盘图标切换 **开机自启**。
 
 Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 请使用上表中的预览版链接。两个版本都使用 Rust 和原生界面，CLI 自动更新默认关闭，可用操作取决于安装渠道。
 
@@ -78,6 +81,12 @@ Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 
 - **管理 CLI**　查看已安装版本，单独或批量更新工具。也可选择每日自动检查并更新。
 
 ### 首次使用
+
+**安装版（发布后）** 运行 `token-tray-setup-x64.exe`，仅为当前用户安装到 `%LOCALAPPDATA%\Programs\TokenTray-Installed`，无需管理员权限。自动添加开始菜单快捷方式，可选桌面快捷方式及开机自启。请勿将便携版放入此目录。
+
+两种版本共用用户配置，同一时间只能运行一个副本。切换前请在原副本中关闭开机自启并退出。若已有其他 TokenTray 自启命令，安装程序会保留它并隐藏自启选项。
+
+**便携版**
 
 1. 将 [token-tray.exe](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) 保存到固定的可写目录，例如 `%LOCALAPPDATA%\Programs\TokenTray`。无需安装或解压。
 2. 双击运行，在任务栏通知区域找到 TokenTray。若没看到，请展开隐藏的图标。
@@ -204,6 +213,8 @@ TokenTray 只读取本机凭据，不修改凭据文件。在线查询通过 Win
 
 右键选择 **检查更新**。若发现更高的正式版本，确认一次即可下载、校验、原位替换并自动重启。Windows 版仅在手动检查时查询应用新版。
 
+两个版本在线更新都只下载 `token-tray.exe` 和 `SHA256SUMS.txt`。安装版也可先退出，再运行新版安装包覆盖升级，保留配置与自启选择。用 `Get-FileHash .\token-tray-setup-x64.exe -Algorithm SHA256` 核对 `SHA256SUMS-setup.txt`。退出后可在 Windows “设置 → 应用 → 已安装的应用”卸载。卸载保留用户配置、更新备份和其他副本。
+
 <details>
 <summary>校验、自动回退与备份</summary>
 
@@ -220,7 +231,7 @@ TokenTray 只读取本机凭据，不修改凭据文件。在线查询通过 Win
 
 1. 从本仓库的 **Releases** 下载新版本的 `token-tray.exe` 和 `SHA256SUMS.txt` 到临时目录。在该目录运行 `Get-FileHash .\token-tray.exe -Algorithm SHA256`，核对校验值。一旦不匹配，请停止升级。
 2. 右键选择 `退出`，等程序完全关闭。将旧文件改名为 `token-tray.previous.exe`，把新文件放到原来的路径，保持文件名为 `token-tray.exe`。
-3. 启动新版，确认菜单版本号和设置。原路径升级可沿用开机自启项。若移动了程序且原先启用了自启，请在新版中关闭再重新开启 `开机自启`。
+3. 启动新版，确认菜单版本号和设置。原路径升级可沿用开机自启项。如需移动便携版，请先在原位置关闭自启，移动后再重新开启。
 
 设置保存在程序目录之外，升级时无需复制凭据。回退时先退出新版，再将备份恢复为原文件名。若发布说明提及配置格式变化，升级前请另行备份 `%APPDATA%\token-tray\config.json`（如存在）。
 
@@ -240,7 +251,9 @@ cargo test --offline --locked
 cargo build --release --offline --locked
 ```
 
-本地构建可能嵌入用户目录路径，建议使用带路径映射的发布工作流分发程序。输出文件为 `target\release\token-tray.exe`。推送与包版本一致的标签（如 `v0.2.0`）后，GitHub Actions 会创建 Release 草稿，附上程序、SHA-256 校验值、许可证及依赖声明。工作流会比对四个附件的 SHA-256。确认工作流成功并核对草稿后，再手动发布正式版。
+运行 `./packaging/package.ps1` 会下载并校验 Inno Setup 6.7.3，在 `target\release` 生成安装包和两份独立的校验文件。运行 `./packaging/test.ps1` 可隔离测试安装与卸载。便携版沿用单条记录的 `SHA256SUMS.txt`，兼容旧更新器。
+
+本地构建可能嵌入用户路径。分发请使用发布工作流。推送与包版本匹配的标签后，工作流会创建草稿并核对两个 EXE、两份校验文件、许可证和依赖声明共六个附件的 SHA-256。人工核对后再发布。首次发布安装版并确认 Latest 附件可下载后，将两份 README 中的安装版入口改为 `releases/latest/download/token-tray-setup-x64.exe` 和 `releases/latest/download/SHA256SUMS-setup.txt`，同步更新版本及状态。
 
 ## 贡献者
 

@@ -539,63 +539,150 @@ fn create_ring_icon_sized(size: i32, pct: Option<f64>, low: bool, mode: QuotaMod
     }
 }
 
-pub fn is_autostart_enabled() -> bool {
-    unsafe {
-        let mut hkey = std::ptr::null_mut();
-        let sub = to_wide(RUN_SUBKEY);
-        if RegOpenKeyExW(HKEY_CURRENT_USER, sub.as_ptr(), 0, KEY_READ, &mut hkey) != 0 {
-            return false;
-        }
-        let val = to_wide(RUN_VALUE);
-        let mut size: u32 = 0;
-        let rc = RegQueryValueExW(
-            hkey,
-            val.as_ptr(),
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-            &mut size,
-        );
-        RegCloseKey(hkey);
-        rc == 0 && size > 0
+#[derive(Debug, PartialEq)]
+enum Startup {
+    Off,
+    Current,
+    Occupied,
+}
+
+fn classify_startup(command: &[u16], exe: &std::path::Path) -> Startup {
+    use std::os::windows::ffi::OsStrExt;
+    let path: Vec<_> = exe.as_os_str().encode_wide().collect();
+    let quoted = [vec![34], path.clone(), vec![34]].concat();
+    if command == path || command == quoted {
+        Startup::Current
+    } else {
+        Startup::Occupied
     }
 }
 
-pub fn toggle_autostart() {
-    let enabled = is_autostart_enabled();
+fn startup_state(
+    key: windows_sys::Win32::System::Registry::HKEY,
+    exe: &std::path::Path,
+) -> Startup {
+    use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
+    let mut data = [0u16; 1024];
+    let mut size = std::mem::size_of_val(&data) as u32;
+    let mut kind = 0;
+    let result = unsafe {
+        RegQueryValueExW(
+            key,
+            to_wide(RUN_VALUE).as_ptr(),
+            std::ptr::null_mut(),
+            &mut kind,
+            data.as_mut_ptr().cast(),
+            &mut size,
+        )
+    };
+    match result {
+        ERROR_FILE_NOT_FOUND => Startup::Off,
+        ERROR_SUCCESS if kind == REG_SZ && size >= 2 && size % 2 == 0 => {
+            let command = &data[..size as usize / 2];
+            classify_startup(command.strip_suffix(&[0]).unwrap_or(command), exe)
+        }
+        _ => Startup::Occupied,
+    }
+}
+
+pub fn is_autostart_enabled() -> bool {
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
     unsafe {
-        let mut hkey = std::ptr::null_mut();
-        let sub = to_wide(RUN_SUBKEY);
+        let mut key = std::ptr::null_mut();
+        if RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            to_wide(RUN_SUBKEY).as_ptr(),
+            0,
+            KEY_READ,
+            &mut key,
+        ) != 0
+        {
+            return false;
+        }
+        let state = startup_state(key, &exe);
+        RegCloseKey(key);
+        state == Startup::Current
+    }
+}
+
+pub fn toggle_autostart(lang: Lang) {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONWARNING};
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    unsafe {
+        let mut key = std::ptr::null_mut();
         if RegCreateKeyExW(
             HKEY_CURRENT_USER,
-            sub.as_ptr(),
+            to_wide(RUN_SUBKEY).as_ptr(),
             0,
             std::ptr::null(),
             0,
-            KEY_WRITE,
+            KEY_READ | KEY_WRITE,
             std::ptr::null(),
-            &mut hkey,
+            &mut key,
             std::ptr::null_mut(),
         ) != 0
         {
             return;
         }
         let val = to_wide(RUN_VALUE);
-        if enabled {
-            RegDeleteValueW(hkey, val.as_ptr());
-        } else if let Ok(exe) = std::env::current_exe() {
-            let cmd = format!("\"{}\"", exe.to_string_lossy());
-            let wide = to_wide(&cmd);
-            RegSetValueExW(
-                hkey,
-                val.as_ptr(),
-                0,
-                REG_SZ,
-                wide.as_ptr() as *const u8,
-                (wide.len() * 2) as u32,
-            );
+        match startup_state(key, &exe) {
+            Startup::Current => {
+                RegDeleteValueW(key, val.as_ptr());
+            }
+            Startup::Off => {
+                let wide: Vec<u16> = std::iter::once(34)
+                    .chain(exe.as_os_str().encode_wide())
+                    .chain([34, 0])
+                    .collect();
+                RegSetValueExW(
+                    key,
+                    val.as_ptr(),
+                    0,
+                    REG_SZ,
+                    wide.as_ptr().cast(),
+                    (wide.len() * 2) as u32,
+                );
+            }
+            Startup::Occupied => {
+                let msg = if lang == Lang::En {
+                    "Another startup command uses TokenTray. Disable it in the original copy first."
+                } else {
+                    "TokenTray 已有其他启动命令，请先在原副本中关闭开机自启。"
+                };
+                MessageBoxW(
+                    std::ptr::null_mut(),
+                    to_wide(msg).as_ptr(),
+                    to_wide("TokenTray").as_ptr(),
+                    MB_ICONWARNING,
+                );
+            }
         }
-        RegCloseKey(hkey);
+        RegCloseKey(key);
+    }
+}
+
+#[test]
+fn startup_only_owns_the_current_executable() {
+    let exe = std::path::Path::new(r"C:\App Folder\token-tray.exe");
+    for (cmd, expected) in [
+        (r#""C:\App Folder\token-tray.exe""#, Startup::Current),
+        (r"C:\App Folder\token-tray.exe", Startup::Current),
+        (r#""D:\portable\token-tray.exe""#, Startup::Occupied),
+        (
+            r#""C:\App Folder\token-tray.exe" --other"#,
+            Startup::Occupied,
+        ),
+        ("", Startup::Occupied),
+    ] {
+        assert_eq!(
+            classify_startup(&cmd.encode_utf16().collect::<Vec<_>>(), exe),
+            expected
+        );
     }
 }
 #[test]

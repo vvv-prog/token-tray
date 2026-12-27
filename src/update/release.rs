@@ -228,6 +228,12 @@ mod tests {
         let base = "https://github.com/demo/app/releases/download/v1.2.3";
         v["assets"][0]["browser_download_url"] = format!("{base}/{EXE}").into();
         v["assets"][1]["browser_download_url"] = format!("{base}/{SUMS}").into();
+        // The setup asset can precede the portable executable and must never be run.
+        let mut setup = v["assets"][0].clone();
+        setup["name"] = "token-tray-setup-x64.exe".into();
+        setup["browser_download_url"] = format!("{base}/token-tray-setup-x64.exe").into();
+        let mut both = v.clone();
+        both["assets"].as_array_mut().unwrap().insert(0, setup);
         let check = |v: &Value, cur: &str| parse("demo/app", cur, v.to_string().as_bytes());
         for cur in ["1.2.3", "2.0.0"] {
             assert!(check(&v, cur).unwrap().is_none());
@@ -235,13 +241,16 @@ mod tests {
         assert!(parse("Demo/App", "1.2.2", v.to_string().as_bytes())
             .unwrap()
             .is_some());
-        let r = check(&v, "1.2.2").unwrap().unwrap();
+        let r = check(&both, "1.2.2").unwrap().unwrap();
+        both["assets"].as_array_mut().unwrap().remove(1);
+        assert!(check(&both, "1.2.2").is_err());
         let fetch = |manifest: String, bin: &[u8]| {
             r.fetch(|url| {
                 assert!(url.starts_with("https://github.com/demo/app/releases/download/v1.2.3/"));
                 Ok(if url.ends_with(SUMS) {
                     manifest.as_bytes().to_vec()
                 } else {
+                    assert_eq!(url, format!("{base}/{EXE}"));
                     bin.to_vec()
                 })
             })

@@ -350,7 +350,8 @@ unsafe extern "system" fn main_wnd_proc(
                     }
                 }
                 ID_MENU_AUTOSTART => {
-                    toggle_autostart();
+                    let lang = ctx.config.lock().unwrap_or_else(|e| e.into_inner()).lang;
+                    toggle_autostart(lang);
                 }
                 ID_MENU_EXIT if !ctx.updater.installing() => {
                     PostQuitMessage(0);

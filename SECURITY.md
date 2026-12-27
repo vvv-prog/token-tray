@@ -23,7 +23,7 @@ Starting with 0.4.4, the Mac app checks the public GitHub release list at launch
 - Treat the Antigravity CLI and its search paths as trusted code. If you cannot verify the CLI, disable `antigravity`. The local bridge relaxes certificate checks on loopback. External quota queries use HTTPS.
 - Opening the CLI tab runs local commands. Check your PATH, custom tool definitions and package sources first. Eligible built-in updates can run without a second prompt. Daily CLI updates are opt-in. Package managers and native updaters use their own network and installation policies, outside TokenTray’s rollback mechanism.
 - TokenTray update checks use the public GitHub repository compiled into the executable. Only the update client follows redirects, limited to allowlisted GitHub HTTPS hosts. It sends no provider credentials. The executable and both checksum sources share the same release trust boundary. A compromised publisher could replace all three. Protect release tags and workflow permissions.
-- The release workflow generates `SHA256SUMS.txt`. Compare its entry with `Get-FileHash .\token-tray.exe -Algorithm SHA256`. A matching checksum alone cannot establish who published the file.
+- Compare `Get-FileHash .\token-tray.exe -Algorithm SHA256` with `SHA256SUMS.txt`. For the installer, compare `Get-FileHash .\token-tray-setup-x64.exe -Algorithm SHA256` with `SHA256SUMS-setup.txt`. A matching checksum alone cannot establish who published the file.
 
 ## 安全漏洞报告
 
@@ -49,4 +49,4 @@ Apple Silicon 安装包使用临时签名，未经公证。请先核对校验值
 - 所有供应商默认启用。如需在首次运行前禁用部分供应商，请参阅[隐私与设置](README.zh-CN.md#隐私与设置)。关闭后，已发出的请求仍可能完成。
 - 请确认 Antigravity CLI 及其搜索路径可信。无法确认时，请禁用 `antigravity`。本地桥接仅对回环连接放宽证书校验，外部额度查询使用 HTTPS。
 - 更新检查使用编译时指定的 GitHub 公开仓库。仅更新请求会跟随重定向，目标限于允许列表中的 GitHub HTTPS 主机，不携带供应商凭据。安装包及两处校验信息均依赖同一发布方。若发布权限失守，三者可能同时被替换。请保护发布标签和工作流权限。
-- 发布工作流会生成 `SHA256SUMS.txt`。可运行 `Get-FileHash .\token-tray.exe -Algorithm SHA256` 核对文件哈希。校验值一致本身无法证明发布者身份。
+- 便携版可运行 `Get-FileHash .\token-tray.exe -Algorithm SHA256` 核对 `SHA256SUMS.txt`。安装版可运行 `Get-FileHash .\token-tray-setup-x64.exe -Algorithm SHA256` 核对 `SHA256SUMS-setup.txt`。校验值一致本身无法证明发布者身份。
