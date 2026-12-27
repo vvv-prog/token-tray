@@ -1,6 +1,6 @@
 # TokenTray for macOS
 
-A native Rust and AppKit menu bar utility for Apple Silicon. The 0.4.11 preview supports ten interface languages. [Download the macOS 0.4.11 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.11) · [Windows](../README.md)
+A native Rust and AppKit menu bar utility for Apple Silicon. The 0.4.12 preview supports ten interface languages. [Download the macOS 0.4.12 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.12) · [Windows](../README.md)
 
 <p align="center">
   <picture>
@@ -16,13 +16,13 @@ A native Rust and AppKit menu bar utility for Apple Silicon. The 0.4.11 preview 
 
 ## Updating TokenTray
 
-**New in 0.4.11** · Kimi Code joins the five-second menu bar rotation. TokenTray checks up to two providers at once and shows each result as it arrives. The optional desktop shortcut follows the system appearance independently of other icons.
+**New in 0.4.12** · TokenTray can check Codex and Kimi Code quotas directly with compatible file-based sign-ins, avoiding a CLI launch for each successful check. Opening **•••** now closes the panel before showing the settings menu so it cannot linger behind the menu.
 
 **Menu bar** · The menu bar cycles through tools with current quota percentages every five seconds. Each icon fades together with its quota. Percentages line up and show one decimal place.
 
 **Quota readings** · Hover over the menu bar percentage to see when it was last updated. If all readings expire, the last percentage stays visible in gray. Click it to open the panel. Fresh readings restore the normal appearance.
 
-**Using 0.4.3 through 0.4.10?** Choose **••• → Check for TokenTray Updates… → Download and Restart**. If the panel covers the update dialog or you use 0.4.2 or earlier, follow the manual ZIP installation steps below.
+**Using 0.4.3 through 0.4.11?** Choose **••• → Check for TokenTray Updates… → Download and Restart**. If the panel covers the update dialog or you use 0.4.2 or earlier, follow the manual ZIP installation steps below.
 
 **Update notifications** · TokenTray checks GitHub at launch and about every 12 hours while running. A newer Mac release, including a preview, appears under **•••** with its version number. Allow macOS notifications for a one-time alert per version. Click the alert to review the update. The app downloads and restarts only after you confirm.
 
@@ -51,7 +51,7 @@ The quota panel, installed list and catalog now use distinct monochrome marks fo
 
 This Apple Silicon preview is ad hoc signed and has no Apple notarization. Only continue if you trust the source.
 
-1. Download the **arm64 ZIP** and **SHA256SUMS.txt** from the same [TokenTray release](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.11). In Terminal, run `shasum -a 256 -c SHA256SUMS.txt` in the folder containing both files. Check that the ZIP reports **OK**.
+1. Download the **arm64 ZIP** and **SHA256SUMS.txt** from the same [TokenTray release](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.12). In Terminal, run `shasum -a 256 -c SHA256SUMS.txt` in the folder containing both files. Check that the ZIP reports **OK**.
 2. Quit any older copy. Double-click the ZIP in Finder, drag **TokenTray.app** to **Applications**, then double-click it there.
 3. If macOS cannot verify the developer or check the app for malicious software, dismiss the alert without moving the app to the Trash. Go to **Apple menu  → System Settings → Privacy & Security**. Scroll to **Security**, find **TokenTray** and click **Open Anyway**. Authenticate if prompted and confirm **Open**.
 4. Click the quota indicator in the **menu bar** at the top of your screen. TokenTray has no Dock icon.
@@ -67,8 +67,8 @@ You can review the code and build locally below. The deployment target is macOS 
 ## What runs on your Mac
 
 - **Menu bar.** Each tool shows its lowest remaining quota across active windows. A single tool stays visible. Hover for the source, window and update time. Rotation makes no extra network requests. An exclamation mark indicates less than 10% remaining. When all readings expire, the last percentage stays gray. With no reading, only the app icon appears.
-- **Quotas.** TokenTray looks for 15 command names in `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` and `~/.cargo/bin`. The panel uses the signed-in Codex CLI (`codex app-server`, `account/rateLimits/read`) on startup, manual refresh and approximately every five minutes. No chat message is sent. If the query fails, the last successful reading or a local record is shown in gray. Local records may belong to a previous account. To disable Codex before launch, run `defaults write io.github.vvv-prog.TokenTray Codex -bool false`.
-- **Kimi Code.** TokenTray checks `~/.kimi-code/bin/kimi` first. Each refresh starts the signed-in CLI in temporary `kimi web --json` mode on IPv4 loopback, requests quota data, then stops that process. No browser or chat prompt is needed. The five-hour, weekly and monthly limits appear when available. The menu bar rotates the lowest remaining percentage. A failed check leaves the previous reading gray. Disable Kimi Code in **••• → Visible CLIs** or run `defaults write io.github.vvv-prog.TokenTray kimi -bool false` before launch. Tested with Kimi Code CLI 2.11.1. Its standalone version is checked locally only.
+- **Quotas.** TokenTray looks for 15 command names in `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` and `~/.cargo/bin`. The panel checks Codex over HTTPS when supported, with `codex app-server` as a fallback, on startup, manual refresh and approximately every five minutes. No chat message is sent. If the query fails, the last successful reading or a local record is shown in gray. Local records may belong to a previous account. To disable Codex before launch, run `defaults write io.github.vvv-prog.TokenTray Codex -bool false`.
+- **Kimi Code.** TokenTray checks `~/.kimi-code/bin/kimi` first. When direct checks are unavailable, TokenTray starts the signed-in CLI in temporary `kimi web --json` mode on IPv4 loopback, requests quota data, then stops that process. No browser or chat prompt is needed. The five-hour, weekly and monthly limits appear when available. The menu bar rotates the lowest remaining percentage. A failed check leaves the previous reading gray. Disable Kimi Code in **••• → Visible CLIs** or run `defaults write io.github.vvv-prog.TokenTray kimi -bool false` before launch. Tested with Kimi Code CLI 2.11.1. Its standalone version is checked locally only.
 - **Network access.** From first launch, detected Grok and Antigravity tools run `grok usage --json` and `agy usage --json` about every five minutes using their own sign-ins. Only use trusted installations. Disable individual quota sources via **••• → Visible CLIs**. To opt out before launching, run `defaults write io.github.vvv-prog.TokenTray Grok -bool false` and `defaults write io.github.vvv-prog.TokenTray Antigravity -bool false`.
 - **CLI management.** Opening the CLI tab checks versions using local commands and upstream sources including npm, PyPI, GitHub and vendor services. Install and update options depend on the detected distribution channel. Review the proposed command before confirming. The app can replace supported standalone Codex and Gemini API binaries. Third-party installers manage their own changes.
 - **Automatic CLI updates** are off on a fresh installation. If enabled, eligible installed tools are checked about every six hours while the app runs. A manual version check can also trigger enabled updates. Quota visibility and update policy are independent. TokenTray asks you to confirm before downloading its own update.
@@ -77,13 +77,13 @@ You can review the code and build locally below. The deployment target is macOS 
 
 ## 简体中文
 
-**0.4.11 新功能**　新增 Kimi Code 额度查询和轮播。最多同时查询两家供应商，先返回的额度先显示。可选的桌面快捷方式随系统深浅色切换，不影响其他应用图标。
+**0.4.12 新功能**　标准文件登录配置下，Codex 和 Kimi Code 优先直连查询额度，成功时无需启动对应 CLI。点击「•••」会先收起面板再弹出设置菜单，修复浅白色面板残留的问题。
 
 **菜单栏**　每 5 秒切换一次，自动跳过没有有效额度百分比的工具。图标和数字同步淡入淡出，百分比统一保留一位小数，小数点对齐。
 
 **额度显示**　把鼠标悬停在菜单栏百分比上，即可查看上次更新时间。所有读数都过期时，上次的百分比会变灰，仍可点击打开面板。获取新读数后恢复正常显示。
 
-**正在使用 0.4.3 至 0.4.10？** 点开 **••• → 检查 TokenTray 更新… → 下载并重启**。如果面板挡住更新窗口，或你使用的是 0.4.2 及更早版本，请按下方步骤手动安装 ZIP。
+**正在使用 0.4.3 至 0.4.11？** 点开 **••• → 检查 TokenTray 更新… → 下载并重启**。如果面板挡住更新窗口，或你使用的是 0.4.2 及更早版本，请按下方步骤手动安装 ZIP。
 
 **更新提醒**　TokenTray 启动时检查 GitHub，运行期间约每 12 小时再检查一次。发现 Mac 新版（含预览版）后，**•••** 菜单会显示版本号。允许 macOS 通知后，每个版本只提醒一次。点击通知可以查看更新，确认后才会下载并重启。
 
@@ -98,7 +98,7 @@ You can review the code and build locally below. The deployment target is macOS 
 
 此预览版适用于 Apple Silicon，使用临时签名，未经 Apple 公证。请先确认下载来源可信。
 
-1. 从[同一版 TokenTray 的发布页](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.11)下载 **arm64 ZIP** 和 **SHA256SUMS.txt**。在「终端」中进入存放这两个文件的文件夹，运行 `shasum -a 256 -c SHA256SUMS.txt`，确认 ZIP 文件名后显示 **OK**。
+1. 从[同一版 TokenTray 的发布页](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.12)下载 **arm64 ZIP** 和 **SHA256SUMS.txt**。在「终端」中进入存放这两个文件的文件夹，运行 `shasum -a 256 -c SHA256SUMS.txt`，确认 ZIP 文件名后显示 **OK**。
 2. 如已安装旧版，请先退出。在「访达」中双击 ZIP 解压，将 **TokenTray.app** 拖入「应用程序」，再从那里双击打开。
 3. 如果系统提示无法验证开发者，或无法检查 App 是否含有恶意软件，请先关闭提示，保留应用。打开 **苹果菜单  → 系统设置 → 隐私与安全性**，向下滚动到「安全性」，找到 **TokenTray**，点按 **「仍要打开」**。按提示验证身份，再点按「打开」。
 4. 打开后，点击屏幕顶部**菜单栏**中的额度图标即可使用。程序坞中不会显示图标。
@@ -108,8 +108,8 @@ You can review the code and build locally below. The deployment target is macOS 
 **如果校验失败、应用已损坏，或系统提示检测到恶意软件或应用将损坏电脑，请停止安装，不要强行打开。** [查看 Apple 官方说明](https://support.apple.com/zh-cn/102445)
 
 - **菜单栏**　每个工具显示剩余额度最低的有效周期。只有一个工具有有效读数时固定显示。悬停可查看来源、周期和更新时间。轮播不会增加联网请求。剩余额度低于 10% 时显示感叹号。全部过期时保留上次百分比并显示为灰色。没有读数时只显示应用图标。
-- 面板通过已登录的 Codex CLI 在启动时、手动刷新时及约每 5 分钟联网查询额度，无需发送对话消息。查询失败时，灰色显示上次成功读数或本地记录。本地记录可能来自此前登录的账号。启动前可执行 `defaults write io.github.vvv-prog.TokenTray Codex -bool false` 关闭 Codex 查询。检测到 Grok 或 Antigravity 后，会调用已登录的 CLI 联网读取额度。请只使用可信安装来源。可从右上角「••• → 显示 CLI」关闭单项查询。
-- **Kimi Code**　优先识别 `~/.kimi-code/bin/kimi`。刷新时通过已登录的 CLI 在本机回环地址临时启动服务，读取额度后关闭，无需打开浏览器或发送消息。按实际返回显示 5 小时、每周和每月额度，以剩余百分比最低的有效周期参与轮播。查询失败时保留上次读数并显示为灰色。可在「••• → 显示 CLI」关闭，或在启动前执行 `defaults write io.github.vvv-prog.TokenTray kimi -bool false`。已验证 Kimi Code CLI 2.11.1，独立安装版仅检测本机版本。
+- 面板在启动时、手动刷新时及约每 5 分钟查询 Codex 额度，优先直连，必要时回退到已登录的 CLI，无需发送对话消息。查询失败时，灰色显示上次成功读数或本地记录。本地记录可能来自此前登录的账号。启动前可执行 `defaults write io.github.vvv-prog.TokenTray Codex -bool false` 关闭 Codex 查询。检测到 Grok 或 Antigravity 后，会调用已登录的 CLI 联网读取额度。请只使用可信安装来源。可从右上角「••• → 显示 CLI」关闭单项查询。
+- **Kimi Code**　优先识别 `~/.kimi-code/bin/kimi`。无法直连时通过已登录的 CLI 在本机回环地址临时启动服务，读取额度后关闭，无需打开浏览器或发送消息。按实际返回显示 5 小时、每周和每月额度，以剩余百分比最低的有效周期参与轮播。查询失败时保留上次读数并显示为灰色。可在「••• → 显示 CLI」关闭，或在启动前执行 `defaults write io.github.vvv-prog.TokenTray kimi -bool false`。已验证 Kimi Code CLI 2.11.1，独立安装版仅检测本机版本。
 - 「CLI 管理」首次打开会联网检查版本。可切换「已安装」和「工具库」，查看更新、安装说明和批量更新入口。
 - 新安装默认关闭 CLI 自动更新。开启后，应用运行期间约每 6 小时检查一次，手动检查也可触发更新。可按工具选择自动、仅通知、手动或锁定版本。隐藏额度与更新策略互相独立。
 - 安装包不会添加登录项、创建定时任务、替换终端命令或停用其他管理器。已有 CLI Manager 配置会被复用，请避免重复调度。
@@ -139,7 +139,7 @@ To remove it, turn off automatic updates, wait for any current job to finish and
 sh /Applications/TokenTray.app/Contents/Resources/background.sh remove
 ```
 
-## 0.4.12 development build / 0.4.12 开发版
+## Direct quota checks / 额度直连查询
 
 The menu bar app can now read quotas without starting Codex or Kimi Code on each refresh. This applies to visible tools with compatible, private file-based logins. Existing visibility controls also disable direct queries. The five-minute schedule, five-second rotation and CLI management commands are unchanged.
 
@@ -165,11 +165,11 @@ open dist/TokenTray.app
 
 Use a fresh output directory for repeat builds, for example `sh build.sh dist-next`. The build copies the license and dependency notices into the bundle. The command `dist/TokenTray.app/Contents/MacOS/TokenTray --smoke --check-manager` opens the UI and uses real version services without installing updates.
 
-### Optional desktop shortcut / 可选桌面快捷方式（0.4.11）
+### Optional desktop shortcut / 可选桌面快捷方式（0.4.12）
 
 With TokenTray installed at `/Applications/TokenTray.app`, run this once to create a desktop shortcut. Existing paths are never overwritten.
 
-将 0.4.11 预览版放在“应用程序”文件夹后，可运行一次以下命令创建桌面入口。已有同名文件时会停止安装。
+将 0.4.12 预览版放在“应用程序”文件夹后，可运行一次以下命令创建桌面入口。已有同名文件时会停止安装。
 
 ```sh
 /Applications/TokenTray.app/Contents/MacOS/TokenTray --install-desktop-shortcut

@@ -1,9 +1,9 @@
 # macOS development log
 
-## 0.4.12 · build 22 · unreleased
+## 0.4.12 · build 22 · 2026-12-28 · [preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.12)
 
 - Query Codex and Kimi Code usage over HTTPS with existing file logins on standard configurations. No login renewal or credential writes by TokenTray. Delegate incompatible setups and failed checks to the existing CLI readers. HTTP 429 keeps the previous result stale without immediately starting the CLI. Antigravity and Grok retain their CLI readers.
-- Dismiss the transient quota or CLI panel before tracking the settings menu at the button’s screen position. AppKit smoke checks cancel the actual menu and reopen the panel on both tabs. Manual outside-click dismissal is still unverified.
+- Dismiss the transient quota or CLI panel before tracking the settings menu at the button’s screen position. AppKit smoke checks cancel the actual menu and reopen the panel on both tabs. An isolated build with automatic cancellation disabled also passed dismissal by clicks in a separate blank window of the same app on both tabs. Cross-app Finder clicks were inconclusive under automation.
 - Apple Silicon, macOS 27.2.1. The direct and CLI paths agreed on labels, displayed percentages, reset times and Codex credit text for one Codex window and two Kimi windows. The installed build also used the Kimi CLI fallback with a shell API-key override.
 - Two AppKit refreshes per build in ABBA order with Codex, Kimi Code and Antigravity, using a Finder-like environment without the shell Kimi override. Observed child processes per refresh dropped from three to one. All three results arrived in 2.813 and 2.821 seconds on 0.4.11 and 2.690 and 2.293 seconds on 0.4.12. Network timing varies. Grok was unavailable.
 - 57 tests, Clippy, ten languages, rotation, dialogs, ZIP upgrade verification and ad hoc signature checks passed. No Developer ID signature or notarization.
