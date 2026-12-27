@@ -217,7 +217,7 @@ pub fn install(r: &app_feed::Release, progress: impl Fn(&'static str)) -> Result
     let mut stage = Stage::create(&app)?;
     let zip = stage.dir.join("update.zip");
     app_feed::download(r, &zip)?;
-    progress(pair("正在验证 TokenTray…", "Verifying TokenTray…"));
+    progress("正在验证 TokenTray…");
     let dest = stage.dir.join("previous");
     DirBuilder::new()
         .mode(0o700)
@@ -238,7 +238,7 @@ pub fn install(r: &app_feed::Release, progress: impl Fn(&'static str)) -> Result
     app_bundle::verify(&app, current())?;
     let channel = Stage::create(&temp_root()?.join("TokenTray"))?;
     fs::write(channel.dir.join("expected"), &r.version).map_err(|e| e.to_string())?;
-    progress(pair("正在重启 TokenTray…", "Restarting TokenTray…"));
+    progress("正在重启 TokenTray…");
     activate(&app, &incoming, &mut stage, || {
         start(&app, &channel.id, &channel.dir, &r.version)
     })?;

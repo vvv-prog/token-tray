@@ -4,25 +4,30 @@ use crate::ns;
 use objc2_foundation::{NSLocale, NSUserDefaults};
 use std::{
     borrow::Cow,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
 const KEY: &str = "TokenTrayLanguage";
-static EN: AtomicBool = AtomicBool::new(false);
-fn resolve(choice: isize, preferred: &str) -> bool {
-    match choice {
-        1 => true,
-        2 => false,
-        _ => !preferred
-            .split(['-', '_'])
-            .next()
-            .is_some_and(|s| s.eq_ignore_ascii_case("zh")),
+use crate::i18n::{Lang, LANGS};
+static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+// Smoke runs must never modify the installed app's language preference.
+pub fn preferences() -> objc2::rc::Retained<NSUserDefaults> {
+    use objc2::AnyThread;
+    if std::env::args().any(|s| s == "--smoke") {
+        let id =
+            std::env::var("TOKENTRAY_SMOKE_ID").unwrap_or_else(|_| std::process::id().to_string());
+        assert!(id.bytes().all(|c| c.is_ascii_digit()));
+        let suite = ns(&format!("io.github.vvv-prog.TokenTray.smoke.{id}"));
+        return NSUserDefaults::initWithSuiteName(NSUserDefaults::alloc(), Some(&suite)).unwrap();
     }
+    NSUserDefaults::standardUserDefaults()
 }
 pub fn choice() -> isize {
-    match NSUserDefaults::standardUserDefaults().integerForKey(&ns(KEY)) {
-        v @ (1 | 2) => v,
-        _ => 0,
+    let value = preferences().integerForKey(&ns(KEY));
+    if (1..=LANGS.len() as isize).contains(&value) {
+        value
+    } else {
+        0
     }
 }
 pub fn init() {
@@ -30,10 +35,17 @@ pub fn init() {
         .firstObject()
         .map(|s| s.to_string())
         .unwrap_or_default();
-    EN.store(resolve(choice(), &preferred), Ordering::Relaxed);
+    let lang = LANGS
+        .get(choice().wrapping_sub(1) as usize)
+        .copied()
+        .unwrap_or_else(|| Lang::from_tag(&preferred));
+    ACTIVE.store(lang as usize, Ordering::Relaxed);
+}
+pub fn current() -> Lang {
+    LANGS[ACTIVE.load(Ordering::Relaxed)]
 }
 pub fn select(value: isize) {
-    let prefs = NSUserDefaults::standardUserDefaults();
+    let prefs = preferences();
     if value == 0 {
         prefs.removeObjectForKey(&ns(KEY))
     } else {
@@ -41,24 +53,27 @@ pub fn select(value: isize) {
     }
     init()
 }
-pub fn english() -> bool {
-    EN.load(Ordering::Relaxed)
+pub fn simplified_chinese() -> bool {
+    current() == Lang::Zh
 }
 pub fn pair<'a>(zh: &'a str, en: &'a str) -> &'a str {
-    if english() {
-        en
-    } else {
-        zh
-    }
+    current().pair(zh, en)
 }
 pub fn text(s: &str) -> Cow<'_, str> {
-    if !english() || s.is_ascii() {
+    if simplified_chinese() {
         return s.into();
+    }
+    if s.is_ascii() {
+        return current().t(s).into();
     }
     translate(s)
 }
 fn translate(s: &str) -> Cow<'_, str> {
     let fixed=match s {
+        "正在下载 TokenTray…"=>"Downloading TokenTray…",
+        "正在检查 TokenTray 更新…"=>"Checking for TokenTray updates…",
+        "正在验证 TokenTray…"=>"Verifying TokenTray…",
+        "正在重启 TokenTray…"=>"Restarting TokenTray…",
         "跟随系统"=>"System default",
         "自动更新已安装的 CLI"=>"Automatically update installed CLIs",
         "更新策略"=>"Update policies",
@@ -161,7 +176,14 @@ fn translate(s: &str) -> Cow<'_, str> {
         "没有已确认的可更新项"=>"No confirmed updates available.",
         _=>return formatted(s),
     };
-    Cow::Borrowed(fixed)
+    Cow::Borrowed(current().t(fixed))
+}
+fn localized_fragment(s: &str) -> String {
+    let key = s.trim().trim_end_matches(" (").trim_start_matches("· ");
+    if current() == Lang::En || key.is_empty() {
+        return s.to_owned();
+    }
+    s.replacen(key, current().t(key), 1)
 }
 // Only display strings composed by TokenTray reach these formatters.
 fn formatted(s: &str) -> Cow<'_, str> {
@@ -185,10 +207,17 @@ fn formatted(s: &str) -> Cow<'_, str> {
         ("已核验 ", "Verified "),
     ] {
         if let Some(rest) = s.strip_prefix(prefix) {
-            return Cow::Owned(format!("{replacement}{}", rest.trim_end_matches(" 项")));
+            return Cow::Owned(format!(
+                "{}{}",
+                localized_fragment(replacement),
+                rest.trim_end_matches(" 项")
+            ));
         }
     }
     if let Some(num) = s.strip_suffix(" 项可更新") {
+        if current() != Lang::En {
+            return Cow::Owned(format!("{num} {}", current().t("updates")));
+        }
         return Cow::Owned(format!("{num} update{}", if num == "1" { "" } else { "s" }));
     }
     for (suffix, en) in [
@@ -205,22 +234,32 @@ fn formatted(s: &str) -> Cow<'_, str> {
     ] {
         if let Some(value) = s.strip_suffix(suffix) {
             if !value.contains(" · ") {
-                return Cow::Owned(format!("{value}{en}"));
+                return Cow::Owned(format!("{value}{}", localized_fragment(en)));
             }
         }
     }
     if let Some(v) = s.strip_prefix("锁定 ") {
-        return Cow::Owned(format!("Pinned {v}"));
+        return Cow::Owned(format!(
+            "{} {}",
+            current().t("Pinned"),
+            if v == "未知" {
+                current().t("Unknown")
+            } else {
+                v
+            }
+        ));
     }
     if let Some((n, id)) = s.split_once("  正在更新 ") {
-        return Cow::Owned(format!("{n}  Updating {id}"));
+        return Cow::Owned(format!("{n}  {} {id}", current().t("Updating")));
     }
     if let Some((n, id)) = s.split_once("  正在安装 ") {
-        return Cow::Owned(format!("{n}  Installing {id}"));
+        return Cow::Owned(format!("{n}  {} {id}", current().t("Installing")));
     }
     match s {
-        "其余未达目标、失败或跳过" => "Others incomplete or skipped".into(),
-        "30 分钟后复查" => "Retry in 30 min".into(),
+        "其余未达目标、失败或跳过" => {
+            current().t("Others incomplete or skipped").into()
+        }
+        "30 分钟后复查" => current().t("Retry in 30 min").into(),
         _ => Cow::Borrowed(s),
     }
 }
@@ -228,12 +267,9 @@ fn formatted(s: &str) -> Cow<'_, str> {
 mod tests {
     use super::*;
     #[test]
-    fn system_and_override() {
-        assert!(!resolve(0, "zh-Hans-CN"));
-        assert!(!resolve(0, "zh_TW"));
-        assert!(resolve(0, "en-US") && resolve(0, "fr-FR"));
-        assert!(resolve(1, "zh-CN"));
-        assert!(!resolve(2, "en-US"));
+    fn legacy_preferences() {
+        assert_eq!(LANGS[0], Lang::En);
+        assert_eq!(LANGS[1], Lang::Zh);
     }
     #[test]
     fn dynamic_content() {

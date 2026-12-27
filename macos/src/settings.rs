@@ -54,7 +54,10 @@ fn validate(cfg: &Value) -> io::Result<()> {
         || cfg.get("tools").is_some_and(|v| !v.is_object())
         || cfg.get("custom").is_some_and(|v| !v.is_array())
     {
-        return Err(invalid("invalid CLI Manager settings"));
+        return Err(invalid(crate::lang::pair(
+            "CLI 管理设置无效",
+            "invalid CLI Manager settings",
+        )));
     }
     for v in cfg["tools"]
         .as_object()
@@ -66,14 +69,17 @@ fn validate(cfg: &Value) -> io::Result<()> {
             || v.get("pin").is_some_and(|p| !p.is_string())
             || v.get("ignore").is_some_and(|p| !p.is_boolean())
         {
-            return Err(invalid("invalid tool settings"));
+            return Err(invalid(crate::lang::pair(
+                "工具设置无效",
+                "invalid tool settings",
+            )));
         }
     }
     let mut seen = std::collections::HashSet::new();
     for entry in cfg["custom"].as_array().into_iter().flatten() {
         let name = entry["name"]
             .as_str()
-            .ok_or_else(|| invalid("invalid custom tool"))?;
+            .ok_or_else(|| invalid(crate::lang::pair("自定义工具无效", "invalid custom tool")))?;
         if name.is_empty()
             || name.chars().any(char::is_control)
             || !seen.insert(name)
@@ -83,7 +89,10 @@ fn validate(cfg: &Value) -> io::Result<()> {
                     .is_none_or(|a| a.is_empty() || !a.iter().all(Value::is_string))
             })
         {
-            return Err(invalid("invalid custom tool definition"));
+            return Err(invalid(crate::lang::pair(
+                "自定义工具定义无效",
+                "invalid custom tool definition",
+            )));
         }
     }
     Ok(())
@@ -93,7 +102,12 @@ fn load(path: &Path) -> io::Result<Value> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => json!({}),
         Err(e) => return Err(e),
         Ok(m) if m.is_file() && m.len() <= 1048576 => serde_json::from_reader(File::open(path)?)?,
-        _ => return Err(invalid("unexpected CLI Manager config file")),
+        _ => {
+            return Err(invalid(crate::lang::pair(
+                "CLI 管理配置文件异常",
+                "unexpected CLI Manager config file",
+            )))
+        }
     };
     validate(&cfg)?;
     Ok(cfg)
@@ -103,7 +117,10 @@ fn save(path: &Path, cfg: &Value) -> io::Result<()> {
     let mut bytes = serde_json::to_vec_pretty(cfg)?;
     bytes.push(b'\n');
     if bytes.len() > 1048576 {
-        return Err(invalid("CLI Manager config too large"));
+        return Err(invalid(crate::lang::pair(
+            "CLI 管理配置文件过大",
+            "CLI Manager config too large",
+        )));
     }
     let tmp = path.with_file_name(format!(".config.{}.tmp", std::process::id()));
     let mut f = OpenOptions::new()
@@ -156,7 +173,13 @@ fn local_version(name: &str) -> Option<String> {
 fn prune_store(dir: &Path, exe: &Path) -> io::Result<()> {
     let active = exe.canonicalize()?;
     if dir.canonicalize()? != dir || active.parent() != Some(dir) || !active.is_file() {
-        println!("prune skipped: unmanaged Claude installation");
+        println!(
+            "{}",
+            crate::lang::pair(
+                "非托管 Claude 安装，已跳过清理",
+                "Unmanaged Claude installation. Prune skipped."
+            )
+        );
         return Ok(());
     }
     let Some(current) = active.file_name().and_then(|v| v.to_str()).and_then(parts) else {
@@ -190,7 +213,11 @@ fn prune_store(dir: &Path, exe: &Path) -> io::Result<()> {
             continue;
         }
         fs::remove_file(&path)?;
-        println!("removed old Claude version {}", path.display());
+        println!(
+            "{} {}",
+            crate::lang::pair("已移除旧版 Claude", "Removed old Claude version"),
+            path.display()
+        );
     }
     Ok(())
 }
@@ -218,7 +245,11 @@ fn run(dir: &Path, args: &[String]) -> io::Result<()> {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match args.as_slice() {
         ["config"] => {
-            println!("config file: {}", file.display());
+            println!(
+                "{}: {}",
+                crate::lang::pair("配置文件", "Config file"),
+                file.display()
+            );
             println!(
                 "hide_uninstalled: {}",
                 if cfg["hide_uninstalled"].as_bool().unwrap_or(true) {
@@ -243,13 +274,13 @@ fn run(dir: &Path, args: &[String]) -> io::Result<()> {
                     .unwrap_or("auto");
                 let mut flags = Vec::new();
                 if let Some(v) = s["pin"].as_str() {
-                    flags.push(format!("pinned to {v}"))
+                    flags.push(format!("{} {v}", crate::lang::pair("锁定", "Pinned")))
                 }
                 if s["ignore"] == true {
-                    flags.push("ignored".into())
+                    flags.push(crate::lang::pair("已忽略", "Ignored by policy").into())
                 }
                 if custom(n) {
-                    flags.push("custom".into())
+                    flags.push(crate::lang::pair("自定义", "Custom").into())
                 }
                 println!("  {n:<14} policy={policy:<7} {}", flags.join(", "));
             }
@@ -272,21 +303,25 @@ fn run(dir: &Path, args: &[String]) -> io::Result<()> {
             cfg["hide_uninstalled"] = json!(match v.to_ascii_lowercase().as_str() {
                 "on" | "true" | "1" => true,
                 "off" | "false" | "0" => false,
-                _ => return Err(invalid("usage: clim hide-uninstalled on|off")),
+                _ =>
+                    return Err(invalid(&format!(
+                        "{}: clim hide-uninstalled on|off",
+                        crate::lang::pair("用法", "Usage")
+                    ))),
             })
         }
         [_, name, ..] => {
             if !TOOLS.iter().any(|t| t.0 == *name) && !custom(name) {
-                return Err(invalid("unknown tool"));
+                return Err(invalid(crate::lang::pair("未知工具", "unknown tool")));
             }
             let (key,value)=match args.as_slice(){
                 ["policy",_,v] if valid_policy(&json!(v))=>("policy",Some(json!(v))),
                 ["pin",_,v] if parts(v).is_some()=>("pin",Some(json!(v))),
-                ["pin",_] if !custom(name)=>("pin",Some(json!(local_version(name).ok_or_else(||invalid("cannot read version; supply an explicit version"))?))),
+                ["pin",_] if !custom(name)=>("pin",Some(json!(local_version(name).ok_or_else(||invalid(crate::lang::pair("无法读取版本，请指定版本", "cannot read version; supply an explicit version")))?))),
                 ["unpin",_]=>("pin",None),
                 ["ignore",_]=>("ignore",Some(json!(true))),
                 ["unignore",_]=>("ignore",None),
-                _=>return Err(invalid("expected policy NAME auto|notify|manual, pin NAME [VERSION], or unpin/ignore/unignore NAME"))
+                _=>return Err(invalid(&format!("{}: policy NAME auto|notify|manual, pin NAME [VERSION], unpin/ignore/unignore NAME", crate::lang::pair("用法", "Usage"))))
             };
             if let Some(value) = value {
                 cfg["tools"][*name][key] = value
@@ -299,7 +334,12 @@ fn run(dir: &Path, args: &[String]) -> io::Result<()> {
                 return Ok(());
             }
         }
-        _ => return Err(invalid("invalid settings command")),
+        _ => {
+            return Err(invalid(crate::lang::pair(
+                "设置命令无效",
+                "invalid settings command",
+            )))
+        }
     }
     save(&file, &cfg)
 }
@@ -321,7 +361,7 @@ pub fn command(args: &[String]) -> Option<i32> {
         match run(&home().join("Library/Application Support/CLIManager"), args) {
             Ok(()) => 0,
             Err(e) => {
-                eprintln!("clim: {e}");
+                eprintln!("clim: {}", e);
                 match e.kind() {
                     io::ErrorKind::InvalidInput => 2,
                     io::ErrorKind::WouldBlock => 3,

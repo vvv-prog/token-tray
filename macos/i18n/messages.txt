@@ -1,0 +1,149 @@
+# English lookup key(s) | zh-Hant | ja | ko | de | fr | es | pt-BR | ru
+Preview|預覽版|プレビュー|미리 보기|Vorschau|Aperçu|Vista previa|Prévia|Предварительная
+5 hours|5 小時|5 時間|5시간|5 Std.|5 h|5 h|5 h|5 ч
+All tools installed|工具皆已安裝|すべて導入済み|모두 설치됨|Alles installiert|Tout est installé|Todo instalado|Tudo instalado|Всё установлено
+An update is available. Click to review it before downloading and restarting.|有可用更新。按一下以檢視，再下載並重新啟動。|更新があります。クリックして内容を確認してからダウンロード・再起動できます。|업데이트가 있습니다. 다운로드 및 재시작 전에 클릭하여 확인하세요.|Update verfügbar. Vor Download und Neustart zum Prüfen klicken.|Mise à jour disponible. Cliquez pour la consulter avant de télécharger et redémarrer.|Hay una actualización. Revísela antes de descargar y reiniciar.|Atualização disponível. Clique para revisar antes de baixar e reiniciar.|Доступно обновление. Нажмите для просмотра перед загрузкой и перезапуском.
+Another update holds the lock. Nothing ran.¦Update blocked by a lock or pending recovery|其他更新或還原作業佔用中，未執行。|更新または復旧のためロック中です。実行しませんでした。|업데이트 또는 복구 잠금으로 실행되지 않았습니다.|Durch Update oder Wiederherstellung gesperrt. Nicht ausgeführt.|Opération bloquée par une mise à jour ou restauration.|Operación bloqueada por otra actualización o recuperación.|Operação bloqueada por atualização ou recuperação.|Выполнение заблокировано обновлением или восстановлением.
+As of¦Last checked|上次檢查|前回の確認|마지막 확인|Zuletzt geprüft|Dernière vérification|Última revisión|Última verificação|Проверено
+Auto-update|自動更新|自動更新|자동 업데이트|Auto-Update|MàJ auto|Actualización auto.|Atualização auto.|Автообновление
+Auto-update off|自動更新已關閉|自動更新オフ|자동 업데이트 꺼짐|Auto-Update aus|MàJ auto désactivée|Actualización desactivada|Atualização desativada|Автообновление выкл.
+Automatic|自動|自動|자동|Automatisch|Automatique|Automático|Automático|Авто
+Automatic rollback blocked. Previous version saved at|無法自動還原。舊版保留於|自動復元できません。旧版の保存先：|자동 복구 실패. 이전 버전 위치:|Automatische Wiederherstellung blockiert. Alte Version unter|Restauration bloquée. Ancienne version dans|Restauración bloqueada. Versión anterior en|Restauração bloqueada. Versão anterior em|Откат заблокирован. Предыдущая версия:
+Automatically check for TokenTray updates|自動檢查 TokenTray 更新|TokenTray の更新を自動確認|TokenTray 업데이트 자동 확인|TokenTray-Updates automatisch suchen|Rechercher automatiquement les mises à jour de TokenTray|Buscar actualizaciones de TokenTray automáticamente|Buscar atualizações do TokenTray automaticamente|Проверять обновления TokenTray автоматически
+Automatically update installed CLIs|自動更新已安裝的 CLI|導入済み CLI を自動更新|설치한 CLI 자동 업데이트|Installierte CLIs automatisch aktualisieren|Mettre à jour automatiquement les CLI installées|Actualizar automáticamente las CLI instaladas|Atualizar automaticamente as CLIs instaladas|Автообновление установленных CLI
+CLI Manager|CLI 管理|CLI 管理|CLI 관리|CLI-Verwaltung|Gestion des CLI|Gestor de CLI|Gerenciar CLI|Управление CLI
+CLI Manager is still active|CLI 管理員仍在執行|CLI Manager が実行中です|CLI Manager 실행 중|CLI Manager läuft noch|CLI Manager est actif|CLI Manager sigue activo|CLI Manager ainda está ativo|CLI Manager ещё работает
+CLI updater busy. Try again later.¦Update or recovery in progress|更新或還原中，請稍後再試|更新または復旧中です。後で再試行してください|업데이트 또는 복구 중입니다. 나중에 다시 시도하세요|Update oder Wiederherstellung läuft. Später erneut versuchen.|Mise à jour ou restauration en cours. Réessayez plus tard.|Actualización o recuperación en curso. Inténtelo más tarde.|Atualização ou recuperação em andamento. Tente mais tarde.|Идёт обновление или восстановление. Повторите позже.
+Cancel|取消|キャンセル|취소|Abbrechen|Annuler|Cancelar|Cancelar|Отмена
+Cannot queue update. Check folder permissions.|無法排入更新。請檢查目錄權限。|更新を登録できません。フォルダーの権限を確認してください。|업데이트 등록 실패. 폴더 권한을 확인하세요.|Update nicht vorgemerkt. Ordnerrechte prüfen.|Mise en attente impossible. Vérifiez les droits du dossier.|No se pudo programar. Revise los permisos de la carpeta.|Falha ao agendar. Verifique as permissões da pasta.|Не удалось добавить в очередь. Проверьте права на папку.
+Cannot read CLI Manager settings. Checks paused.¦Paused. Check settings or the old manager.|已暫停。請檢查 CLI Manager 設定與舊版程式。|一時停止中。CLI Manager の設定と旧版を確認してください。|일시 중지됨. CLI Manager 설정과 이전 버전을 확인하세요.|Pausiert. CLI Manager und Einstellungen prüfen.|En pause. Vérifiez CLI Manager et les réglages.|En pausa. Revise CLI Manager y los ajustes.|Pausado. Verifique o CLI Manager e as configurações.|Приостановлено. Проверьте CLI Manager и настройки.
+Cannot save automatic update results.|無法儲存自動更新結果。|自動更新の結果を保存できません。|자동 업데이트 결과 저장 실패.|Update-Ergebnis nicht gespeichert.|Résultat de mise à jour non enregistré.|No se pudo guardar el resultado.|Falha ao salvar o resultado.|Не удалось сохранить результат обновления.
+Cannot save status.json.|無法儲存 status.json。|status.json を保存できません。|status.json 저장 실패.|status.json nicht gespeichert.|Échec d’enregistrement de status.json.|No se pudo guardar status.json.|Falha ao salvar status.json.|Ошибка записи status.json.
+Cannot write beside the app. Move it to ~/Applications.|目錄無法寫入。請移至 ~/Applications。|書き込み不可。~/Applications に移動してください。|쓰기 불가. ~/Applications로 이동하세요.|Kein Schreibzugriff. Nach ~/Applications verschieben.|Écriture impossible. Déplacez vers ~/Applications.|Sin acceso de escritura. Mueva a ~/Applications.|Sem permissão de gravação. Mova para ~/Applications.|Нет доступа на запись. Переместите в ~/Applications.
+Catalog|工具庫|カタログ|도구 목록|Katalog|Catalogue|Catálogo|Catálogo|Каталог
+Check every six hours. Only installed tools with a confirmed newer version are eligible.|每六小時檢查一次，僅更新已確認有新版的已安裝工具。|6 時間ごとに確認し、更新が確認された導入済みツールだけを更新します。|6시간마다 확인하며 새 버전이 확인된 설치 도구만 업데이트합니다.|Alle 6 Stunden prüfen. Nur installierte Tools mit bestätigter neuer Version aktualisieren.|Toutes les 6 h, seuls les outils installés avec une nouvelle version confirmée sont mis à jour.|Cada 6 h se actualizan solo las herramientas instaladas con versión nueva confirmada.|A cada 6 h, atualiza apenas ferramentas instaladas com nova versão confirmada.|Проверка каждые 6 ч. Обновляются только установленные утилиты с подтверждённой новой версией.
+Check failed¦Could not check for updates|檢查失敗|確認できませんでした|확인 실패|Prüfung fehlgeschlagen|Échec de la vérification|Error al comprobar|Falha na verificação|Ошибка проверки
+Check for TokenTray Updates…¦Check for updates|檢查更新|更新を確認|업데이트 확인|Updates suchen|Vérifier les mises à jour|Buscar actualizaciones|Buscar atualizações|Проверить обновления
+Check your connection and try again.|請檢查網路後重試。|接続を確認して再試行してください。|연결을 확인하고 다시 시도하세요.|Verbindung prüfen und erneut versuchen.|Vérifiez la connexion et réessayez.|Revise la conexión y vuelva a intentarlo.|Verifique a conexão e tente novamente.|Проверьте подключение и повторите попытку.
+Checking¦Checking…|檢查中|確認中|확인 중|Prüfung|Vérification|Revisando|Verificando|Проверка
+Checking CLI versions…¦Checking installed tools…|檢查工具版本中…|ツールのバージョンを確認中…|도구 버전 확인 중…|Prüfe Versionen…|Vérification des versions…|Comprobando versiones…|Verificando versões…|Проверка версий…
+Checking for TokenTray updates…|TokenTray · 檢查中…|TokenTray · 確認中…|TokenTray · 확인 중…|TokenTray · Prüfung…|TokenTray · Vérification…|TokenTray · Revisando…|TokenTray · Verificando…|TokenTray · Проверка…
+Claude/GPT · 5h|Claude/GPT · 5h|Claude/GPT · 5h|Claude/GPT · 5h|Claude/GPT · 5h|Claude/GPT · 5h|Claude/GPT · 5h|Claude/GPT · 5h|Claude/GPT · 5h
+Claude/GPT · 7d|Claude/GPT · 7d|Claude/GPT · 7d|Claude/GPT · 7d|Claude/GPT · 7d|Claude/GPT · 7d|Claude/GPT · 7d|Claude/GPT · 7d|Claude/GPT · 7d
+Continue|繼續|続行|계속|Weiter|Continuer|Continuar|Continuar|Продолжить
+Could not save. Check your settings.|無法儲存，請檢查設定。|保存できません。設定を確認してください。|저장 실패. 설정을 확인하세요.|Speichern fehlgeschlagen. Einstellungen prüfen.|Échec de sauvegarde. Vérifiez les réglages.|Error al guardar. Revise la configuración.|Falha ao salvar. Verifique as configurações.|Ошибка сохранения. Проверьте настройки.
+Credits|點數|クレジット|크레딧|Guthaben|Crédits|Créditos|Créditos|Баллы
+Current¦current|目前|現在|현재|Aktuell|Actuel|Actual|Atual|Текущий
+Custom tool · Skipped|自訂工具 · 略過|カスタム · スキップ|사용자 도구 · 건너뜀|Eigene Tools übersprungen|Outil personnalisé ignoré|Herramienta propia omitida|Ferramenta personalizada ignorada|Свой инструмент пропущен
+Details|詳情|詳細|자세히|Details|Détails|Detalles|Detalhes|Детали
+Display, updates, language and quit|顯示、更新、語言與結束|表示・更新・言語・終了|표시, 업데이트, 언어 및 종료|Anzeige, Updates, Sprache und Beenden|Affichage, mises à jour, langue et sortie|Vista, actualizaciones, idioma y salida|Exibição, atualizações, idioma e saída|Вид, обновления, язык и выход
+Download and Restart|下載並重新啟動|ダウンロードして再起動|다운로드 후 재시작|Laden und neu starten|Télécharger et redémarrer|Descargar y reiniciar|Baixar e reiniciar|Скачать и перезапустить
+Download from vvv-prog/token-tray on GitHub, verify, replace this app and restart. Your settings and previous app are retained. This channel uses ad hoc signing without Apple notarization. Continue only if you trust the repository.|從 GitHub 的 vvv-prog/token-tray 下載、驗證、取代並重新啟動。保留設定與舊版。使用臨時簽章，未經 Apple 公證。僅在信任此儲存庫時繼續。|GitHub の vvv-prog/token-tray から取得、検証、置換し再起動します。旧版と設定は保持します。アドホック署名で Apple 未公証です。信頼できる場合のみ続行してください。|GitHub vvv-prog/token-tray에서 다운로드 후 검증, 교체 및 재시작합니다. 설정과 이전 버전은 유지됩니다. 임시 서명이며 Apple 공증을 받지 않았습니다. 저장소를 신뢰할 때만 계속하세요.|Download von GitHub vvv-prog/token-tray, Prüfung, Austausch und Neustart. Einstellungen und alte Version bleiben erhalten. Ad-hoc-Signatur ohne Apple-Notarisierung. Nur bei Vertrauen in das Repository fortfahren.|Téléchargement depuis GitHub vvv-prog/token-tray, vérification, remplacement et redémarrage. Réglages et ancienne app conservés. Signature ad hoc sans notarisation Apple. Continuez uniquement si le dépôt est fiable.|Descarga de GitHub vvv-prog/token-tray, verificación, sustitución y reinicio. Se conservan ajustes y versión anterior. Firma ad hoc sin notarización de Apple. Continúe solo si confía en el repositorio.|Download do GitHub vvv-prog/token-tray, verificação, substituição e reinício. Versão anterior e ajustes preservados. Assinatura ad hoc sem notarização da Apple. Continue apenas se confiar no repositório.|Загрузка из GitHub vvv-prog/token-tray, проверка, замена и перезапуск. Настройки и старая версия сохранятся. Подпись ad hoc без нотариального заверения Apple. Продолжайте, только если доверяете репозиторию.
+Downloading TokenTray…|正在下載 TokenTray…|TokenTray をダウンロード中…|TokenTray 다운로드 중…|Lade TokenTray…|Téléchargement de TokenTray…|Descargando TokenTray…|Baixando TokenTray…|Загрузка TokenTray…
+Enable automatic updates?|啟用自動更新？|自動更新を有効にしますか？|자동 업데이트를 켤까요?|Automatische Updates aktivieren?|Activer les mises à jour automatiques ?|¿Activar las actualizaciones automáticas?|Ativar atualizações automáticas?|Включить автообновление?
+Ignored by policy|依政策略過|設定により除外|정책으로 제외|Per Regel ignoriert|Ignoré par la règle|Omitido por política|Ignorado pela política|Пропущено по правилу
+Install|安裝|導入|설치|Installieren|Installer|Instalar|Instalar|Установить
+Install guide|安裝說明|導入手順|설치 안내|Installationshilfe|Guide d’installation|Guía de instalación|Guia de instalação|Установка
+Install or recovery pending. Try again later.|安裝或還原待處理。請稍後重試。|導入または復元待ちです。後で再試行してください。|설치 또는 복구 대기 중입니다. 나중에 시도하세요.|Installation oder Wiederherstellung ausstehend. Später erneut versuchen.|Installation ou restauration en attente. Réessayez plus tard.|Instalación o recuperación pendiente. Inténtelo más tarde.|Instalação ou restauração pendente. Tente novamente.|Ожидается установка или восстановление. Повторите позже.
+Installation only|僅安裝狀態|導入状況のみ|설치 상태만|Nur Installation|Installation seule|Solo instalación|Só instalação|Только установка
+Installed|已安裝|導入済み|설치됨|Installiert|Installés|Instalados|Instalados|Установлено
+Installing|安裝中|導入中|설치 중|Installation|Installation|Instalando|Instalando|Установка
+Language / 语言|語言|言語|언어|Sprache|Langue|Idioma|Idioma|Язык
+Later|稍後|後で|나중에|Später|Plus tard|Más tarde|Mais tarde|Позже
+Loading…|載入中…|読み込み中…|불러오는 중…|Laden…|Chargement…|Cargando…|Carregando…|Загрузка…
+Local|本機|ローカル|로컬|Lokal|Local|Local|Local|Локально
+Local records|本機記錄|ローカルログ|로컬 기록|Lokales Protokoll|Journal local|Registro local|Registro local|Локальный журнал
+Local version is newer|本機版本較新|ローカル版が新しい|로컬 버전이 최신|Lokal neuer|Version locale plus récente|Versión local más nueva|Versão local mais nova|Локальная версия новее
+Local version only|僅本機版本|ローカル版のみ|로컬 버전만|Nur lokale Version|Version locale seule|Solo versión local|Só versão local|Только локальная версия
+Managed by the ego lite app.|由 ego lite 管理|ego lite で管理|ego lite에서 관리|Von ego lite verwaltet|Géré par ego lite|Gestionado por ego lite|Gerenciado pelo ego lite|Управляется ego lite
+Manual|手動|手動|수동|Manuell|Manuel|Manual|Manual|Вручную
+Move TokenTray.app to Applications and open it there first.|請先將 TokenTray.app 移至應用程式並開啟。|TokenTray.app をアプリケーションに移動して開いてください。|TokenTray.app을 응용 프로그램으로 옮겨 실행하세요.|TokenTray.app in Programme verschieben und dort öffnen.|Déplacez TokenTray.app dans Applications et ouvrez-la.|Mueva TokenTray.app a Aplicaciones y ábrala allí.|Mova TokenTray.app para Aplicativos e abra lá.|Переместите TokenTray.app в Программы и откройте оттуда.
+No automatic updates available¦No confirmed updates available.|無可用更新|更新なし|업데이트 없음|Keine Updates verfügbar|Aucune mise à jour|Sin actualizaciones|Sem atualizações|Нет обновлений
+No installed tools|尚未安裝工具|導入済みツールなし|설치된 도구 없음|Keine Tools installiert|Aucun outil installé|Sin herramientas instaladas|Nenhuma ferramenta instalada|Нет установленных утилит
+No recent quota records|暫無額度資料|利用枠データなし|한도 정보 없음|Keine Kontingentdaten|Aucun quota récent|Sin datos de cuota|Sem dados de cota|Нет данных о квоте
+No startup confirmation from the new application.|新版未確認啟動。|新版の起動を確認できません。|새 앱 시작이 확인되지 않았습니다.|Neuer Start nicht bestätigt.|Démarrage non confirmé.|Inicio sin confirmar.|Inicialização não confirmada.|Запуск новой версии не подтверждён.
+No verified update or unsupported channel|無已驗證更新或不支援此管道|確認済み更新なし、または非対応|검증된 업데이트 없음 또는 미지원|Kein geprüftes Update oder Kanal nicht unterstützt|Aucune mise à jour vérifiée ou canal non pris en charge|Sin actualización verificada o canal no compatible|Sem atualização verificada ou canal incompatível|Нет проверенного обновления или канал не поддерживается
+No visible tools. Check Visible CLIs in settings.|未顯示工具，請檢查 CLI 顯示設定。|ツールなし。表示設定を確認してください。|표시할 도구 없음. CLI 표시 설정을 확인하세요.|Keine Tools sichtbar. CLI-Anzeige prüfen.|Aucun outil visible. Vérifiez les CLI visibles.|Sin herramientas visibles. Revise las CLI visibles.|Sem ferramentas visíveis. Confira as CLIs visíveis.|Нет видимых утилит. Проверьте список CLI.
+Not checked online|尚未檢查|未確認|미확인|Ungeprüft|Non vérifié|Sin verificar|Não verificado|Не проверено
+Not installed|未安裝|未導入|미설치|Nicht installiert|Non installé|Sin instalar|Não instalado|Не установлено
+Notify only|僅通知|通知のみ|알림만|Nur benachrichtigen|Notifier uniquement|Solo notificar|Só notificar|Только уведомлять
+OK|確定|OK|확인|OK|OK|Aceptar|OK|ОК
+Official site|官方網站|公式サイト|공식 사이트|Offizielle Website|Site officiel|Sitio oficial|Site oficial|Официальный сайт
+Online quota|線上額度|オンライン枠|온라인 한도|Online-Kontingent|Quota en ligne|Cuota en línea|Cota online|Онлайн-квота
+Others incomplete or skipped|其他未完成或略過|残りは未完了またはスキップ|나머지 미완료 또는 건너뜀|Rest offen oder übersprungen|Autres incomplets ou ignorés|Resto pendiente u omitido|Outros pendentes ou ignorados|Остальные не завершены или пропущены
+Pending recovery blocked by a lock or changed files. Backups retained.|鎖定或檔案變更阻止還原。已保留備份。|ロックまたは変更で復元できません。バックアップは保持しました。|잠금 또는 파일 변경으로 복구 실패. 백업 유지됨.|Wiederherstellung durch Sperre oder Änderung blockiert. Sicherungen behalten.|Restauration bloquée par verrou ou modification. Sauvegardes conservées.|Restauración bloqueada por cambios o bloqueo. Copias guardadas.|Restauração bloqueada por alteração ou trava. Cópias mantidas.|Восстановлению мешает блокировка или изменение. Копии сохранены.
+Pin current version|鎖定目前版本|現バージョンを固定|현재 버전 고정|Version fixieren|Épingler cette version|Fijar versión actual|Fixar versão atual|Закрепить версию
+Pinned|已鎖定|固定|고정|Fixiert|Épinglé|Fijado|Fixado|Закреплено
+Pinned · Latest|已鎖定 · 最新|固定 · 最新|고정 · 최신|Fixiert · Neu|Épinglé · Dernière|Fijada · Última|Fixada · Recente|Закреплено · Новая
+Quit TokenTray|結束 TokenTray|TokenTray を終了|TokenTray 종료|TokenTray beenden|Quitter TokenTray|Salir de TokenTray|Sair do TokenTray|Выйти из TokenTray
+Quit the old app and disable its login and scheduled jobs first.|請先結束舊程式並停用自動啟動及排程。|旧アプリを終了し、自動起動と予約を無効にしてください。|이전 앱을 종료하고 자동 시작과 예약 작업을 끄세요.|Alte App beenden und Autostart sowie Zeitpläne deaktivieren.|Quittez l’ancienne app et désactivez son lancement et ses tâches planifiées.|Cierre la app anterior y desactive su inicio y tareas programadas.|Feche o app anterior e desative a inicialização e tarefas agendadas.|Закройте старое приложение и отключите автозапуск и задания.
+Quota unavailable. Check CLI sign-in.|額度無法取得。請檢查 CLI 登入。|利用枠を取得できません。CLI ログインを確認してください。|한도 확인 불가. CLI 로그인을 확인하세요.|Kontingent fehlt. CLI-Anmeldung prüfen.|Quota indisponible. Vérifiez la connexion CLI.|Cuota no disponible. Revise el acceso CLI.|Cota indisponível. Confira o login da CLI.|Квота недоступна. Проверьте вход в CLI.
+Reading version…|讀取版本中…|バージョン取得中…|버전 읽는 중…|Lese Version…|Lecture de la version…|Leyendo versión…|Lendo versão…|Чтение версии…
+Recovery pending. Backups retained.|等待還原，已保留備份。|復元待ち。バックアップ保持。|복구 대기. 백업 유지됨.|Wiederherstellung ausstehend. Sicherungen behalten.|Restauration en attente. Sauvegardes conservées.|Restauración pendiente. Copias guardadas.|Restauração pendente. Cópias mantidas.|Ожидается восстановление. Копии сохранены.
+Refresh quotas|重新整理額度|利用枠を更新|한도 새로 고침|Kontingente aktualisieren|Actualiser les quotas|Actualizar cuotas|Atualizar cotas|Обновить квоты
+Refreshing…|重新整理中…|更新中…|새로 고침 중…|Aktualisiere…|Actualisation…|Actualizando…|Atualizando…|Обновление…
+Release notes|版本說明|リリースノート|릴리스 정보|Versionshinweise|Notes de version|Notas de versión|Notas da versão|Описание выпуска
+Remaining¦remaining|剩餘額度|残り|남은 양|Verfügbar|Restant|Restante|Restante|Остаток
+Rescan|重新掃描|再スキャン|다시 검색|Neu scannen|Relancer|Reexaminar|Verificar|Пересканировать
+Rescan every 5 min. Hidden quotas stop refreshing.|每 5 分鐘掃描，隱藏後停止更新額度。|5 分ごとに確認。非表示の枠は更新しません。|5분마다 검색. 숨긴 한도는 갱신하지 않습니다.|Alle 5 Min. prüfen. Verborgene Kontingente pausieren.|Analyse toutes les 5 min. Quotas masqués en pause.|Cada 5 min. Se pausan las cuotas ocultas.|A cada 5 min. Cotas ocultas ficam em pausa.|Проверка каждые 5 мин. Скрытые квоты не обновляются.
+Reset|重設|リセット|초기화|Reset|Réinit.|Reinicio|Redefinição|Сброс
+Reset unknown|重設時間未知|リセット時刻不明|초기화 시간 미상|Reset unbekannt|Heure inconnue|Reinicio desconocido|Redefinição incerta|Время сброса неизвестно
+Restart to apply|重新啟動以套用|再起動で適用|재시작 시 적용|Neustart nötig|Redémarrage requis|Reinicie para aplicar|Reinicie para aplicar|Нужен перезапуск
+Restarting TokenTray…|正在重新啟動 TokenTray…|TokenTray を再起動中…|TokenTray 재시작 중…|TokenTray startet neu…|Redémarrage de TokenTray…|Reiniciando TokenTray…|Reiniciando TokenTray…|Перезапуск TokenTray…
+Retry|重試|再試行|재시도|Erneut|Réessayer|Reintentar|Repetir|Повторить
+Retry in 30 min|30 分鐘後重試|30 分後に再試行|30분 후 다시 시도|In 30 Min. erneut|Réessai dans 30 min|Reintentar en 30 min|Repetir em 30 min|Повтор через 30 мин
+Run these CLI commands?|執行下列 CLI 指令？|以下の CLI コマンドを実行しますか？|다음 CLI 명령을 실행할까요?|Diese CLI-Befehle ausführen?|Exécuter ces commandes CLI ?|¿Ejecutar estos comandos CLI?|Executar estes comandos CLI?|Выполнить эти команды CLI?
+Run updater|執行更新器|更新を実行|업데이터 실행|Updater|Lancer|Ejecutar|Executar|Запустить
+running|執行中|実行中|실행 중|Läuft|En cours|En curso|Em curso|В работе
+Saving update policy…|正在儲存更新策略…|更新設定を保存中…|업데이트 정책 저장 중…|Speichere Update-Regel…|Enregistrement de la règle…|Guardando política…|Salvando política…|Сохранение правила…
+See details below or install manually from GitHub.|請見下方詳情，或從 GitHub 手動安裝。|詳細を確認するか GitHub から手動で導入してください。|아래 내용을 확인하거나 GitHub에서 직접 설치하세요.|Details unten oder manuell von GitHub installieren.|Consultez les détails ou installez depuis GitHub.|Consulte los detalles o instale desde GitHub.|Veja os detalhes ou instale pelo GitHub.|См. подробности или установите с GitHub вручную.
+Shares the Grok executable|與 Grok 共用程式|Grok と共通|Grok과 공유|Nutzt Grok|Partagé avec Grok|Comparte Grok|Usa o Grok|Общий файл с Grok
+Show used quota|顯示已用額度|使用量を表示|사용량 표시|Verbrauch anzeigen|Afficher le quota utilisé|Mostrar cuota usada|Mostrar cota usada|Показать расход
+Skipped because the old manager is active.|舊版管理員仍在執行，已略過。|旧管理ツール実行中のためスキップ。|이전 관리자 실행 중으로 건너뜀.|Übersprungen, alte Verwaltung aktiv.|Ignoré car l’ancien gestionnaire est actif.|Omitido por gestor anterior activo.|Ignorado pois o gerenciador anterior está ativo.|Пропущено из-за работы старого менеджера.
+Stable|正式版|安定版|안정판|Stabil|Stable|Estable|Estável|Стабильная
+Stale data|資料已過期|古いデータ|오래된 정보|Veraltet|Données obsolètes|Datos antiguos|Dados antigos|Данные устарели
+System default|跟隨系統|システム設定|시스템 기본값|Systemsprache|Langue du système|Idioma del sistema|Idioma do sistema|Язык системы
+The app must be owned by you in a trusted, writable location.|應用程式須由您擁有並位於可信任且可寫入的位置。|自分が所有し、信頼できる書き込み可能な場所に置いてください。|앱 소유자가 본인이어야 하며 신뢰할 수 있는 쓰기 가능한 위치에 있어야 합니다.|Die App muss Ihnen gehören und an einem vertrauenswürdigen, beschreibbaren Ort liegen.|L’app doit vous appartenir et être dans un dossier fiable et accessible en écriture.|La app debe ser suya y estar en una ubicación fiable con acceso de escritura.|O app deve ser seu e estar em local confiável com permissão de gravação.|Приложение должно принадлежать вам и находиться в доверенной папке с правом записи.
+The new app did not start. The old version was restored.|新版未能啟動，已還原舊版。|新版が起動せず旧版に戻しました。|새 버전 시작 실패. 이전 버전을 복구했습니다.|Start fehlgeschlagen. Alte Version wiederhergestellt.|Échec du lancement. Ancienne version restaurée.|Error al iniciar. Versión anterior restaurada.|Falha ao iniciar. Versão anterior restaurada.|Ошибка запуска. Предыдущая версия восстановлена.
+TokenTray is up to date¦Up to date¦up to date|已是最新版本|最新版です|최신 버전|Aktuell|À jour|Al día|Atualizado|Актуально
+TokenTray update failed|TokenTray 更新失敗|TokenTray 更新失敗|TokenTray 업데이트 실패|TokenTray-Update fehlgeschlagen|Échec de la mise à jour de TokenTray|Error al actualizar TokenTray|Falha ao atualizar TokenTray|Ошибка обновления TokenTray
+TokenTray · No recent quota data|TokenTray · 暫無額度資料|TokenTray · 利用枠データなし|TokenTray · 한도 정보 없음|TokenTray · Keine Kontingentdaten|TokenTray · Aucun quota récent|TokenTray · Sin datos de cuota|TokenTray · Sem dados de cota|TokenTray · Нет данных о квоте
+Unconfirmed¦unconfirmed|未確認|未確認|미확인|Unbestätigt|Non confirmé|Sin confirmar|Não confirmado|Не подтверждено
+Unknown¦Version unknown|版本未知|バージョン不明|버전 미상|Version unbekannt|Version inconnue|Versión desconocida|Versão desconhecida|Версия неизвестна
+Unlimited credits|無限制|無制限|무제한|Unbegrenzt|Illimité|Ilimitado|Ilimitado|Без лимита
+Unpin version|解除鎖定|固定解除|고정 해제|Fixierung aufheben|Détacher la version|Liberar versión|Desafixar versão|Открепить версию
+Unsupported options. Pinned versions cannot be overridden.|不支援此選項，無法略過版本鎖定。|非対応の指定です。固定は解除できません。|지원하지 않는 옵션입니다. 버전 고정을 무시할 수 없습니다.|Ungültige Optionen. Fixierungen bleiben aktiv.|Options incompatibles. Versions épinglées conservées.|Opciones incompatibles. Se respetan las versiones fijadas.|Opções incompatíveis. Versões fixadas serão mantidas.|Параметры не поддерживаются. Закрепление версий сохранено.
+Unverified install path|安裝路徑未確認|導入先未確認|설치 경로 미확인|Pfad ungeprüft|Chemin non vérifié|Ruta sin verificar|Caminho não verificado|Путь не проверен
+Update|更新|更新|업데이트|Update|Mettre à jour|Actualizar|Atualizar|Обновить
+Update all|全部更新|すべて更新|모두 업데이트|Alle updaten|Tout mettre à jour|Actualizar todo|Atualizar tudo|Обновить всё
+Update available:|發現新版本|更新あり|업데이트 가능|Update verfügbar|Mise à jour disponible|Actualización disponible|Atualização disponível|Доступно обновление
+Update guide|更新說明|更新手順|업데이트 안내|Update-Hilfe|Aide à la mise à jour|Cómo actualizar|Como atualizar|Обновление
+Updating|更新中…|更新中…|업데이트 중…|Update läuft…|Mise à jour…|Actualizando…|Atualizando…|Обновление…
+Update policies|更新策略|更新設定|업데이트 정책|Update-Regeln|Règles de mise à jour|Políticas de actualización|Políticas de atualização|Правила обновления
+Update policy saved|已儲存更新策略|更新設定を保存しました|업데이트 정책 저장됨|Regel gespeichert|Règle enregistrée|Política guardada|Política salva|Правило сохранено
+Updater busy. Request queued.|更新程式忙碌，已排入佇列。|更新処理中。要求を登録しました。|업데이트 중. 요청 대기 중.|Updater belegt. Anfrage vorgemerkt.|Mise à jour occupée. Demande en attente.|Actualizador ocupado. Solicitud en cola.|Atualizador ocupado. Solicitação na fila.|Обновление занято. Запрос в очереди.
+Used¦used|已用額度|使用済み|사용량|Verbraucht|Utilisé|Usado|Usado|Расход
+Verified|已驗證|検証済み|검증됨|Geprüft|Vérifié|Verificado|Verificado|Проверено
+Verify and install official release|驗證並安裝官方版本|公式版を検証して導入|공식 버전 확인 후 설치|Offizielle Version prüfen und installieren|Vérifier et installer la version officielle|Verificar e instalar la versión oficial|Verificar e instalar a versão oficial|Проверить и установить официальный выпуск
+Verifying TokenTray…|驗證中|検証中|검증 중|Validierung|Validation|Validando|Validando|Проверка
+Verifying installation…¦Verifying versions and install paths…|正在驗證安裝…|インストールを検証中…|설치 확인 중…|Prüfe Installation…|Vérification de l’installation…|Verificando instalación…|Verificando instalação…|Проверка установки…
+Visible CLIs|顯示的 CLI|表示する CLI|표시할 CLI|Sichtbare CLIs|CLI visibles|CLI visibles|CLIs visíveis|Видимые CLI
+Waiting for the first automatic check|等待首次自動檢查|初回の自動確認待ち|첫 자동 확인 대기 중|Warte auf erste Prüfung|En attente du premier contrôle|Esperando la primera revisión|Aguardando primeira verificação|Ожидание первой проверки
+Week¦Weekly|週|週|주간|Woche|Sem.|Sem.|Sem.|Нед.
+min|分鐘|分|분|Min.|min|min|min|мин
+newer upstream|上游已有新版|新版あり|새 버전 있음|neuere Version|version plus récente|versión más nueva|versão mais nova|новая версия
+pending|待處理|保留中|대기 중|ausstehend|en attente|pendiente|pendente|в очереди
+updates|項可更新|件の更新|개 업데이트|Updates|mises à jour|actualizaciones|atualizações|обновл.
+upstream unconfirmed|上游未確認|配布元未確認|배포처 미확인|Quelle ungeprüft|source non vérifiée|origen sin verificar|fonte não verificada|источник не проверен
+Config file|設定檔|設定ファイル|설정 파일|Konfigurationsdatei|Fichier de configuration|Archivo de configuración|Arquivo de configuração|Файл настроек
+Custom|自訂|カスタム|사용자 지정|Eigene|Personnalisé|Personalizado|Personalizado|Свой
+Unmanaged Claude installation. Prune skipped.|非代管 Claude，略過清理。|管理外の Claude。削除をスキップ。|관리되지 않는 Claude. 정리 생략.|Externes Claude. Bereinigung übersprungen.|Claude non géré. Nettoyage ignoré.|Claude externo. Limpieza omitida.|Claude externo. Limpeza ignorada.|Внешняя установка Claude. Очистка пропущена.
+Removed old Claude version|已移除舊版 Claude|旧版 Claude を削除|이전 Claude 버전 삭제|Alte Claude-Version entfernt|Ancienne version de Claude supprimée|Versión anterior de Claude eliminada|Versão anterior do Claude removida|Старая версия Claude удалена
+Verified updates only|僅限已驗證的更新|確認済み更新のみ|확인된 업데이트만|Nur geprüfte Updates|Mises à jour vérifiées uniquement|Solo actualizaciones verificadas|Somente atualizações verificadas|Только проверенные обновления
+invalid CLI Manager settings¦invalid tool settings¦invalid custom tool¦invalid custom tool definition¦unexpected CLI Manager config file|工具設定無效|ツール設定が無効です|도구 설정 오류|Ungültige Tool-Einstellungen|Configuration d’outil invalide|Configuración de herramienta no válida|Configuração da ferramenta inválida|Недопустимые настройки утилиты
+CLI Manager config too large|設定檔過大|設定ファイルが大きすぎます|설정 파일이 너무 큼|Konfiguration zu groß|Configuration trop volumineuse|Configuración demasiado grande|Configuração grande demais|Файл настроек слишком велик
+unknown tool|未知工具|不明なツール|알 수 없는 도구|Unbekanntes Tool|Outil inconnu|Herramienta desconocida|Ferramenta desconhecida|Неизвестная утилита
+cannot read version; supply an explicit version|無法讀取版本，請指定版本|バージョンを指定してください|버전을 지정하세요|Version bitte angeben|Précisez la version|Especifique la versión|Especifique a versão|Укажите версию
+invalid settings command|設定指令無效|設定コマンドが無効です|설정 명령 오류|Ungültiger Einstellungsbefehl|Commande de réglage invalide|Comando de configuración no válido|Comando de configuração inválido|Неверная команда настройки
+Usage|用法|使用方法|사용법|Verwendung|Utilisation|Uso|Uso|Использование
+macOS did not accept the TokenTray update notification.|macOS 未接受 TokenTray 更新通知。|macOS が TokenTray の更新通知を拒否しました。|macOS가 TokenTray 업데이트 알림을 거부했습니다.|macOS hat die Update-Mitteilung von TokenTray abgelehnt.|macOS a refusé la notification de mise à jour de TokenTray.|macOS rechazó la notificación de actualización de TokenTray.|O macOS recusou a notificação de atualização do TokenTray.|macOS отклонила уведомление об обновлении TokenTray.

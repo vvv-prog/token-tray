@@ -24,6 +24,8 @@ Windows and macOS ship separately. GitHub’s **Latest** points to Windows stabl
 
 ## macOS menu bar
 
+**0.4.5 development build** · Choose English, Simplified or Traditional Chinese, Japanese, Korean, German, French, Spanish, Brazilian Portuguese or Russian under **••• → Language / 语言**. Changes apply immediately and persist across launches. System default reads the first preferred language on selection and startup. Unsupported languages use English.
+
 **Already on 0.4.3?** Choose **••• → Check for TokenTray Updates… → Download and Restart**. If you use the public 0.4.2 release or earlier, download the ZIP once and follow the manual steps below.
 
 **New in 0.4.4** · TokenTray checks GitHub at launch and about every 12 hours while running. A newer Mac release, including a preview, appears under **•••** with its version number. Allow macOS notifications for a one-time alert per version. Click the alert to review the update. The app downloads and restarts only after you confirm.

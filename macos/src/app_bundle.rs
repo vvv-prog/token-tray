@@ -393,6 +393,18 @@ pub fn verify(app: &Path, version: &str) -> Result<(), String> {
 mod tests {
     use super::*;
     #[test]
+    #[ignore = "requires CI-built signed app archive"]
+    fn packaged_update() {
+        let path = PathBuf::from(std::env::var_os("TOKENTRAY_TEST_ARCHIVE").unwrap());
+        let stage = std::env::temp_dir().join(format!("tt-package-{}", std::process::id()));
+        fs::create_dir(&stage).unwrap();
+        fs::set_permissions(&stage, fs::Permissions::from_mode(0o700)).unwrap();
+        let result = unpack(&path, &stage, env!("CARGO_PKG_VERSION"));
+        fs::remove_dir_all(&stage).unwrap();
+        result.unwrap();
+    }
+
+    #[test]
     fn rejects_unsafe_zip_and_layout() {
         let root = std::env::temp_dir().join(format!("tt-zip-{}", std::process::id()));
         fs::create_dir(&root).unwrap();

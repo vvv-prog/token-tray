@@ -121,6 +121,21 @@ impl Tray {
         }
     }
 }
+fn fit_button(b: &NSButton, mut points: f64, bold: bool) {
+    loop {
+        let font = if bold {
+            NSFont::boldSystemFontOfSize(points)
+        } else {
+            NSFont::systemFontOfSize(points)
+        };
+        b.setFont(Some(&font));
+        if b.cell().unwrap().cellSize().width <= b.frame().size.width || points <= 11. {
+            break;
+        }
+        points -= 1.;
+    }
+}
+
 impl State {
     fn button(
         &self,
@@ -142,15 +157,17 @@ impl State {
         b.setTag(tag);
         b.setBordered(bordered);
         b.setFrame(frame);
+        b.setToolTip(Some(&ui(title)));
         b.setEnabled(enabled);
-        b.setFont(Some(&NSFont::systemFontOfSize(13.)));
+        b.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
+        fit_button(&b, 13., false);
         v.addSubview(&b);
         b
     }
     fn tab(&self, v: &NSView, title: &str, tag: isize, x: f64, y: f64, selected: bool) {
         let b = self.button(v, title, tag, rect(x, y, 103., 30.), false, true);
         if selected {
-            b.setFont(Some(&NSFont::boldSystemFontOfSize(14.)));
+            fit_button(&b, 14., true);
             let mark = NSBox::initWithFrame(NSBox::alloc(v.mtm()), rect(x + 20., y, 63., 2.));
             mark.setBoxType(NSBoxType::Custom);
             mark.setBorderWidth(0.);
@@ -277,9 +294,9 @@ impl State {
             } else {
                 format!("{count} 项可更新")
             },
-            245.,
+            220.,
             HEIGHT - 36.,
-            92.,
+            114.,
             11.,
             false,
             &muted,
@@ -360,8 +377,8 @@ impl State {
             let job = if ready { jobs::plan(id, row) } else { None };
             let (subtitle, action, enabled) = if let Some(r) = row {
                 let status = if let Some(active) = &r.active {
-                    if lang::english() {
-                        format!("{} · Restart to apply", r.local)
+                    if !lang::simplified_chinese() {
+                        format!("{} · {}", r.local, lang::current().t("Restart to apply"))
                     } else {
                         format!("{} · 运行 {} · 待重启", r.local, active)
                     }
@@ -423,7 +440,7 @@ impl State {
                 v,
                 name(idx),
                 500 + idx as isize,
-                rect(41., y + 24., 207., 24.),
+                rect(41., y + 24., 189., 24.),
                 false,
                 true,
             );
@@ -436,12 +453,12 @@ impl State {
                     lang::text(&r.policy)
                 ))))
             }
-            label(v, &subtitle, 42., y + 1., 207., 12., false, &muted);
+            label(v, &subtitle, 42., y + 1., 189., 12., false, &muted);
             self.button(
                 v,
                 action,
                 100 + idx as isize,
-                rect(251., y + 12., 115., 30.),
+                rect(233., y + 12., 133., 30.),
                 enabled,
                 enabled,
             );
@@ -756,13 +773,39 @@ pub fn smoke(m: Main, online: bool) {
         .unwrap()
         .submenu()
         .unwrap();
-    assert_eq!(languages.numberOfItems(), 3);
+    assert_eq!(languages.numberOfItems(), 11);
     assert_eq!(languages.itemAtIndex(lang::choice()).unwrap().state(), 1);
     if std::env::args().any(|s| s == "--test-language-switch") {
         let original = lang::choice();
-        for choice in [1, 2, 0, original] {
+        update(|s| {
+            s.found = (0..3).map(|i| (i, "fixture".into())).collect();
+            for (i, label) in ["5 小时", "本周", "Claude / GPT · 周"]
+                .into_iter()
+                .enumerate()
+            {
+                s.reports[i] = Some(Report {
+                    name: TOOLS[i].1.into(),
+                    at: now(),
+                    lines: vec![Line {
+                        label: label.into(),
+                        left: 8.,
+                        reset: Some(now() + 600),
+                    }],
+                    note: String::new(),
+                });
+            }
+        });
+        for choice in (1..=10).chain([0, original]) {
             languages.performActionForItemAtIndex(choice);
             assert_eq!(lang::choice(), choice);
+            if choice > 0 {
+                assert_eq!(lang::current(), crate::i18n::LANGS[choice as usize - 1]);
+            } else {
+                assert_eq!(
+                    lang::preferences().integerForKey(&ns("TokenTrayLanguage")),
+                    0
+                );
+            }
             let check = NSMenu::new(m);
             state(|s| s.populate(m, &check));
             let expected = match choice {
@@ -774,6 +817,45 @@ pub fn smoke(m: Main, online: bool) {
                 ),
             };
             assert_eq!(check.itemAtIndex(0).unwrap().title().to_string(), expected);
+            assert!(choice <= 2 || expected != "Automatically update installed CLIs");
+            for (title, width) in [
+                ("检查更新", 174.),
+                ("全部更新 (15)", 174.),
+                ("更新说明", 133.),
+                ("安装说明", 133.),
+            ] {
+                state(|s| {
+                    let view = NSView::new(m);
+                    let b = s.button(&view, title, 0, rect(0., 0., width, 30.), true, true);
+                    assert!(
+                        b.cell().unwrap().cellSize().width <= width + 1.,
+                        "{}",
+                        b.title()
+                    );
+                });
+            }
+            // Render both CLI pages without launching checks or installing tools.
+            for (cli, catalog) in [(true, false), (true, true), (false, false)] {
+                update(|s| {
+                    s.tray.cli = cli;
+                    s.tray.catalog = catalog;
+                });
+                state(|s| {
+                    let content = s.tray.root.subviews().objectAtIndex(0);
+                    let views = content.subviews();
+                    for i in 0..views.count() {
+                        if let Ok(b) = views.objectAtIndex(i).downcast::<NSButton>() {
+                            let width = b.cell().unwrap().cellSize().width;
+                            assert!(
+                                width <= b.frame().size.width + 1.,
+                                "{} needs {width} pt, available {}",
+                                b.title(),
+                                b.frame().size.width
+                            );
+                        }
+                    }
+                });
+            }
             println!("Language {choice}: {expected}");
         }
     }
