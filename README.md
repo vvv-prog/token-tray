@@ -2,13 +2,37 @@
 
 <p align="center">
   <strong>Track AI coding quotas, reset times and CLI updates in the Windows system tray or Mac menu bar.</strong><br>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4"><img alt="Windows v0.2.4" src="https://img.shields.io/badge/Windows-v0.2.4-2563a0?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.5"><img alt="Windows v0.2.5" src="https://img.shields.io/badge/Windows-v0.2.5-2563a0?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.14"><img alt="macOS v0.4.14 Preview" src="docs/badges/macos-v0.4.14.svg"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="Total downloads" src="docs/badges/downloads.svg"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
 </p>
 
-[简体中文](README.zh-CN.md) · [**Download**](#downloads) · [All releases](https://github.com/vvv-prog/token-tray/releases) · [Mac setup and build guide](macos/README.md)
+[简体中文](README.zh-CN.md) · [**Download**](#downloads) · [All releases](https://github.com/vvv-prog/token-tray/releases) · [Mac setup and build guide](macos/README.md) · [Windows](#windows-system-tray) · [Mac demo](#macos-menu-bar)
+
+<p align="center">
+  <a href="#downloads">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/demo/tokentray-windows-en.png">
+      <source type="image/webp" srcset="docs/demo/tokentray-windows-en.webp">
+      <img src="docs/demo/tokentray-windows-en.png" width="960" alt="TokenTray on Windows with sample data. Compare quotas, switch to used percentages and follow a CLI update.">
+    </picture>
+  </a>
+</p>
+
+## Downloads
+
+| Platform | Current version | Download | Coverage |
+|---|---|---|---|
+| Windows x64 · Installer (recommended for most users) | [v0.2.5 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.5) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 quota providers, 14 CLIs |
+| Windows x64 · Portable | [v0.2.5 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.5) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 quota providers, 14 CLIs |
+| macOS · Apple Silicon | [v0.4.14 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.14) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.14/TokenTray-0.4.14-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.14/SHA256SUMS.txt) | Rotating quotas including Kimi Code, 15 command names |
+
+**Installer** — Launch TokenTray from the Start menu. You can delete the installer after setup. **Portable** — Run the downloaded EXE directly and keep it in a fixed location. Startup is off by default. Opt in during setup or right-click the tray icon and choose **Launch at startup**.
+
+Windows and macOS ship separately. GitHub’s **Latest** points to Windows stable. Use the Mac preview link above for Apple Silicon. Both apps use Rust and native controls. Automatic CLI updates are opt-in and depend on the installation channel.
+
+## macOS menu bar
 
 <p align="center">
   <a href="#downloads">
@@ -19,20 +43,6 @@
     </picture>
   </a>
 </p>
-
-## Downloads
-
-| Platform | Current version | Download | Coverage |
-|---|---|---|---|
-| Windows x64 · Installer (recommended for most users) | [v0.2.4 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 quota providers, 14 CLIs |
-| Windows x64 · Portable | [v0.2.4 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 quota providers, 14 CLIs |
-| macOS · Apple Silicon | [v0.4.14 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.14) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.14/TokenTray-0.4.14-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.14/SHA256SUMS.txt) | Rotating quotas including Kimi Code, 15 command names |
-
-**Installer** — Launch TokenTray from the Start menu. You can delete the installer after setup. **Portable** — Run the downloaded EXE directly and keep it in a fixed location. Startup is off by default. Opt in during setup or right-click the tray icon and choose **Launch at startup**.
-
-Windows and macOS ship separately. GitHub’s **Latest** points to Windows stable. Use the Mac preview link above for Apple Silicon. Both apps use Rust and native controls. Automatic CLI updates are opt-in and depend on the installation channel.
-
-## macOS menu bar
 
 **New in 0.4.14** · The quota and CLI panels follow your Mac’s light or dark appearance. Mint bars turn orange below 10% remaining and red below 5%. Long lists scroll without hiding the tabs or refresh button. Switching the optional desktop icon no longer blocks the menu bar.
 
@@ -87,7 +97,9 @@ The setup, themes, providers and updater described below apply to Windows. For m
   <sub>Two tabs in one tray app · Sample data at 150% scaling</sub>
 </p>
 
-**New in v0.2.4** · TokenTray checks for stable Windows releases at startup and every 24 hours while running. [How updates work](#tokentray-updates-and-rollback) · [Ten languages](#windows-languages)
+**New in v0.2.5** · Both Glass themes flag low primary and weekly quotas separately. Scroll long lists with the wheel, ↑ / ↓ or `Page Up` / `Page Down` while the tabs stay in view. CLI updates show the current task and block duplicate actions.
+
+TokenTray checks for stable Windows releases at startup and every 24 hours while running. [How updates work](#tokentray-updates-and-rollback) · [Ten languages](#windows-languages)
 
 **Upgrading from v0.2.3 or earlier?** Quit the installed app and run the [latest installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) once. Alternatively, right-click **Check for updates**. Older updaters replace only the EXE. Installed copies ask once more after restart to update the uninstaller and Windows registration. Portable copies need only the first confirmation.
 
@@ -108,6 +120,8 @@ If a shortcut name is taken, setup keeps the original and uses `TokenTray (Insta
 
 Both editions share your settings. Only one copy runs at a time. Before switching, disable startup in the original copy and quit it. Setup preserves an existing TokenTray startup command and hides the startup option if the entry is occupied.
 
+**Keep the icon visible** · Drag TokenTray from the hidden icons menu to the area beside the clock. Starting with v0.2.5, installed copies use a stable icon ID so Windows can remember your choice across updates. You may need to move the new icon once.
+
 **Portable**
 
 1. Save [token-tray.exe](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) in a writable folder such as `%LOCALAPPDATA%\Programs\TokenTray`. No setup or extraction is needed.
@@ -123,7 +137,7 @@ Both editions share your settings. Only one copy runs at a time. Before switchin
 - Left-click to toggle the details panel. Click outside it or press `Esc` to dismiss it.
 - Right-click for `Refresh`, `Check for updates`, `Providers`, `Remaining`, `Used`, `CLI manager`, `Theme: Glass`, `Theme: Light Glass`, `Theme: Phantom Comic`, `Language`, `Launch at startup` and `Quit`. A grayed-out provider means TokenTray could not detect it.
 
-Glass uses a translucent dark panel. Light Glass uses warm whites and muted greens. Phantom Comic uses slanted red, black and white shapes drawn in Rust with subpixel antialiasing. The layout switches between Normal, Compact and Dense based on both provider and row counts. Transparency depends on Windows desktop settings.
+Glass uses deep navy surfaces and Light Glass uses cool whites. Both use mint progress bars for healthy quotas and highlight the card under the pointer. Phantom Comic uses slanted red, black and white shapes drawn in Rust with subpixel antialiasing. The layout switches between Normal, Compact and Dense based on both provider and row counts.
 
 </details>
 
@@ -189,7 +203,7 @@ The panel scales for the display where you open it. The tray icon also adapts to
 
 ### Low quota alerts
 
-When a current reading drops **below 10%**, a small amber dot appears on the tray ring. Hover to see the lowest reading for each affected provider. Glass highlights a low primary reading in apricot. Phantom Comic uses a slanted badge. When a weekly limit shares a row with the primary limit, an underline marks a low weekly reading. Five-hour and weekly limits are checked separately. Credit balances, unlimited plans and stale data do not trigger alerts.
+When any current reading falls **below 10%**, a dot appears at the lower right of the tray ring. Hover to see affected providers. Both Glass themes use orange for 5% to under 10% remaining and red for **under 5%**. A low weekly reading gets its own underline, independent of the primary limit. Phantom Comic uses a slanted badge. Credit balances, unlimited plans and stale data do not trigger alerts.
 
 TokenTray groups new alerts from each refresh into one silent Windows notification. Click it to open the details panel. During a session, a provider triggers another notification only after its readings recover to at least 10% and drop again. The tray and panel warnings remain visible even if Windows suppresses notifications.
 
@@ -276,6 +290,8 @@ Settings live outside the program folder. No credentials need to be copied. To r
 TokenTray uses Rust and native Win32, GDI and DWM. The Windows x64 build is a single executable under 1 MiB.
 
 Use stable Rust on Windows x64 (tested with `x86_64-pc-windows-gnu`). Exit an existing copy before rebuilding to the same path.
+
+To embed the app icon, use the Windows SDK resource compiler with .NET Framework’s `cvtres.exe`, or install `windres`.
 
 ```powershell
 cargo fetch --locked --target x86_64-pc-windows-gnu

@@ -2,13 +2,37 @@
 
 <p align="center">
   <strong>在 Windows 托盘和 Mac 菜单栏查看 AI 编程额度、重置时间和 CLI 更新。</strong><br>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4"><img alt="Windows v0.2.4" src="https://img.shields.io/badge/Windows-v0.2.4-2563a0?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.5"><img alt="Windows v0.2.5" src="https://img.shields.io/badge/Windows-v0.2.5-2563a0?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.14"><img alt="macOS v0.4.14 Preview" src="docs/badges/macos-v0.4.14.svg"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="累计下载次数" src="docs/badges/downloads.svg"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
 </p>
 
-[English](README.md) · [**下载**](#下载与版本) · [所有版本](https://github.com/vvv-prog/token-tray/releases) · [Mac 安装与构建指南](macos/README.md)
+[English](README.md) · [**下载**](#下载与版本) · [所有版本](https://github.com/vvv-prog/token-tray/releases) · [Mac 安装与构建指南](macos/README.md) · [Windows 使用指南](#windows-系统托盘) · [Mac 演示](#macos-菜单栏)
+
+<p align="center">
+  <a href="#下载与版本">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/demo/tokentray-windows-zh-CN.png">
+      <source type="image/webp" srcset="docs/demo/tokentray-windows-zh-CN.webp">
+      <img src="docs/demo/tokentray-windows-zh-CN.png" width="960" alt="TokenTray Windows 实机演示。用模拟数据展示额度预警、已用模式和 CLI 批量更新。">
+    </picture>
+  </a>
+</p>
+
+## 下载与版本
+
+| 平台 | 当前版本 | 下载 | 额度与 CLI |
+|---|---|---|---|
+| Windows x64 · 安装版（推荐一般用户） | [v0.2.5 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.5) | [下载安装包](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 家额度来源，14 款 CLI |
+| Windows x64 · 便携版 | [v0.2.5 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.5) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 家额度来源，14 款 CLI |
+| macOS · Apple Silicon | [v0.4.14 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.14) | [下载 ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.14/TokenTray-0.4.14-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.14/SHA256SUMS.txt) | 轮播有效额度（含 Kimi Code），检测 15 个命令名 |
+
+**安装版**适合日常使用。安装后可删除安装包，从开始菜单启动。**便携版**免安装，请将下载的 EXE 保留在固定位置。开机自启默认关闭，可在首次安装时勾选，也可右键托盘图标切换 **开机自启**。
+
+Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 请使用上表中的预览版链接。两个版本都使用 Rust 和原生界面，CLI 自动更新默认关闭，可用操作取决于安装渠道。
+
+## macOS 菜单栏
 
 <p align="center">
   <a href="#下载与版本">
@@ -19,20 +43,6 @@
     </picture>
   </a>
 </p>
-
-## 下载与版本
-
-| 平台 | 当前版本 | 下载 | 额度与 CLI |
-|---|---|---|---|
-| Windows x64 · 安装版（推荐一般用户） | [v0.2.4 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4) | [下载安装包](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 家额度来源，14 款 CLI |
-| Windows x64 · 便携版 | [v0.2.4 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 家额度来源，14 款 CLI |
-| macOS · Apple Silicon | [v0.4.14 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.14) | [下载 ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.14/TokenTray-0.4.14-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.14/SHA256SUMS.txt) | 轮播有效额度（含 Kimi Code），检测 15 个命令名 |
-
-**安装版**适合日常使用。安装后可删除安装包，从开始菜单启动。**便携版**免安装，请将下载的 EXE 保留在固定位置。开机自启默认关闭，可在首次安装时勾选，也可右键托盘图标切换 **开机自启**。
-
-Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 请使用上表中的预览版链接。两个版本都使用 Rust 和原生界面，CLI 自动更新默认关闭，可用操作取决于安装渠道。
-
-## macOS 菜单栏
 
 **0.4.14 新功能**　额度和 CLI 面板随系统切换深浅色。剩余额度低于 10% 时，薄荷绿进度条变为橙色，低于 5% 时变为红色。滚动长列表时，标签页和刷新按钮始终可见。桌面快捷方式切换图标时，菜单栏仍可响应。
 
@@ -87,7 +97,9 @@ Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 
   <sub>同一个托盘图标，两个页面 · 模拟数据，150% 缩放</sub>
 </p>
 
-**v0.2.4 新增** · 启动时和运行期间每 24 小时检查 Windows 正式版。[应用升级与回退](#tokentray-升级与回退) · [十种语言](#windows-语言设置)
+**v0.2.5 新增** · 深浅玻璃主题分别标出主额度和周额度的风险。长列表支持滚轮、上下方向键和 `Page Up` / `Page Down`，顶部标签保持可见。CLI 更新期间会显示当前任务并禁用重复操作。
+
+启动时和运行期间每 24 小时检查 Windows 正式版。[应用升级与回退](#tokentray-升级与回退) · [十种语言](#windows-语言设置)
 
 **从 v0.2.3 或更早版本升级？** 安装版可退出后直接运行一次[最新版安装包](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe)。也可右键托盘选择 **检查更新**。旧更新器只替换 EXE，安装版重启后还会询问一次，确认后同步卸载程序和系统安装记录。便携版只需第一次确认。
 
@@ -108,6 +120,8 @@ Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 
 
 两种版本共用用户配置，同一时间只能运行一个副本。切换前请在原副本中关闭开机自启并退出。若已有其他 TokenTray 自启命令，安装程序会保留它并隐藏自启选项。
 
+**让图标常驻** · 从任务栏的隐藏图标区把 TokenTray 拖到时钟旁。安装版从 v0.2.5 起使用固定标识，方便 Windows 在后续升级时记住位置。首次切换到新图标时，可能需要重新拖出一次。
+
 **便携版**
 
 1. 将 [token-tray.exe](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) 保存到固定的可写目录，例如 `%LOCALAPPDATA%\Programs\TokenTray`。无需安装或解压。
@@ -123,7 +137,7 @@ Windows 和 Mac 独立发版。右侧 **Latest** 指向 Windows 正式版。Mac 
 - 左键打开或收起详情卡片，点击卡片外部或按 `Esc` 也可收起。
 - 右键菜单包括 `立即刷新`、`检查更新`、`模型供应商`、`剩余额度`、`已用额度`、`CLI 管理`、`风格: 极简玻璃`、`风格: 浅色玻璃`、`风格: Phantom 漫画风`、`语言`、`开机自启` 和 `退出`。供应商选项呈灰色表示程序未检测到该工具或凭据。
 
-极简玻璃采用半透明深色面板，浅色玻璃采用暖白和灰绿色。Phantom 漫画风以 Rust 绘制红、黑、白三色斜切图形，采用亚像素抗锯齿。程序根据供应商数量和额度行数自动切换舒展、紧凑和高密度三档布局。实际透明效果取决于 Windows 桌面设置。
+极简玻璃采用深蓝底色，浅色玻璃采用冷白底色。薄荷绿进度条显示正常额度，悬停时卡片底色随之变化。Phantom 漫画风以 Rust 绘制红、黑、白三色斜切图形，采用亚像素抗锯齿。程序根据供应商数量和额度行数自动切换舒展、紧凑和高密度三档布局。
 
 </details>
 
@@ -189,7 +203,7 @@ Windows 安装版和便携版支持简体中文、繁体中文、英语、日语
 
 ### 低额度提醒
 
-当任一额度的最新读数低于 **10%** 时，托盘图标的圆环右上方会出现一枚暖橙色圆点，悬停可查看偏低的项目。极简玻璃用杏色突出偏低的主额度，Phantom 漫画风用斜切色块标记。周额度与主额度同排时，周额度偏低会单独加下划线。5 小时额度和周额度分别判断，积分、无限额度和过期缓存不触发提醒。
+当任一有效额度低于 **10%** 时，托盘圆环右下方会出现提示点。悬停可查看偏低的项目。两款玻璃主题用橙色标出剩余 5% 至不足 10% 的额度，低于 **5%** 时变为红色。周额度偏低时，周读数会单独加下划线。Phantom 漫画风使用斜切色块。积分、无限额度和过期缓存不触发提醒。
 
 同一轮新增的提醒会合并为一条静音 Windows 通知，点击即可查看详情。程序运行期间，同一家供应商的额度持续偏低时不会重复通知。恢复到 10% 或以上后，再次跌破才会重新提醒。即使系统关闭通知，仍可在托盘和详情卡片中查看警告。
 
@@ -276,6 +290,8 @@ TokenTray 只读取本机凭据，不修改凭据文件。在线查询通过 Win
 TokenTray 使用 Rust 和原生 Win32、GDI、DWM 编写。Windows x64 版为单个可执行文件，体积小于 1 MiB。
 
 使用 Windows x64 稳定版 Rust 工具链，已验证 `x86_64-pc-windows-gnu`。如果同一路径下的程序正在运行，请先退出再构建。
+
+构建时可使用 Windows SDK 的 `rc.exe` 和 .NET Framework 的 `cvtres.exe`，或使用 `windres` 嵌入程序图标。
 
 ```powershell
 cargo fetch --locked --target x86_64-pc-windows-gnu
