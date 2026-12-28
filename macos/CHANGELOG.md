@@ -1,6 +1,6 @@
 # macOS development log
 
-## 0.4.15 · build 25 · local candidate
+## 0.4.15 · build 25 · 2026-12-28 · [preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.15)
 
 - Add a permanent GitHub project entry between update settings and Quit. Bundle the Octicons template mark and license. The entry opens the repository without changing invitation history.
 - Reserve one row below Refresh on the quota tab after seven full days and 20 panel openings. After an ignored invitation, allow one more after 60 days. Either the link or the close button permanently dismisses the invitation. No GitHub account lookup, automatic Star or telemetry.

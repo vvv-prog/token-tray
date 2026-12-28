@@ -1,6 +1,6 @@
 # TokenTray for macOS
 
-A native Rust and AppKit menu bar utility for Apple Silicon. The 0.4.14 preview supports ten interface languages. [Download the macOS 0.4.14 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.14) · [Windows](../README.md)
+A native Rust and AppKit menu bar utility for Apple Silicon. The 0.4.15 preview supports ten interface languages. [Download the macOS 0.4.15 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.15) · [Windows](../README.md)
 
 <p align="center">
   <picture>
@@ -16,13 +16,13 @@ A native Rust and AppKit menu bar utility for Apple Silicon. The 0.4.14 preview 
 
 ## Updating TokenTray
 
-**New in 0.4.14** · The quota and CLI panels follow your Mac’s light or dark appearance. Mint bars turn orange below 10% remaining and red below 5%. Long lists scroll without hiding the tabs or refresh button. Switching the optional desktop icon no longer blocks the menu bar.
+**New in 0.4.15** · Choose **••• → GitHub project** to open the repository. After 7 full days and at least 20 manual panel opens, the quota tab may show a Star invitation. Click × or the link to stop reminders permanently. If ignored, it can appear once more after 60 days. Counts stay on your Mac.
 
 **Menu bar** · The menu bar cycles through tools with current quota percentages every five seconds. Each icon fades together with its quota. Percentages line up and show one decimal place.
 
 **Quota readings** · Hover over the menu bar percentage to see when it was last updated. If all readings expire, the last percentage stays visible in gray. Click it to open the panel. Fresh readings restore the normal appearance.
 
-**Using 0.4.3 through 0.4.13?** Choose **••• → Check for TokenTray Updates… → Download and Restart**. If the panel covers the update dialog or you use 0.4.2 or earlier, follow the manual ZIP installation steps below.
+**Using 0.4.3 through 0.4.14?** Choose **••• → Check for TokenTray Updates… → Download and Restart**. If the panel covers the update dialog or you use 0.4.2 or earlier, follow the manual ZIP installation steps below.
 
 **Update notifications** · TokenTray checks GitHub at launch and about every 12 hours while running. A newer Mac release, including a preview, appears under **•••** with its version number. Allow macOS notifications for a one-time alert per version. Click the alert to review the update. The app downloads and restarts only after you confirm.
 
@@ -51,7 +51,7 @@ The quota panel, installed list and catalog now use distinct monochrome marks fo
 
 This Apple Silicon preview is ad hoc signed and has no Apple notarization. Only continue if you trust the source.
 
-1. Download the **arm64 ZIP** and **SHA256SUMS.txt** from the same [TokenTray release](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.14). In Terminal, run `shasum -a 256 -c SHA256SUMS.txt` in the folder containing both files. Check that the ZIP reports **OK**.
+1. Download the **arm64 ZIP** and **SHA256SUMS.txt** from the same [TokenTray release](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.15). In Terminal, run `shasum -a 256 -c SHA256SUMS.txt` in the folder containing both files. Check that the ZIP reports **OK**.
 2. Quit any older copy. Double-click the ZIP in Finder, drag **TokenTray.app** to **Applications**, then double-click it there.
 3. If macOS cannot verify the developer or check the app for malicious software, dismiss the alert without moving the app to the Trash. Go to **Apple menu  → System Settings → Privacy & Security**. Scroll to **Security**, find **TokenTray** and click **Open Anyway**. Authenticate if prompted and confirm **Open**.
 4. Click the quota indicator in the **menu bar** at the top of your screen. TokenTray has no Dock icon.
@@ -77,13 +77,13 @@ You can review the code and build locally below. The deployment target is macOS 
 
 ## 简体中文
 
-**0.4.14 新功能**　额度和 CLI 面板随系统切换深浅色。剩余额度低于 10% 时，薄荷绿进度条变为橙色，低于 5% 时变为红色。滚动长列表时，标签页和刷新按钮始终可见。桌面快捷方式切换图标时，菜单栏仍可响应。
+**0.4.15 新功能**　点开「••• → GitHub 项目主页」即可访问仓库。首次打开面板满 7 天且累计主动打开至少 20 次后，额度页底部可能显示一条 Star 邀请。点击 × 或邀请链接后不再提示。若忽略，至少 60 天后最多再显示一次。计数仅保存在本机。
 
 **菜单栏**　每 5 秒切换一次，自动跳过没有有效额度百分比的工具。图标和数字同步淡入淡出，百分比统一保留一位小数，小数点对齐。
 
 **额度显示**　把鼠标悬停在菜单栏百分比上，即可查看上次更新时间。所有读数都过期时，上次的百分比会变灰，仍可点击打开面板。获取新读数后恢复正常显示。
 
-**正在使用 0.4.3 至 0.4.13？** 点开 **••• → 检查 TokenTray 更新… → 下载并重启**。如果面板挡住更新窗口，或你使用的是 0.4.2 及更早版本，请按下方步骤手动安装 ZIP。
+**正在使用 0.4.3 至 0.4.14？** 点开 **••• → 检查 TokenTray 更新… → 下载并重启**。如果面板挡住更新窗口，或你使用的是 0.4.2 及更早版本，请按下方步骤手动安装 ZIP。
 
 **更新提醒**　TokenTray 启动时检查 GitHub，运行期间约每 12 小时再检查一次。发现 Mac 新版（含预览版）后，**•••** 菜单会显示版本号。允许 macOS 通知后，每个版本只提醒一次。点击通知可以查看更新，确认后才会下载并重启。
 
@@ -98,7 +98,7 @@ You can review the code and build locally below. The deployment target is macOS 
 
 此预览版适用于 Apple Silicon，使用临时签名，未经 Apple 公证。请先确认下载来源可信。
 
-1. 从[同一版 TokenTray 的发布页](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.14)下载 **arm64 ZIP** 和 **SHA256SUMS.txt**。在「终端」中进入存放这两个文件的文件夹，运行 `shasum -a 256 -c SHA256SUMS.txt`，确认 ZIP 文件名后显示 **OK**。
+1. 从[同一版 TokenTray 的发布页](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.15)下载 **arm64 ZIP** 和 **SHA256SUMS.txt**。在「终端」中进入存放这两个文件的文件夹，运行 `shasum -a 256 -c SHA256SUMS.txt`，确认 ZIP 文件名后显示 **OK**。
 2. 如已安装旧版，请先退出。在「访达」中双击 ZIP 解压，将 **TokenTray.app** 拖入「应用程序」，再从那里双击打开。
 3. 如果系统提示无法验证开发者，或无法检查 App 是否含有恶意软件，请先关闭提示，保留应用。打开 **苹果菜单  → 系统设置 → 隐私与安全性**，向下滚动到「安全性」，找到 **TokenTray**，点按 **「仍要打开」**。按提示验证身份，再点按「打开」。
 4. 打开后，点击屏幕顶部**菜单栏**中的额度图标即可使用。程序坞中不会显示图标。
@@ -173,11 +173,11 @@ Use a fresh output directory for repeat builds, for example `sh build.sh dist-ne
 
 菜单栏可使用权限受限的 Grok 登录文件中的单一 xAI 登录，直连上述固定地址。未返回明确用量时不会推算剩余额度。Antigravity 仅复用已运行的本机服务，核对程序路径和监听端口后读取额度，不另启常驻服务。配置不兼容、服务未运行或数据无效时回退到原 CLI。遇到限流时退避，避免立即重复请求。
 
-### Optional desktop shortcut / 可选桌面快捷方式（0.4.14）
+### Optional desktop shortcut / 可选桌面快捷方式（0.4.15）
 
 With TokenTray installed at `/Applications/TokenTray.app`, run this once to create a desktop shortcut. Existing paths are never overwritten.
 
-将 0.4.14 预览版放在“应用程序”文件夹后，可运行一次以下命令创建桌面入口。已有同名文件时会停止安装。
+将 0.4.15 预览版放在“应用程序”文件夹后，可运行一次以下命令创建桌面入口。已有同名文件时会停止安装。
 
 ```sh
 /Applications/TokenTray.app/Contents/MacOS/TokenTray --install-desktop-shortcut
