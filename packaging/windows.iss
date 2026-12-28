@@ -246,7 +246,7 @@ begin
     if not ForceDirectories(Dir) then exit;
     Temp := ExpandConstant('{tmp}\') + Key + '.lnk';
     CreateShellLink(Temp, 'TokenTray', ExpandConstant('{app}\token-tray.exe'),
-      '', ExpandConstant('{app}'), '', 0, SW_SHOWNORMAL);
+      '', ExpandConstant('{app}'), ExpandConstant('{app}\token-tray.exe'), 0, SW_SHOWNORMAL);
     Digest := GetSHA256OfFile(Temp);
     for I := 0 to 999 do begin
       if I = 0 then Name := 'TokenTray.lnk'
@@ -267,6 +267,18 @@ begin
   end;
 end;
 
+procedure SHChangeNotify(Event, Flags: Integer; Path: String; Unused: Integer);
+  external 'SHChangeNotify@shell32.dll stdcall';
+
+procedure RefreshLink(Dir, Receipt: String);
+var
+  Path: String;
+begin
+  Path := RecordedPath(Dir, Receipt);
+  if Unchanged(Path, Receipt) then
+    SHChangeNotify($2000, $0005, Path, 0);
+end;
+
 procedure CurStepChanged(Step: TSetupStep);
 begin
   if Step <> ssPostInstall then exit;
@@ -274,6 +286,10 @@ begin
     confirmation in front of its silent engine for Windows Settings. }
   RegWriteStringValue(HKCU, UninstallKey, 'UninstallString',
     '"' + ExpandConstant('{uninstallexe}') + '" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TTCONFIRM');
+  { Refresh Explorer's cached icon without rewriting links tracked for rollback. }
+  SHChangeNotify($2000, $0005, ExpandConstant('{app}\token-tray.exe'), 0);
+  RefreshLink(ExpandConstant('{#Menu}'), PreviousMenu);
+  RefreshLink(ExpandConstant('{#Desktop}'), PreviousDesktop);
   if Upgrading and (ExpandConstant('{param:TTUPDATE|0}') = '1') then begin
     if PreviousMenu <> '' then RegWriteStringValue(HKCU, UninstallKey, 'MenuLink', PreviousMenu);
     if PreviousDesktop <> '' then RegWriteStringValue(HKCU, UninstallKey, 'DesktopLink', PreviousDesktop);

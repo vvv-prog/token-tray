@@ -1,8 +1,14 @@
 $ErrorActionPreference = 'Stop'
 $bytes = [IO.File]::ReadAllBytes((Resolve-Path 'target/release/token-tray.exe').Path)
 if (!$bytes.Length -or $bytes.Length -gt 4MB) { throw 'Invalid size for in-app updates' }
+$icon = [IO.File]::ReadAllBytes((Resolve-Path 'packaging/TokenTray.ico').Path)
+$offset = [BitConverter]::ToInt32($icon, 18)
+$size = [BitConverter]::ToInt32($icon, 14)
 $latin1 = [Text.Encoding]::GetEncoding(28591)
 $raw = $latin1.GetString($bytes)
+if (!$raw.Contains($latin1.GetString($icon, $offset, $size))) {
+    throw 'Missing TokenTray icon in the Windows executable'
+}
 foreach ($file in @('LICENSE', 'THIRD-PARTY-NOTICES.txt')) {
     $notice = [IO.File]::ReadAllBytes((Resolve-Path $file).Path)
     if (!$notice.Length -or !$raw.Contains($latin1.GetString($notice))) {

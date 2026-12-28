@@ -134,6 +134,11 @@ try {
 
     Build-TestSetup '0.1.0'
     Invoke-TestSetup $setup '/TASKS=desktop'
+    foreach ($link in @($ownedMenu,$ownedDesktop)) {
+        if ($shell.CreateShortcut($link).IconLocation -ne "$exe,0") {
+            throw "Wrong application icon on $link"
+        }
+    }
     $created = Get-FileHash -LiteralPath @($ownedMenu,$ownedDesktop)
     Build-TestSetup $version
     Invoke-TestSetup $setup '/TTUPDATE=1'

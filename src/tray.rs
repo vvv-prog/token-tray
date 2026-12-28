@@ -23,6 +23,13 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     TPM_RIGHTBUTTON, WM_NULL,
 };
 
+// Shared resource 1 in packaging/icon.rc. The quota gauge remains tray-only.
+pub fn app_icon(module: windows_sys::Win32::Foundation::HINSTANCE) -> HICON {
+    unsafe {
+        windows_sys::Win32::UI::WindowsAndMessaging::LoadIconW(module, 1 as *const u16)
+    }
+}
+
 pub const WM_TRAYICON: u32 = 0x8000 + 1;
 pub const WM_DATA_UPDATED: u32 = 0x8000 + 2;
 
