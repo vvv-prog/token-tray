@@ -2501,7 +2501,11 @@ mod tests {
                 cfg.lock().unwrap_or_else(|e| e.into_inner()).theme = Theme::Glass;
                 popup.apply_config();
                 let ptr = lookup(popup.hwnd).unwrap();
-                assert!(ptr.borrow().phase == Phase::Opening && ptr.borrow().ticking);
+                if ptr.borrow().reduced_motion {
+                    assert!(ptr.borrow().phase == Phase::Open && !ptr.borrow().ticking);
+                } else {
+                    assert!(ptr.borrow().phase == Phase::Opening && ptr.borrow().ticking);
+                }
                 assert_eq!(ptr.borrow().alpha.to, 255.0);
                 close(popup.hwnd);
                 frame(
@@ -2577,23 +2581,39 @@ mod tests {
             let hwnd = popup.hwnd;
             assert!(!hwnd.is_null());
             let ptr = lookup(hwnd).unwrap();
-            ptr.borrow_mut().phase = Phase::Open;
-            ptr.borrow_mut().alpha = Tween::new(Instant::now(), 1, 234.0, 234.0);
-            popup.present(Presentation::Refresh);
-            assert!(ptr.borrow().ticking);
-            frame(hwnd, Instant::now() + Duration::from_millis(400), false);
-            assert!(!ptr.borrow().ticking);
-            close(hwnd);
-            assert!(ptr.borrow().ticking);
-            let start = ptr.borrow().alpha.start;
-            assert_eq!(
-                ptr.borrow().position(start + Duration::from_millis(65)),
-                (175.5, 2.0)
-            );
-            frame(hwnd, start + Duration::from_millis(130), false);
-            assert!(!ptr.borrow().ticking && ptr.borrow().phase == Phase::Hidden);
+            // Exercise both paths independently of the desktop's animation setting.
+            for reduced_motion in [false, true] {
+                let now = Instant::now();
+                {
+                    let mut view = ptr.borrow_mut();
+                    view.phase = Phase::Open;
+                    view.reduced_motion = reduced_motion;
+                    view.alpha = Tween::new(now, 0, 255.0, 255.0);
+                    view.offset = Tween::new(now, 0, 0.0, 0.0);
+                    view.update(sample(95.0), rect(0, 0, 1920, 1080), now);
+                }
+                frame(hwnd, now, true);
+                assert_eq!(ptr.borrow().ticking, !reduced_motion);
+                if reduced_motion {
+                    assert_eq!(ptr.borrow().cards[0].rows[0].width.value(now), 95.0);
+                }
+                frame(hwnd, now + Duration::from_millis(400), false);
+                assert!(!ptr.borrow().ticking);
+                close(hwnd);
+                assert_eq!(ptr.borrow().ticking, !reduced_motion);
+                if !reduced_motion {
+                    let start = ptr.borrow().alpha.start;
+                    assert_eq!(
+                        ptr.borrow().position(start + Duration::from_millis(65)),
+                        (191.25, 2.0)
+                    );
+                    frame(hwnd, start + Duration::from_millis(130), false);
+                }
+                assert!(!ptr.borrow().ticking && ptr.borrow().phase == Phase::Hidden);
+            }
         }
     }
+
     #[test]
     fn glass_thresholds_use_raw_remaining() {
         for (rem, color, left, used) in [
