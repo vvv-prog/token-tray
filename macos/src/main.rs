@@ -19,6 +19,7 @@ mod quota_queue;
 mod releases;
 mod self_update;
 mod settings;
+mod star;
 mod status;
 mod tray;
 use data::*;
@@ -136,6 +137,7 @@ define_class!(
             }
             3 => refresh(),
             4 => NSApplication::sharedApplication(self.mtm()).terminate(None),
+            6=>star::open_project(),
             7=>tray::toggle_auto(),
             9=>app_menu::check(),
             5=>app_notice::toggle(),
@@ -802,6 +804,7 @@ impl State {
             true,
         )
         .setState(app_notice::enabled() as isize);
+        add(menu, "GitHub 项目主页", 6, true).setImage(marks::github().as_deref());
         add(menu, "退出 TokenTray", 4, self.app_status.is_none());
     }
 }

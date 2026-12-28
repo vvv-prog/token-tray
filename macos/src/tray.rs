@@ -67,6 +67,7 @@ const PAGE: usize = 5;
 const HEIGHT: f64 = 432.;
 pub struct Tray {
     opening: std::cell::Cell<u64>,
+    invitation: star::Invitation,
     meters: palette::Meters,
     scroll: RefCell<Option<Retained<NSScrollView>>>,
     pub pop: Retained<NSPopover>,
@@ -116,6 +117,7 @@ impl Tray {
         pop.setContentViewController(Some(&controller));
         Self {
             opening: Default::default(),
+            invitation: Default::default(),
             meters: Default::default(),
             scroll: Default::default(),
             pop,
@@ -182,6 +184,38 @@ impl State {
             b.setContentTintColor(Some(&palette::muted()))
         }
     }
+    fn invitation_row(&self, v: &NSView) {
+        label(
+            v,
+            "TokenTray 对你有帮助吗？",
+            18.,
+            9.,
+            208.,
+            12.,
+            false,
+            &palette::muted(),
+        );
+        let title = format!("☆ {} ↗", lang::text("在 GitHub 点个 Star"));
+        let link = self.button(v, &title, 11, rect(230., 5., 182., 28.), false, true);
+        link.setContentTintColor(Some(&NSColor::linkColor()));
+        link.setAlignment(NSTextAlignment::Right);
+        fit_button(&link, 12., false);
+        let dismiss = self.button(v, "×", 12, rect(420., 5., 30., 28.), false, true);
+        dismiss.setContentTintColor(Some(&palette::muted()));
+        fit_button(&dismiss, 17., false);
+        for (button, description, key) in [
+            (&link, "打开 GitHub 项目主页，手动点 Star", "g"),
+            (&dismiss, "永久关闭 Star 邀请", "x"),
+        ] {
+            let name = ui(description);
+            button.setAccessibilityLabel(Some(&name));
+            button.setToolTip(Some(&ns(&format!("{} (⌥⌘{})", name, key.to_uppercase()))));
+            button.setKeyEquivalent(&ns(key));
+            button.setKeyEquivalentModifierMask(
+                NSEventModifierFlags::Option | NSEventModifierFlags::Command,
+            );
+        }
+    }
     pub fn paint(&self, m: Main) {
         let t = &self.tray;
         let mut quota = vec![];
@@ -207,6 +241,8 @@ impl State {
                 quota.push(view);
             }
         }
+        let invite = !t.cli && t.invitation.visible();
+        let footer = if invite { 32. } else { 0. };
         let full_height = if t.cli {
             HEIGHT
         } else {
@@ -215,6 +251,7 @@ impl State {
                 .map(|v| v.frame().size.height + 4.)
                 .sum::<f64>())
             .max(168.)
+                + footer
         };
         // Leave the tabs and refresh action in reach on small displays.
         let limit = self
@@ -262,7 +299,7 @@ impl State {
                     v,
                     "暂无可显示的工具，请检查显示设置",
                     24.,
-                    72.,
+                    72. + footer,
                     WIDTH - 50.,
                     13.,
                     false,
@@ -272,13 +309,15 @@ impl State {
             let document = if full_height > h {
                 let scroll = NSScrollView::initWithFrame(
                     NSScrollView::alloc(m),
-                    rect(0., 48., WIDTH, h - 98.),
+                    rect(0., 48. + footer, WIDTH, h - 98. - footer),
                 );
                 scroll.setDrawsBackground(false);
                 scroll.setHasVerticalScroller(true);
                 scroll.setScrollerStyle(NSScrollerStyle::Overlay);
-                let doc =
-                    NSView::initWithFrame(NSView::alloc(m), rect(0., 0., WIDTH, full_height - 98.));
+                let doc = NSView::initWithFrame(
+                    NSView::alloc(m),
+                    rect(0., 0., WIDTH, full_height - 98. - footer),
+                );
                 scroll.setDocumentView(Some(&doc));
                 v.addSubview(&scroll);
                 let offset = previous
@@ -291,7 +330,7 @@ impl State {
                     .unwrap_or(0.);
                 doc.scrollPoint(NSPoint::new(0., (full_height - h - offset).max(0.)));
                 t.scroll.replace(Some(scroll));
-                y -= 48.;
+                y -= 48. + footer;
                 doc
             } else {
                 view.clone()
@@ -310,10 +349,13 @@ impl State {
                     "刷新额度"
                 }),
                 4,
-                rect(12., 10., WIDTH - 24., 30.),
+                rect(12., 10. + footer, WIDTH - 24., 30.),
                 true,
                 !self.queries.busy() && self.app_status.is_none(),
             );
+            if invite {
+                self.invitation_row(v);
+            }
         }
         let size = NSSize::new(WIDTH, h);
         t.root.setFrameSize(size);
@@ -638,12 +680,22 @@ pub fn show(m: Main) {
         return;
     }
     state(|s| {
+        s.tray.invitation.hide();
         s.tray.meters.reset();
         s.paint(m)
     });
     pop.showRelativeToRect_ofView_preferredEdge(button.bounds(), &button, NSRectEdge::MinY);
+    if !pop.isShown() {
+        return;
+    }
     let opening = state(|s| {
         s.tray.meters.animate();
+        // Count only a successful user opening. Repaints and tab changes keep
+        // the current opening's invitation without consuming another view.
+        s.tray.invitation.opened(!s.tray.cli);
+        if s.tray.invitation.visible() {
+            s.paint(m);
+        }
         let n = s.tray.opening.get().wrapping_add(1);
         s.tray.opening.set(n);
         n
@@ -718,6 +770,19 @@ pub fn press(b: &NSButton) {
         7 | 8 => turn(tag == 8),
         9 => start_check(true),
         10 => launch(Some(state(|s| jobs::batch(&s.manager)))),
+        11 | 12 => {
+            if !state(|s| s.tray.pop.isShown() && !s.tray.cli && s.tray.invitation.visible()) {
+                return;
+            }
+            state(|s| {
+                s.tray.invitation.dismiss();
+                s.paint(b.mtm());
+            });
+            if tag == 11 {
+                close();
+                star::open_project();
+            }
+        }
         500.. => {
             let i = (tag - 500) as usize;
             if find(TOOLS[i].0).is_some() {
@@ -1329,6 +1394,11 @@ pub fn smoke(m: Main, online: bool) {
     }
     assert!(menu.itemAtIndex(1).unwrap().submenu().is_some());
     assert_eq!(menu.itemAtIndex(0).unwrap().state() != 0, automatic());
+    let project = menu.itemWithTag(6).expect("GitHub project");
+    assert!(project.isEnabled());
+    assert!(project.image().expect("GitHub mark").isTemplate());
+    assert_eq!(menu.indexOfItemWithTag(5) + 1, menu.indexOfItemWithTag(6));
+    assert_eq!(menu.indexOfItemWithTag(6) + 1, menu.indexOfItemWithTag(4));
     let auto_check = menu.itemWithTag(5).expect("automatic app checks");
     assert_eq!(auto_check.state() != 0, app_notice::enabled());
     println!("automatic app checks: {}", app_notice::enabled());

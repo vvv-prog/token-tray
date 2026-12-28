@@ -39,6 +39,10 @@ fn template(svg: &[u8]) -> Option<Retained<NSImage>> {
     image.setTemplate(true);
     Some(image)
 }
+pub fn github() -> Option<Retained<NSImage>> {
+    template(include_bytes!("marks/mark-github-16.svg"))
+}
+
 pub fn icon(index: usize, _m: Main) -> Option<Retained<NSImage>> {
     ICONS.with(|cache| {
         cache[index]

@@ -150,3 +150,8 @@ macOS did not accept the TokenTray update notification.|macOS 未接受 TokenTra
 Last updated|上次更新|最終更新|마지막 업데이트|Zuletzt aktualisiert|Dernière mise à jour|Última actualización|Última atualização|Последнее обновление
 Refresh failed|查詢失敗|取得失敗|조회 실패|Abruf fehlgeschlagen|Échec de la mise à jour|Error al actualizar|Falha ao atualizar|Сбой обновления
 Monthly|本月|月間|월간|Monatlich|Mensuel|Mensual|Mensal|За месяц
+GitHub project|GitHub 專案首頁|GitHub プロジェクト|GitHub 프로젝트|GitHub-Projekt|Projet GitHub|Proyecto en GitHub|Projeto no GitHub|Проект на GitHub
+Enjoying TokenTray?|喜歡 TokenTray 嗎？|役に立ちましたか？|도움이 되었나요?|Gefällt dir TokenTray?|TokenTray vous plaît ?|¿Te gusta TokenTray?|Gostou do TokenTray?|Нравится TokenTray?
+Star on GitHub|在 GitHub 點星|GitHub でスター|GitHub 스타|Stern auf GitHub|Étoile sur GitHub|Estrella en GitHub|Estrela no GitHub|Звезда на GitHub
+Dismiss Star invitation permanently|永久關閉 Star 邀請|スターの案内を今後表示しない|스타 요청 다시 표시하지 않기|Star-Einladung dauerhaft schließen|Ne plus afficher cette invitation à laisser une étoile|No volver a mostrar la invitación a dar una estrella|Não mostrar mais o convite para dar uma estrela|Больше не показывать предложение поставить звезду
+Open GitHub project to give a star|開啟 GitHub 專案頁以點星|GitHub のプロジェクトを開いてスターを付ける|GitHub 프로젝트를 열어 스타 표시|GitHub-Projekt öffnen, um einen Stern zu vergeben|Ouvrir le projet GitHub pour lui attribuer une étoile|Abrir el proyecto en GitHub para darle una estrella|Abrir o projeto no GitHub para dar uma estrela|Открыть проект на GitHub, чтобы поставить звезду

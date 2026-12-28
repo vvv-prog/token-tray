@@ -1,5 +1,11 @@
 # macOS development log
 
+## 0.4.15 · build 25 · local candidate
+
+- Add a permanent GitHub project entry between update settings and Quit. Bundle the Octicons template mark and license. The entry opens the repository without changing invitation history.
+- Reserve one row below Refresh on the quota tab after seven full days and 20 panel openings. After an ignored invitation, allow one more after 60 days. Either the link or the close button permanently dismisses the invitation. No GitHub account lookup, automatic Star or telemetry.
+- Store the five invitation fields in local preferences. Add boundary and failure tests, ten translations, accessibility labels and panel shortcuts (Option-Command-G to visit, Option-Command-X to dismiss).
+
 ## 0.4.14 · build 24 · 2026-12-28 · [preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.14)
 
 - Restyle the AppKit popover with adaptive navy and pale glass backgrounds, rounded provider and CLI rows, hover feedback, aligned monospaced percentages and mint meters. Remaining quota below 10% uses orange and below 5% uses red. Expired data remains muted. Respect reduced motion and transparency.
