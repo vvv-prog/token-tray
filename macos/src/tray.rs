@@ -67,6 +67,8 @@ const PAGE: usize = 5;
 const HEIGHT: f64 = 432.;
 pub struct Tray {
     opening: std::cell::Cell<u64>,
+    meters: palette::Meters,
+    scroll: RefCell<Option<Retained<NSScrollView>>>,
     pub pop: Retained<NSPopover>,
     root: Retained<NSView>,
     pub cli: bool,
@@ -114,6 +116,8 @@ impl Tray {
         pop.setContentViewController(Some(&controller));
         Self {
             opening: Default::default(),
+            meters: Default::default(),
+            scroll: Default::default(),
             pop,
             root,
             cli: false,
@@ -158,6 +162,9 @@ impl State {
         };
         b.setTag(tag);
         b.setBordered(bordered);
+        if bordered && enabled && matches!(tag, 4 | 9 | 10) {
+            b.setBezelColor(Some(&palette::accent()));
+        }
         b.setFrame(frame);
         b.setToolTip(Some(&ui(title)));
         b.setEnabled(enabled);
@@ -170,14 +177,9 @@ impl State {
         let b = self.button(v, title, tag, rect(x, y, 103., 30.), false, true);
         if selected {
             fit_button(&b, 14., true);
-            let mark = NSBox::initWithFrame(NSBox::alloc(v.mtm()), rect(x + 20., y, 63., 2.));
-            mark.setBoxType(NSBoxType::Custom);
-            mark.setBorderWidth(0.);
-            mark.setTitlePosition(NSTitlePosition::NoTitle);
-            mark.setFillColor(&NSColor::secondaryLabelColor());
-            v.addSubview(&mark);
+            palette::surface(v, rect(x + 16., y, 71., 3.), 1.5, &palette::accent());
         } else {
-            b.setContentTintColor(Some(&NSColor::secondaryLabelColor()))
+            b.setContentTintColor(Some(&palette::muted()))
         }
     }
     pub fn paint(&self, m: Main) {
@@ -190,7 +192,7 @@ impl State {
             rows.sort_by_key(|(i, _)| quota_reader(TOOLS[*i].0).is_none());
             for (i, path) in rows {
                 let view = match self.reports.get(*i).and_then(Option::as_ref) {
-                    Some(r) => panel(m, *i, r, now(), used_mode()),
+                    Some(r) => panel(m, *i, r, now(), used_mode(), &t.meters),
                     None => compact(
                         m,
                         *i,
@@ -205,7 +207,7 @@ impl State {
                 quota.push(view);
             }
         }
-        let h = if t.cli {
+        let full_height = if t.cli {
             HEIGHT
         } else {
             (98. + quota
@@ -214,8 +216,20 @@ impl State {
                 .sum::<f64>())
             .max(168.)
         };
+        // Leave the tabs and refresh action in reach on small displays.
+        let limit = self
+            .item
+            .button(m)
+            .and_then(|b| b.window())
+            .and_then(|w| w.screen())
+            .map_or(660., |screen| {
+                (screen.visibleFrame().size.height - 60.).clamp(HEIGHT, 660.)
+            });
+        let h = full_height.min(limit);
+        let previous = t.scroll.take();
         let view = NSView::initWithFrame(NSView::alloc(m), rect(0., 0., WIDTH, h));
         let v = &*view;
+        palette::surface(v, v.bounds(), 0., &palette::background());
         self.tab(
             v,
             if used_mode() {
@@ -242,7 +256,7 @@ impl State {
         if t.cli {
             self.tools_page(v)
         } else {
-            let mut y = h - 46.;
+            let mut y = full_height - 50.;
             if quota.is_empty() {
                 label(
                     v,
@@ -255,12 +269,38 @@ impl State {
                     &NSColor::secondaryLabelColor(),
                 );
             }
+            let document = if full_height > h {
+                let scroll = NSScrollView::initWithFrame(
+                    NSScrollView::alloc(m),
+                    rect(0., 48., WIDTH, h - 98.),
+                );
+                scroll.setDrawsBackground(false);
+                scroll.setHasVerticalScroller(true);
+                scroll.setScrollerStyle(NSScrollerStyle::Overlay);
+                let doc =
+                    NSView::initWithFrame(NSView::alloc(m), rect(0., 0., WIDTH, full_height - 98.));
+                scroll.setDocumentView(Some(&doc));
+                v.addSubview(&scroll);
+                let offset = previous
+                    .filter(|_| t.pop.isShown())
+                    .and_then(|old| {
+                        let top = old.documentVisibleRect().max().y;
+                        old.documentView()
+                            .map(|content| content.bounds().size.height - top)
+                    })
+                    .unwrap_or(0.);
+                doc.scrollPoint(NSPoint::new(0., (full_height - h - offset).max(0.)));
+                t.scroll.replace(Some(scroll));
+                y -= 48.;
+                doc
+            } else {
+                view.clone()
+            };
             for sub in quota {
                 y -= sub.frame().size.height;
                 sub.setFrameOrigin(NSPoint::new(0., y));
-                v.addSubview(&sub);
+                document.addSubview(&sub);
                 y -= 4.;
-                line(v, y + 1.);
             }
             self.button(
                 v,
@@ -279,6 +319,9 @@ impl State {
         t.root.setFrameSize(size);
         t.root.setSubviews(&NSArray::from_slice(&[v]));
         t.pop.setContentSize(size);
+        if t.pop.isShown() {
+            t.meters.animate();
+        }
     }
     fn tools_page(&self, v: &NSView) {
         let mgr = &self.manager;
@@ -294,7 +337,7 @@ impl State {
         let page = t.page.min(pages - 1);
         let ready = !mgr.running && mgr.error.is_none() && mgr.checked > 0;
         let count = mgr.rows.iter().filter(|r| r.update).count();
-        let muted = NSColor::secondaryLabelColor();
+        let muted = palette::muted();
         label(
             v,
             &if mgr.running {
@@ -445,12 +488,13 @@ impl State {
             } else {
                 ("正在读取版本…".into(), "检查中", false)
             };
-            marks::add(v, idx, 17., y + 27.);
+            palette::card(v, rect(10., y, WIDTH - 20., 52.));
+            marks::add(v, idx, 22., y + 27.);
             let title = self.button(
                 v,
                 name(idx),
                 500 + idx as isize,
-                rect(41., y + 24., WIDTH - 191., 24.),
+                rect(46., y + 24., WIDTH - 199., 24.),
                 false,
                 true,
             );
@@ -463,7 +507,7 @@ impl State {
                     lang::text(&r.policy)
                 ))))
             }
-            label(v, &subtitle, 42., y + 1., WIDTH - 191., 12., false, &muted);
+            label(v, &subtitle, 47., y + 1., WIDTH - 199., 12., false, &muted);
             self.button(
                 v,
                 action,
@@ -472,7 +516,6 @@ impl State {
                 enabled,
                 enabled,
             );
-            line(v, y - 2.);
         }
         let info = mgr.error.map(String::from).unwrap_or_else(|| {
             if let Some(status) = self.app_status {
@@ -594,9 +637,13 @@ pub fn show(m: Main) {
         pop.close();
         return;
     }
-    state(|s| s.paint(m));
+    state(|s| {
+        s.tray.meters.reset();
+        s.paint(m)
+    });
     pop.showRelativeToRect_ofView_preferredEdge(button.bounds(), &button, NSRectEdge::MinY);
     let opening = state(|s| {
+        s.tray.meters.animate();
         let n = s.tray.opening.get().wrapping_add(1);
         s.tray.opening.set(n);
         n
@@ -1124,6 +1171,38 @@ pub fn smoke(m: Main, online: bool) {
                 });
             }
         });
+        // Force overflow with multiple windows, then restore the rotation fixture.
+        let original_lines = state(|s| s.reports[2].as_ref().unwrap().lines.clone());
+        update(|s| {
+            let lines = &mut s.reports[2].as_mut().unwrap().lines;
+            for i in 0..16 {
+                lines.push(Line {
+                    label: format!("Test {i}"),
+                    left: if i % 2 == 0 { 3. } else { 8. },
+                    reset: None,
+                });
+            }
+        });
+        let scroll = state(|s| s.tray.scroll.borrow().clone().unwrap());
+        let doc = scroll.documentView().unwrap();
+        assert!((scroll.documentVisibleRect().max().y - doc.bounds().size.height).abs() < 1.);
+        doc.scrollPoint(NSPoint::new(0., 0.));
+        update(|_| {});
+        assert!(
+            state(|s| s
+                .tray
+                .scroll
+                .borrow()
+                .as_ref()
+                .unwrap()
+                .documentVisibleRect()
+                .origin
+                .y)
+                < 1.
+        );
+        update(|s| s.reports[2].as_mut().unwrap().lines = original_lines);
+        assert!(state(|s| s.tray.scroll.borrow().is_none()));
+        println!("Quota panel overflow and position OK");
         let width = button.bounds().size.width;
         let cell_width = button.cell().unwrap().cellSize().width;
         let first = state(|s| s.tray.root.subviews().objectAtIndex(0));
@@ -1174,7 +1253,14 @@ pub fn smoke(m: Main, online: bool) {
                 .contains(lang::pair("上次更新", "Last updated")));
             let mut cached = state(|s| s.reports[0].clone().unwrap());
             cached.source = Source::Cached;
-            check_labels(&panel(m, 0, &cached, now(), false));
+            check_labels(&panel(
+                m,
+                0,
+                &cached,
+                now(),
+                false,
+                &palette::Meters::default(),
+            ));
             let check = NSMenu::new(m);
             state(|s| s.populate(m, &check));
             let expected = match choice {

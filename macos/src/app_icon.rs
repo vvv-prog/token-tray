@@ -57,19 +57,23 @@ impl Variant {
 
     fn matches(&self, path: &Path) -> bool {
         // Never replace a different app, a symlink or a modified launcher.
-        for part in [
-            "",
-            "Contents",
-            "Contents/MacOS",
-            "Contents/Resources",
-            "Contents/_CodeSignature",
+        for (part, expected) in [
+            ("", 1),
+            ("Contents", 4),
+            ("Contents/MacOS", 1),
+            ("Contents/Resources", 1),
+            ("Contents/_CodeSignature", 1),
         ] {
             let dir = if part.is_empty() {
                 path.to_owned()
             } else {
                 path.join(part)
             };
-            if !dir.symlink_metadata().is_ok_and(|m| m.is_dir()) {
+            if !dir.symlink_metadata().is_ok_and(|m| m.is_dir())
+                || !dir
+                    .read_dir()
+                    .is_ok_and(|entries| entries.count() == expected)
+            {
                 return false;
             }
         }
@@ -108,7 +112,7 @@ pub fn install(home: &Path, dark: bool) -> io::Result<()> {
     active.create(&desktop)
 }
 
-fn switch(home: &Path, dark: bool) -> io::Result<()> {
+pub fn switch(home: &Path, dark: bool) -> io::Result<()> {
     use std::{ffi::CString, os::unix::ffi::OsStrExt};
     let (desktop, other) = paths(home);
     let (active, spare) = variants(dark);
@@ -135,15 +139,66 @@ pub fn dark(m: Main) -> bool {
         == Some(dark)
 }
 
+// Appearance callbacks can repeat while AppKit snapshots the menu bar. Keep
+// only the latest request and never hold this lock during a filesystem call.
+#[derive(Default)]
+struct IconQueue(std::sync::Mutex<Option<bool>>);
+
+impl IconQueue {
+    fn request(&self, dark: bool) -> bool {
+        self.0.lock().unwrap().replace(dark).is_none()
+    }
+
+    fn drain(&self, mut apply: impl FnMut(bool)) {
+        loop {
+            let dark = self.0.lock().unwrap().expect("queued appearance");
+            apply(dark);
+            let mut pending = self.0.lock().unwrap();
+            if *pending == Some(dark) {
+                *pending = None;
+                break;
+            }
+        }
+    }
+}
+
+static ICON_QUEUE: IconQueue = IconQueue(std::sync::Mutex::new(None));
+
 fn apply(m: Main) {
+    thread_local! {static LAST: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };}
+
     let dark = dark(m);
+    if LAST.with(|last| last.replace(Some(dark)) == Some(dark)) {
+        return;
+    }
     let data = NSData::with_bytes(variants(dark).0.image);
     if let Some(icon) = NSImage::initWithData(NSImage::alloc(), &data) {
         // SAFETY: a valid NSImage is passed on the AppKit thread.
         unsafe { NSApplication::sharedApplication(m).setApplicationIconImage(Some(&icon)) };
     }
-    if switch(&home(), dark).is_err() {
-        eprintln!("TokenTray: desktop icon unavailable");
+    if ICON_QUEUE.request(dark) {
+        std::thread::spawn(|| {
+            ICON_QUEUE.drain(|desired| {
+                // A stalled Finder swap can hold filesystem locks even off the
+                // main thread. Bound its lifetime to a single short-lived call.
+                let (active, _) = variants(desired);
+                if !active.matches(&paths(&home()).1) {
+                    return;
+                }
+                let Some(exe) = std::env::current_exe().ok() else {
+                    return;
+                };
+                let mode = if desired { "dark" } else { "light" };
+                if capture(
+                    std::process::Command::new(exe).args(["--sync-desktop-shortcut", mode]),
+                    3,
+                )
+                .is_none()
+                {
+                    eprintln!("TokenTray: desktop icon unavailable");
+                }
+            })
+        });
     }
 }
 
@@ -172,6 +227,36 @@ mod tests {
     use super::*;
 
     #[test]
+    fn slow_icon_io_coalesces_appearance_changes_without_blocking_ui() {
+        let queue = IconQueue::default();
+        assert!(queue.request(false));
+        std::thread::scope(|scope| {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let (resume, wait) = std::sync::mpsc::channel();
+            let queue = &queue;
+            let worker = scope.spawn(move || {
+                let mut applied = Vec::new();
+                queue.drain(|dark| {
+                    applied.push(dark);
+                    if applied.len() == 1 {
+                        tx.send(()).unwrap();
+                        wait.recv_timeout(std::time::Duration::from_secs(2))
+                            .unwrap();
+                    }
+                });
+                applied
+            });
+            rx.recv().unwrap();
+            for desired in [true, false, true, true] {
+                assert!(!queue.request(desired));
+            }
+            resume.send(()).unwrap();
+            assert_eq!(worker.join().unwrap(), [false, true]);
+        });
+        assert!(queue.request(false));
+    }
+
+    #[test]
     fn switches_only_the_signed_pair() {
         let root = std::env::temp_dir().join(format!("tokentray-icons-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
@@ -190,6 +275,12 @@ mod tests {
                 .unwrap()
                 .success());
         }
+        let extra = desktop.join("private.txt");
+        fs::write(&extra, b"preserve").unwrap();
+        switch(&root, true).unwrap();
+        assert_eq!(fs::read(&extra).unwrap(), b"preserve");
+        fs::remove_file(extra).unwrap();
+        assert!(GLASS.matches(&desktop));
         let keep = root.join("Keep.app");
         fs::rename(&desktop, &keep).unwrap();
         std::os::unix::fs::symlink(&keep, &desktop).unwrap();

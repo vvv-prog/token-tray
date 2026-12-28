@@ -1,5 +1,12 @@
 # macOS development log
 
+## 0.4.14 · build 24 · development
+
+- Restyle the AppKit popover with adaptive navy and pale glass backgrounds, rounded provider and CLI rows, hover feedback, aligned monospaced percentages and mint meters. Remaining quota below 10% uses orange and below 5% uses red. Expired data remains muted. Respect reduced motion and transparency.
+- Keep tabs and refresh accessible when the quota list exceeds the display budget. Preserve the scroll position across refreshes. No changes to polling, provider selection or menu bar rotation.
+- A desktop shortcut swap stalled inside renamex_np on the UI thread of 0.4.13. Coalesce appearance notifications and run the optional signed-pair exchange in a bounded invocation of the app, outside the main thread. No resident helper. On timeout the prior icon may remain.
+- Apple Silicon checks covered 62 tests, the packaged ZIP updater, Clippy, ten languages, panel overflow, settings dismissal, quota rotation and both shortcut variants. Reviewed light and dark AppKit panels with synthetic quota data. The arm64 preview is ad hoc signed without Developer ID or notarization.
+
 ## 0.4.13 · build 23 · 2026-12-28 · [preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.13)
 
 - Prefer the Grok credits endpoint for a single compatible xAI file login and reuse an already running local Antigravity CLI service. Check the executable and loopback listener before sending the local token. Keep CLI fallback, HTTP 429 backoff, menu layout, rotation and command output.

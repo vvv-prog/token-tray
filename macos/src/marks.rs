@@ -48,7 +48,7 @@ pub fn icon(index: usize, _m: Main) -> Option<Retained<NSImage>> {
 }
 pub fn status_icon(index: usize, m: Main) -> Option<Retained<NSImage>> {
     // Keep the same 17 pt image box. The solid marks need more optical
-    // padding than Grok's thin strokes. Leave panel artwork unchanged.
+    // padding than Grok's thin strokes.
     let viewport = match TOOLS[index].0 {
         "codex" => "-1.5 -1.5 27 27",
         "agy" => "-0.5 -0.5 25 25",
@@ -66,10 +66,10 @@ pub fn status_icon(index: usize, m: Main) -> Option<Retained<NSImage>> {
 pub fn add(view: &NSView, index: usize, x: f64, y: f64) {
     let m = view.mtm();
     let mark = NSImageView::initWithFrame(NSImageView::alloc(m), rect(x, y, 18., 18.));
-    let image = icon(index, m)
+    let image = status_icon(index, m)
         .or_else(|| NSImage::imageWithSystemSymbolName_accessibilityDescription(&ns("app"), None));
     mark.setImage(image.as_deref());
-    mark.setContentTintColor(Some(&NSColor::secondaryLabelColor()));
+    mark.setContentTintColor(Some(&NSColor::labelColor()));
     view.addSubview(&mark);
 }
 

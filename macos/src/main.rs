@@ -14,6 +14,7 @@ mod kimi;
 mod lang;
 mod manager;
 mod marks;
+mod palette;
 mod quota_queue;
 mod releases;
 mod self_update;
@@ -374,7 +375,16 @@ fn rect(x: f64, y: f64, w: f64, h: f64) -> NSRect {
     NSRect::new(NSPoint::new(x, y), NSSize::new(w, h))
 }
 #[allow(clippy::too_many_arguments)]
-fn label(view: &NSView, s: &str, x: f64, y: f64, w: f64, size: f64, bold: bool, color: &NSColor) {
+fn label(
+    view: &NSView,
+    s: &str,
+    x: f64,
+    y: f64,
+    w: f64,
+    size: f64,
+    bold: bool,
+    color: &NSColor,
+) -> Retained<NSTextField> {
     let l = NSTextField::labelWithString(&ui(s), view.mtm());
     l.setFrame(rect(x, y, w, 20.));
     l.setToolTip(Some(&ui(s)));
@@ -398,32 +408,21 @@ fn label(view: &NSView, s: &str, x: f64, y: f64, w: f64, size: f64, bold: bool, 
     }
     l.setTextColor(Some(color));
     view.addSubview(&l);
+    l
 }
-fn bar(view: &NSView, y: f64, width: f64, color: &NSColor) {
-    if width <= 0. {
-        return;
-    }
-    let b = NSBox::initWithFrame(NSBox::alloc(view.mtm()), rect(130., y, width.max(2.), 5.));
-    b.setBoxType(NSBoxType::Custom);
-    b.setTitlePosition(NSTitlePosition::NoTitle);
-    b.setBorderWidth(0.);
-    b.setCornerRadius(2.5);
-    b.setFillColor(color);
-    view.addSubview(&b);
-}
-const WIDTH: f64 = 420.;
-const META: f64 = 254.;
-const TRACK: f64 = 62.;
+const WIDTH: f64 = 464.;
+const META: f64 = 302.;
+const TRACK: f64 = 82.;
 fn heading(view: &NSView, index: usize, top: f64, primary: bool) {
     let name = display_name(index);
-    marks::add(view, index, 18., top - 18.);
+    marks::add(view, index, 22., top - 18.);
     label(
         view,
         name,
-        43.,
+        48.,
         top - 20.,
         156.,
-        if primary { 14. } else { 13. },
+        if primary { 15. } else { 13. },
         primary,
         &NSColor::labelColor(),
     );
@@ -436,18 +435,26 @@ fn compact(m: Main, index: usize, status: &str) -> Retained<NSView> {
         status,
         META,
         2.,
-        WIDTH - META - 10.,
+        WIDTH - META - 18.,
         11.,
         false,
         &NSColor::secondaryLabelColor(),
     );
     view
 }
-fn panel(m: Main, index: usize, r: &Report, t: i64, used: bool) -> Retained<NSView> {
-    let h = 35. + r.lines.len() as f64 * 28. + if r.note.is_empty() { 0. } else { 24. };
+fn panel(
+    m: Main,
+    index: usize,
+    r: &Report,
+    t: i64,
+    used: bool,
+    meters: &palette::Meters,
+) -> Retained<NSView> {
+    let h = 39. + r.lines.len() as f64 * 28. + if r.note.is_empty() { 0. } else { 24. };
     let view = NSView::initWithFrame(NSView::alloc(m), rect(0., 0., WIDTH, h));
+    palette::card(&view, rect(10., 0., WIDTH - 20., h));
     let main = NSColor::labelColor();
-    let muted = NSColor::secondaryLabelColor();
+    let muted = palette::muted();
     heading(&view, index, h - 8., true);
     if r.at > 0 {
         let src = match r.source {
@@ -458,35 +465,34 @@ fn panel(m: Main, index: usize, r: &Report, t: i64, used: bool) -> Retained<NSVi
         label(
             &view,
             &format!("{}  {}", lang::text(src), stamp(r.at)),
-            200.,
+            210.,
             h - 30.,
-            WIDTH - 210.,
+            WIDTH - 232.,
             11.,
             false,
             &muted,
-        );
+        )
+        .setAlignment(NSTextAlignment::Right);
     }
     let mut y = h - 56.;
     for l in &r.lines {
         let fresh = r.fresh(l, t);
-        let color = if !fresh {
-            NSColor::secondaryLabelColor()
+        let color = palette::meter(l.left, fresh);
+        label(&view, &l.label, 22., y, 122., 12., false, &main);
+        let number = NSTextField::labelWithString(&ns(&pct(l.left, used)), m);
+        number.setFrame(rect(231., y, 61., 20.));
+        number.setFont(Some(&NSFont::monospacedDigitSystemFontOfSize_weight(
+            13., 0.3,
+        )));
+        number.setAlignment(NSTextAlignment::Right);
+        number.setTextColor(Some(if !fresh {
+            &muted
         } else if l.left < 10. {
-            NSColor::colorWithSRGBRed_green_blue_alpha(0.75, 0.60, 0.35, 1.)
+            &color
         } else {
-            NSColor::colorWithSRGBRed_green_blue_alpha(0.55, 0.62, 0.69, 1.)
-        };
-        label(&view, &l.label, 18., y, 112., 12., false, &main);
-        label(
-            &view,
-            &pct(l.left, used),
-            200.,
-            y,
-            55.,
-            12.,
-            fresh && l.left < 10.,
-            if fresh { &main } else { &muted },
-        );
+            &main
+        }));
+        view.addSubview(&number);
         let reset = if r.source != Source::Online {
             "查询失败".into()
         } else if !fresh {
@@ -501,22 +507,25 @@ fn panel(m: Main, index: usize, r: &Report, t: i64, used: bool) -> Retained<NSVi
             &reset,
             META,
             y - 1.,
-            WIDTH - META - 10.,
+            WIDTH - META - 22.,
             11.,
             false,
             &muted,
-        );
-        bar(&view, y + 10., TRACK, &NSColor::separatorColor());
-        bar(
+        )
+        .setAlignment(NSTextAlignment::Right);
+        palette::surface(&view, rect(146., y + 9., TRACK, 6.), 3., &palette::track());
+        let fraction = if used { 100. - l.left } else { l.left };
+        meters.add(
             &view,
-            y + 10.,
-            TRACK / 100. * if used { 100. - l.left } else { l.left },
+            (index, l.label.clone()),
+            y + 9.,
+            TRACK * fraction.clamp(0., 100.) / 100.,
             &color,
         );
         y -= 28.;
     }
     if !r.note.is_empty() {
-        label(&view, &r.note, 18., 5., WIDTH - 36., 12., false, &muted)
+        label(&view, &r.note, 22., 5., WIDTH - 44., 12., false, &muted);
     }
     view
 }
@@ -797,6 +806,17 @@ impl State {
     }
 }
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--sync-desktop-shortcut") {
+        let dark = match std::env::args().nth(2).as_deref() {
+            Some("dark") => true,
+            Some("light") => false,
+            _ => std::process::exit(2),
+        };
+        if app_icon::switch(&home(), dark).is_err() {
+            std::process::exit(1);
+        }
+        return;
+    }
     if std::env::args().nth(1).as_deref() == Some("--install-desktop-shortcut") {
         autoreleasepool(|_| {
             if let Err(e) = app_icon::install(&home(), app_icon::dark(Main::new().unwrap())) {
