@@ -8,7 +8,17 @@
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
 </p>
 
-[English](README.md) · [所有版本](https://github.com/vvv-prog/token-tray/releases) · [Mac 安装与构建指南](macos/README.md)
+[English](README.md) · [**下载**](#下载与版本) · [所有版本](https://github.com/vvv-prog/token-tray/releases) · [Mac 安装与构建指南](macos/README.md)
+
+<p align="center">
+  <a href="#下载与版本">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/demo/tokentray-mac-zh-CN.png">
+      <source type="image/webp" srcset="docs/demo/tokentray-mac-zh-CN.webp">
+      <img src="docs/demo/tokentray-mac-zh-CN.png" width="960" alt="TokenTray macOS 功能演示，使用模拟数据展示菜单栏额度轮播、剩余额度对比和 CLI 更新检查。">
+    </picture>
+  </a>
+</p>
 
 ## 下载与版本
 
