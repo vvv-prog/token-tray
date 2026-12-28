@@ -1,4 +1,7 @@
 # English lookup key(s) | zh-Hant | ja | ko | de | fr | es | pt-BR | ru
+GitHub project|GitHub 專案首頁|GitHub プロジェクト|GitHub 프로젝트|GitHub-Projekt|Projet GitHub|Proyecto en GitHub|Projeto no GitHub|Проект на GitHub
+Enjoying TokenTray?|喜歡 TokenTray 嗎？|役に立ちましたか？|도움이 되었나요?|Gefällt dir TokenTray?|TokenTray vous plaît ?|¿Te gusta TokenTray?|Gostou do TokenTray?|Нравится TokenTray?
+Star on GitHub|在 GitHub 點星|GitHub でスター|GitHub 스타|Stern auf GitHub|Étoile sur GitHub|Estrella en GitHub|Estrela no GitHub|Звезда на GitHub
 1 update|1 項更新|更新 1 件|업데이트 1개|1 Update|1 mise à jour|1 actualización|1 atualização|1 обновление
 3rd-party¦Third-party|第三方|外部|외부|Extern|Tiers|Externo|Externo|Сторонние
 5 hours|5 小時|5 時間|5시간|5 Std.|5 h|5 h|5 h|5 ч

@@ -255,6 +255,7 @@ struct View {
     high_contrast: bool,
     reduced_motion: bool,
     tools: tools::Tools,
+    star: bool,
     dpi: u32,
     metrics: LayoutMetrics,
     comic_buffer: std::cell::RefCell<Option<ComicBuffer>>,
@@ -280,6 +281,7 @@ impl View {
             high_contrast: false,
             reduced_motion: false,
             tools: tools::Tools::default(),
+            star: false,
             dpi: BASE_DPI,
             metrics: Density::Normal.metrics(config.theme),
             comic_buffer: std::cell::RefCell::new(None),
@@ -339,6 +341,13 @@ impl View {
         unsafe { GetSysColor(index) }
     }
 
+    fn star_height(&self) -> i32 {
+        if self.star && !self.tools.active {
+            scale(36, self.dpi)
+        } else {
+            0
+        }
+    }
     fn width(&self) -> i32 {
         scale(POPUP_WIDTH, self.dpi)
     }
@@ -450,6 +459,7 @@ impl View {
             top - m.card_gap
         } + inset;
         // Both tabs use the quota layout as their shared window bounds.
+        self.height += self.star_height();
         let content = self.height;
         if !comic {
             self.height = self
@@ -695,6 +705,11 @@ impl PopupWindow {
             if visible(self.hwnd) {
                 close(self.hwnd);
             } else {
+                if let Some(cell) = lookup(self.hwnd) {
+                    if let Ok(mut v) = cell.try_borrow_mut() {
+                        v.star = crate::star::on_open(!v.tools.active);
+                    }
+                }
                 self.show_details();
             }
         }
@@ -850,6 +865,7 @@ unsafe fn frame(hwnd: HWND, now: Instant, layout: bool) {
     if moving && view.alpha.progress(now) >= 1.0 {
         if view.phase == Phase::Closing {
             view.phase = Phase::Hidden;
+            view.star = false;
             view.cards.clear();
             view.tracking = false;
             view.pointer = None;
@@ -911,6 +927,22 @@ unsafe extern "system" fn popup_wnd_proc(
                     };
                     let dpi = view.dpi;
                     let h = view.metrics.header_h;
+                    if msg == windows_sys::Win32::UI::WindowsAndMessaging::WM_LBUTTONUP
+                        && view.star_height() > 0
+                    {
+                        let x = lparam as i16 as i32;
+                        let y = (lparam >> 16) as i16 as i32;
+                        if y >= view.height - view.star_height() && y < view.height {
+                            if x >= scale(190, dpi) && x < view.width() {
+                                let open = x < scale(344, dpi);
+                                view.star = false;
+                                drop(view);
+                                crate::refresh_popup();
+                                crate::star::dismiss(open);
+                            }
+                            return 0;
+                        }
+                    }
                     if view.scroll_input(msg, wparam) {
                         drop(view);
                         frame(hwnd, Instant::now(), false);
@@ -988,6 +1020,9 @@ unsafe extern "system" fn popup_wnd_proc(
                 if let Some(cell) = lookup(hwnd) {
                     if let Ok(view) = cell.try_borrow_mut() {
                         paint_card(hdc, &client, &view);
+                        if view.star_height() > 0 {
+                            draw_star(hdc, &view);
+                        }
                     }
                 }
             }
@@ -1181,6 +1216,43 @@ unsafe fn rounded(hdc: HDC, bounds: RECT, diameter: i32, fill: u32) {
     );
 }
 
+unsafe fn draw_star(dc: HDC, v: &View) {
+    let s = |x| scale(x, v.dpi);
+    let h = v.star_height();
+    let y = v.height - h;
+    let lang = v.config.lang;
+    let font = make_font(lang, -s(13), FW_NORMAL as i32);
+    let old = SelectObject(dc, font);
+    SetBkMode(dc, TRANSPARENT as i32);
+    SetDCBrushColor(dc, v.ink(GLASS_BG));
+    FillRect(dc, &rect(0, y, v.width(), h), GetStockObject(DC_BRUSH));
+    SetDCBrushColor(dc, v.ink(GLASS_FILTER));
+    FillRect(dc, &rect(s(14), y, s(370), 1), GetStockObject(DC_BRUSH));
+    draw_text(
+        dc,
+        lang.pair("TokenTray 对你有帮助吗？", "Enjoying TokenTray?"),
+        rect(s(16), y, s(190), h),
+        v.ink(MUTED),
+        DT_LEFT,
+    );
+    let link = format!("☆ {} ↗", lang.pair("在 GitHub 点个 Star", "Star on GitHub"));
+    draw_text(
+        dc,
+        &link,
+        rect(s(190), y, s(344), h),
+        v.ink(GLASS_LINK),
+        DT_CENTER,
+    );
+    draw_text(
+        dc,
+        "×",
+        rect(s(344), y, v.width(), h),
+        v.ink(MUTED),
+        DT_CENTER,
+    );
+    SelectObject(dc, old);
+    DeleteObject(font);
+}
 unsafe fn paint_card(target: HDC, client: &RECT, view: &View) {
     // A partial invalidation still needs the same layout origin as a full repaint.
     let (w, h) = (client.right, client.bottom);
@@ -1270,9 +1342,15 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
     }
     use windows_sys::Win32::Graphics::Gdi::{IntersectClipRect, RestoreDC, SaveDC};
     let saved = SaveDC(hdc);
-    IntersectClipRect(hdc, 0, m.header_h, popup_w, view.height);
+    IntersectClipRect(
+        hdc,
+        0,
+        m.header_h,
+        popup_w,
+        view.height - view.star_height(),
+    );
     if view.max_scroll > 0 {
-        let viewport = view.height - m.header_h;
+        let viewport = view.height - m.header_h - view.star_height();
         let thumb = viewport * viewport / (viewport + view.max_scroll);
         let offset = (viewport - thumb) * view.scroll / view.max_scroll;
         rounded(

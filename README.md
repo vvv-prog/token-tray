@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Track AI coding quotas, reset times and CLI updates in the Windows system tray or Mac menu bar.</strong><br>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.5"><img alt="Windows v0.2.5" src="https://img.shields.io/badge/Windows-v0.2.5-2563a0?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.6"><img alt="Windows v0.2.6" src="https://img.shields.io/badge/Windows-v0.2.6-2563a0?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.14"><img alt="macOS v0.4.14 Preview" src="docs/badges/macos-v0.4.14.svg"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="Total downloads" src="docs/badges/downloads.svg"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
@@ -37,8 +37,8 @@
 
 | Edition | Version | Download |
 |---|---|---|
-| Windows x64 · Installer (recommended for most users) | [v0.2.5 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.5) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) |
-| Windows x64 · Portable | [v0.2.5 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.5) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) |
+| Windows x64 · Installer (recommended for most users) | [v0.2.6 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.6) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) |
+| Windows x64 · Portable | [v0.2.6 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.6) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) |
 | macOS · Apple Silicon | [v0.4.14 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.14) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.14/TokenTray-0.4.14-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.14/SHA256SUMS.txt) |
 
 **Windows** · Choose the installer for a Start menu shortcut or the portable EXE to run without setup. **Mac** · Download the Apple Silicon ZIP and follow the [first-launch instructions](#install-and-open-on-macos). GitHub’s **Latest** points to the Windows stable release.
@@ -122,7 +122,7 @@ The native Rust and Win32 app runs without WebView2 or Electron. Choose the inst
   <sub>Two tabs in one tray app · Sample data at 150% scaling</sub>
 </p>
 
-**New in v0.2.5** · Both Glass themes flag low primary and weekly quotas separately. Scroll long lists with the wheel, ↑ / ↓ or `Page Up` / `Page Down` while the tabs stay in view. CLI updates show the current task and block duplicate actions.
+**New in v0.2.6** · Right-click the tray icon and choose **GitHub project** to open the repository. After 7 days and 20 manual panel opens, the quota tab may show a small Star invitation. Dismiss it with × or follow the Star link to hide it permanently. If ignored, it can appear once more after 60 days. These counters stay on your PC.
 
 ### First run
 

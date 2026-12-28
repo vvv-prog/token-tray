@@ -25,15 +25,14 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 // Shared resource 1 in packaging/icon.rc. The quota gauge remains tray-only.
 pub fn app_icon(module: windows_sys::Win32::Foundation::HINSTANCE) -> HICON {
-    unsafe {
-        windows_sys::Win32::UI::WindowsAndMessaging::LoadIconW(module, 1 as *const u16)
-    }
+    unsafe { windows_sys::Win32::UI::WindowsAndMessaging::LoadIconW(module, 1 as *const u16) }
 }
 
 pub const WM_TRAYICON: u32 = 0x8000 + 1;
 pub const WM_DATA_UPDATED: u32 = 0x8000 + 2;
 
 pub const ID_MENU_REFRESH: usize = 1001;
+pub const ID_MENU_PROJECT: usize = 1012;
 pub const ID_MENU_AUTOSTART: usize = 1002;
 pub const ID_MENU_EXIT: usize = 1003;
 pub const ID_MENU_THEME_LIGHT: usize = 1011;
@@ -328,6 +327,13 @@ impl TrayIcon {
                 ID_MENU_AUTOSTART,
                 txt_auto.as_ptr(),
             );
+            AppendMenuW(
+                menu,
+                MF_STRING,
+                ID_MENU_PROJECT,
+                to_wide(lang.pair("GitHub 项目主页", "GitHub project")).as_ptr(),
+            );
+            let mark = project_mark(menu, crate::dpi::tray_icon_size(self.hwnd));
             AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
             AppendMenuW(
                 menu,
@@ -350,6 +356,9 @@ impl TrayIcon {
             );
             PostMessageW(self.hwnd, WM_NULL, 0, 0);
             DestroyMenu(menu);
+            if !mark.is_null() {
+                DeleteObject(mark);
+            }
             self.menu_open.set(false);
         }
     }
@@ -499,6 +508,61 @@ fn ring_pixels(size: i32, pct: Option<f64>, low: bool, mode: QuotaMode) -> Vec<u
     }
 
     pixels
+}
+
+// GitHub Primer Octicons mark-github-16.svg, alpha masks at 100–200% DPI.
+// https://github.com/primer/octicons (MIT, see github-license.txt).
+unsafe fn project_mark(
+    menu: windows_sys::Win32::UI::WindowsAndMessaging::HMENU,
+    px: i32,
+) -> windows_sys::Win32::Graphics::Gdi::HBITMAP {
+    use windows_sys::Win32::Graphics::Gdi::{GetSysColor, COLOR_MENUTEXT};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SetMenuItemInfoW, MENUITEMINFOW, MIIM_BITMAP,
+    };
+    let (side, start) = match px {
+        ..=17 => (16, 0),
+        18..=21 => (20, 256),
+        22..=25 => (24, 656),
+        26..=29 => (28, 1232),
+        _ => (32, 2016),
+    };
+    let mut bi: BITMAPINFO = std::mem::zeroed();
+    bi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
+    bi.bmiHeader.biWidth = side;
+    bi.bmiHeader.biHeight = -side;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    let mut bits = std::ptr::null_mut();
+    let bmp = CreateDIBSection(
+        std::ptr::null_mut(),
+        &bi,
+        DIB_RGB_COLORS,
+        &mut bits,
+        std::ptr::null_mut(),
+        0,
+    );
+    if bmp.is_null() || bits.is_null() {
+        return bmp;
+    }
+    let color = GetSysColor(COLOR_MENUTEXT);
+    let mask: &[u8; 3040] = include_bytes!("github.alpha");
+    for (i, &alpha) in mask[start..start + (side * side) as usize]
+        .iter()
+        .enumerate()
+    {
+        let a = u32::from(alpha);
+        let channel = |shift: u32| ((color >> shift) & 255) * a / 255;
+        bits.cast::<u32>()
+            .add(i)
+            .write((a << 24) | (channel(0) << 16) | (channel(8) << 8) | channel(16));
+    }
+    let mut item: MENUITEMINFOW = std::mem::zeroed();
+    item.cbSize = std::mem::size_of::<MENUITEMINFOW>() as u32;
+    item.fMask = MIIM_BITMAP;
+    item.hbmpItem = bmp;
+    SetMenuItemInfoW(menu, ID_MENU_PROJECT as u32, 0, &item);
+    bmp
 }
 
 fn create_ring_icon_sized(size: i32, pct: Option<f64>, low: bool, mode: QuotaMode) -> HICON {

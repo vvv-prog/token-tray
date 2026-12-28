@@ -8,6 +8,7 @@ mod model;
 mod popup;
 mod providers;
 mod sqlite;
+mod star;
 mod tray;
 mod update;
 mod winhttp;
@@ -106,7 +107,13 @@ fn cli_action(action: cli::Action) {
     }
 }
 
+fn refresh_popup() {
+    if let Some(ctx) = APP_CTX.with(|slot| slot.borrow().clone()) {
+        ctx.popup.refresh_if_visible()
+    }
+}
 fn main() {
+    std::hint::black_box(include_bytes!("github-license.txt"));
     dpi::enable_dpi_awareness();
     // Keep the full license in standalone executables, including self-updates.
     std::hint::black_box(include_bytes!("../LICENSE"));
@@ -363,6 +370,7 @@ unsafe extern "system" fn main_wnd_proc(
                         PostMessageW(hwnd, WM_DATA_UPDATED, 0, 0);
                     }
                 }
+                tray::ID_MENU_PROJECT => star::open_project(),
                 ID_MENU_AUTOSTART => {
                     let lang = ctx.config.lock().unwrap_or_else(|e| e.into_inner()).lang;
                     toggle_autostart(lang);

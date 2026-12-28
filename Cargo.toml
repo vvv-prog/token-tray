@@ -1,6 +1,6 @@
 [package]
 name = "token-tray"
-version = "0.2.5"
+version = "0.2.6"
 edition = "2021"
 description = "Native Windows tray app for AI coding quotas and CLI updates"
 license-file = "LICENSE"
