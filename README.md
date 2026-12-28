@@ -3,7 +3,7 @@
 <p align="center">
   <strong>Track AI coding quotas, reset times and CLI updates in the Windows system tray or Mac menu bar.</strong><br>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4"><img alt="Windows v0.2.4" src="https://img.shields.io/badge/Windows-v0.2.4-2563a0?style=flat-square"></a>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.13"><img alt="macOS v0.4.13 Preview" src="docs/badges/macos-v0.4.13.svg"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.14"><img alt="macOS v0.4.14 Preview" src="docs/badges/macos-v0.4.14.svg"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="Total downloads" src="docs/badges/downloads.svg"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
 </p>
@@ -26,7 +26,7 @@
 |---|---|---|---|
 | Windows x64 · Installer (recommended for most users) | [v0.2.4 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 quota providers, 14 CLIs |
 | Windows x64 · Portable | [v0.2.4 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.4) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 quota providers, 14 CLIs |
-| macOS · Apple Silicon | [v0.4.13 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.13) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.13/TokenTray-0.4.13-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.13/SHA256SUMS.txt) | Rotating quotas including Kimi Code, 15 command names |
+| macOS · Apple Silicon | [v0.4.14 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.14) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.14/TokenTray-0.4.14-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.14/SHA256SUMS.txt) | Rotating quotas including Kimi Code, 15 command names |
 
 **Installer** — Launch TokenTray from the Start menu. You can delete the installer after setup. **Portable** — Run the downloaded EXE directly and keep it in a fixed location. Startup is off by default. Opt in during setup or right-click the tray icon and choose **Launch at startup**.
 
@@ -34,7 +34,7 @@ Windows and macOS ship separately. GitHub’s **Latest** points to Windows stabl
 
 ## macOS menu bar
 
-**New in 0.4.13** · TokenTray can check Grok quotas directly with a compatible xAI sign-in and reuse a running Antigravity CLI service. Both paths avoid launching a CLI for each successful check. TokenTray does not start a background service.
+**New in 0.4.14** · The quota and CLI panels follow your Mac’s light or dark appearance. Mint bars turn orange below 10% remaining and red below 5%. Long lists scroll without hiding the tabs or refresh button. Switching the optional desktop icon no longer blocks the menu bar.
 
 **Menu bar** · The menu bar cycles through tools with current quota percentages every five seconds. Each icon fades together with its quota. Percentages line up and show one decimal place.
 
@@ -42,7 +42,7 @@ Windows and macOS ship separately. GitHub’s **Latest** points to Windows stabl
 
 **Interface languages** · Choose English, Simplified or Traditional Chinese, Japanese, Korean, German, French, Spanish, Brazilian Portuguese or Russian under **••• → Language / 语言**. Changes apply immediately and persist across launches. System default reads the first preferred language on selection and startup. Unsupported languages use English.
 
-**Using 0.4.3 through 0.4.12?** Choose **••• → Check for TokenTray Updates… → Download and Restart**. If the panel covers the update dialog or you use 0.4.2 or earlier, follow the manual ZIP installation steps below.
+**Using 0.4.3 through 0.4.13?** Choose **••• → Check for TokenTray Updates… → Download and Restart**. If the panel covers the update dialog or you use 0.4.2 or earlier, follow the manual ZIP installation steps below.
 
 **Update notifications** · TokenTray checks GitHub at launch and about every 12 hours while running. A newer Mac release, including a preview, appears under **•••** with its version number. Allow macOS notifications for a one-time alert per version. Click the alert to review the update. The app downloads and restarts only after you confirm.
 
@@ -50,7 +50,7 @@ Windows and macOS ship separately. GitHub’s **Latest** points to Windows stabl
 
 This Apple Silicon preview is ad hoc signed and has no Apple notarization. Only continue if you trust the source.
 
-1. Download the **arm64 ZIP** and **SHA256SUMS.txt** from the same [TokenTray release](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.13). In Terminal, run `shasum -a 256 -c SHA256SUMS.txt` in the folder containing both files. Check that the ZIP reports **OK**.
+1. Download the **arm64 ZIP** and **SHA256SUMS.txt** from the same [TokenTray release](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.14). In Terminal, run `shasum -a 256 -c SHA256SUMS.txt` in the folder containing both files. Check that the ZIP reports **OK**.
 2. Quit any older copy. Double-click the ZIP in Finder, drag **TokenTray.app** to **Applications**, then double-click it there.
 3. If macOS cannot verify the developer or check the app for malicious software, dismiss the alert without moving the app to the Trash. Go to **Apple menu  → System Settings → Privacy & Security**. Scroll to **Security**, find **TokenTray** and click **Open Anyway**. Authenticate if prompted and confirm **Open**.
 4. Click the quota indicator in the **menu bar** at the top of your screen. TokenTray has no Dock icon.

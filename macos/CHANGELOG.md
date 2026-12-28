@@ -1,6 +1,6 @@
 # macOS development log
 
-## 0.4.14 · build 24 · development
+## 0.4.14 · build 24 · 2026-12-28 · [preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.14)
 
 - Restyle the AppKit popover with adaptive navy and pale glass backgrounds, rounded provider and CLI rows, hover feedback, aligned monospaced percentages and mint meters. Remaining quota below 10% uses orange and below 5% uses red. Expired data remains muted. Respect reduced motion and transparency.
 - Keep tabs and refresh accessible when the quota list exceeds the display budget. Preserve the scroll position across refreshes. No changes to polling, provider selection or menu bar rotation.
