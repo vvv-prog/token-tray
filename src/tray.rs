@@ -13,7 +13,7 @@ use windows_sys::Win32::System::Registry::{
     HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_SZ,
 };
 use windows_sys::Win32::UI::Shell::{
-    Shell_NotifyIconW, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_INFO, NIIF_NOSOUND,
+    Shell_NotifyIconW, NIF_GUID, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_INFO, NIIF_NOSOUND,
     NIIF_RESPECT_QUIET_TIME, NIM_ADD, NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -73,7 +73,7 @@ impl TrayIcon {
         let Some(body) = notice else { return };
         let title = format!("TokenTray · {}", cfg.quota_mode.label(cfg.lang));
         let mut nid = make_nid(self.hwnd, self.hicon.get(), "");
-        nid.uFlags = NIF_INFO;
+        nid.uFlags = (nid.uFlags & NIF_GUID) | NIF_INFO;
         nid.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
         for (i, ch) in title.encode_utf16().enumerate() {
             nid.szInfoTitle[i] = ch;
@@ -351,10 +351,8 @@ impl TrayIcon {
 impl Drop for TrayIcon {
     fn drop(&mut self) {
         unsafe {
-            let mut nid: NOTIFYICONDATAW = std::mem::zeroed();
-            nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
-            nid.hWnd = self.hwnd;
-            nid.uID = 1;
+            let mut nid = make_nid(self.hwnd, std::ptr::null_mut(), "");
+            nid.uFlags &= NIF_GUID;
             Shell_NotifyIconW(NIM_DELETE, &mut nid);
             if !self.hicon.get().is_null() {
                 DestroyIcon(self.hicon.get());
@@ -369,6 +367,13 @@ fn make_nid(hwnd: HWND, hicon: HICON, tooltip: &str) -> NOTIFYICONDATAW {
     nid.hWnd = hwnd;
     nid.uID = 1;
     nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+    // Explorer binds a GUID to an executable path. Portable copies can move,
+    // so reserve this stable identity for the registered installation only.
+    static INSTALLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *INSTALLED.get_or_init(crate::update::is_installed_copy) {
+        nid.uFlags |= NIF_GUID;
+        nid.guidItem = windows_sys::core::GUID::from_u128(0x7135276b_031b_41f9_8c68_8fe2e5d03c8a);
+    }
     nid.uCallbackMessage = WM_TRAYICON;
     nid.hIcon = hicon;
 
@@ -381,11 +386,11 @@ fn make_nid(hwnd: HWND, hicon: HICON, tooltip: &str) -> NOTIFYICONDATAW {
     nid
 }
 
-/// Render a glass badge into a top-down, premultiplied BGRA icon.
-fn create_ring_icon_sized(size: i32, pct: Option<f64>, low: bool, mode: QuotaMode) -> HICON {
+/// Render the Mac Graphite mark with the outer stroke acting as a quota gauge.
+fn ring_pixels(size: i32, pct: Option<f64>, low: bool, mode: QuotaMode) -> Vec<u8> {
     let size = size.clamp(16, 64);
     const GRID: i32 = 4;
-    const RADIUS: f32 = 10.75;
+    const RADIUS: f32 = 11.2;
     const HALF_WIDTH: f32 = 1.75;
     use std::f32::consts::TAU;
 
@@ -393,22 +398,13 @@ fn create_ring_icon_sized(size: i32, pct: Option<f64>, low: bool, mode: QuotaMod
         std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)
     }
 
-    // Vary the hue within each status band, keeping the thresholds distinct.
-    let (fraction, accent) = match pct.filter(|v| v.is_finite()) {
-        None => (0.65, [157., 177., 207.]),
-        Some(value) => {
-            let p = value.clamp(0.0, 100.0) as f32;
-            let color = if p >= 50.0 {
-                mix([58., 225., 139.], [32., 231., 186.], (p - 50.) / 50.)
-            } else if p >= 20.0 {
-                mix([255., 155., 55.], [255., 211., 83.], (p - 20.) / 30.)
-            } else {
-                mix([255., 78., 99.], [255., 119., 91.], p / 20.)
-            };
-            (mode.percent(value) as f32 / 100., color)
-        }
+    let valid = pct.filter(|p| (0.0..=100.0).contains(p));
+    let fraction = valid.map_or(0., |p| mode.percent(p) as f32 / 100.);
+    let accent = match valid {
+        Some(p) if p < 5. => [255., 129., 138.],
+        Some(p) if p < 10. => [255., 181., 110.],
+        _ => [114., 239., 206.],
     };
-    let accent = if low { [255., 170., 119.] } else { accent };
     let sweep = fraction * TAU;
     let (sin, cos) = sweep.sin_cos();
     let scale = 32.0 / size as f32;
@@ -430,8 +426,13 @@ fn create_ring_icon_sized(size: i32, pct: Option<f64>, low: bool, mode: QuotaMod
                     let rgb = if shell > 14.75_f32.powi(4) {
                         mix([74., 85., 106.], [192., 207., 228.], light * light)
                     } else {
-                        let glass = mix([10., 14., 24.], [42., 53., 73.], light);
-                        let radial = (dx.hypot(dy) - RADIUS).abs();
+                        let glass = mix(
+                            [9., 10., 13.],
+                            [52., 54., 59.],
+                            (light - dx / 52.).clamp(0., 1.),
+                        );
+                        let distance = dx.hypot(dy);
+                        let radial = (distance - RADIUS).abs();
                         // Outside the sweep, distance to the nearest endpoint
                         // gives round caps and keeps the halo wrapped around them.
                         let arc = if fraction == 0.0 {
@@ -442,32 +443,38 @@ fn create_ring_icon_sized(size: i32, pct: Option<f64>, low: bool, mode: QuotaMod
                             dx.hypot(dy + RADIUS)
                                 .min((dx - RADIUS * sin).hypot(dy + RADIUS * cos))
                         };
-                        // Small sunset dot at two o'clock, preserving the original star and sweep.
-                        let dot = (dx - 7.6).hypot(dy + 7.6);
-                        if low && dot < 4.8 {
-                            if dot < 3.35 {
-                                accent
-                            } else {
+                        // Three spokes at 12, 2 and 4:30 mirror the desktop icon.
+                        let spoke = [
+                            (0., -1.),
+                            (0.8660254, -0.5),
+                            (
+                                std::f32::consts::FRAC_1_SQRT_2,
+                                std::f32::consts::FRAC_1_SQRT_2,
+                            ),
+                        ]
+                        .iter()
+                        .any(|&(x, y)| (dx * y - dy * x).abs() <= 1.35 && dx * x + dy * y >= 0.);
+                        let dot = (dx - 10.).hypot(dy - 10.);
+                        if low && dot < 4.4 {
+                            if dot >= 3.15 {
                                 glass
+                            } else if valid.is_some_and(|p| p < 5.) {
+                                [255., 129., 138.]
+                            } else {
+                                [255., 181., 110.]
                             }
                         } else if arc <= HALF_WIDTH {
-                            mix(accent, [255.; 3], 0.18 * light * light)
-                        } else if (dx.abs() / 5.75).powf(0.6) + (dy.abs() / 6.5).powf(0.6) <= 1. {
-                            // Slightly elongated four-point spark with concave sides.
-                            let tint = if fraction == 0. {
-                                1.
+                            accent
+                        } else if radial <= HALF_WIDTH {
+                            if valid.is_none() {
+                                [228., 233., 240.]
                             } else {
-                                0.28 * (1. - light)
-                            };
-                            mix([247., 251., 255.], accent, tint)
+                                [105., 119., 139.]
+                            }
+                        } else if (spoke && distance < RADIUS) || distance <= 1.35 {
+                            [251., 252., 255.]
                         } else {
-                            let base = if radial <= HALF_WIDTH {
-                                mix(glass, [117., 139., 170.], 0.42)
-                            } else {
-                                glass
-                            };
-                            let glow = (1. - (arc - HALF_WIDTH) / 3.5).max(0.);
-                            mix(base, accent, 0.32 * glow * glow)
+                            glass
                         }
                     };
                     sum[0] += rgb[2];
@@ -484,6 +491,12 @@ fn create_ring_icon_sized(size: i32, pct: Option<f64>, low: bool, mode: QuotaMod
         }
     }
 
+    pixels
+}
+
+fn create_ring_icon_sized(size: i32, pct: Option<f64>, low: bool, mode: QuotaMode) -> HICON {
+    let size = size.clamp(16, 64);
+    let pixels = ring_pixels(size, pct, low, mode);
     unsafe {
         let mut bi: BITMAPINFO = std::mem::zeroed();
         bi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
@@ -701,4 +714,20 @@ fn ring_icons_are_owned() {
             }
         }
     }
+}
+
+#[test]
+fn tray_gauge_preserves_the_mark_and_reverses_only_the_sweep() {
+    let at = |pct, mode| ring_pixels(32, pct, false, mode);
+    let remaining = at(Some(25.), QuotaMode::Remaining);
+    let used = at(Some(25.), QuotaMode::Used);
+    let center = 4 * (16 * 32 + 16);
+    let bottom = 4 * (27 * 32 + 16);
+    assert_eq!(&remaining[center..center + 4], &[255, 252, 251, 255]);
+    assert_eq!(&used[center..center + 4], &remaining[center..center + 4]);
+    assert_ne!(&remaining[bottom..bottom + 4], &used[bottom..bottom + 4]);
+    assert_eq!(
+        at(None, QuotaMode::Used),
+        at(Some(f64::NAN), QuotaMode::Remaining)
+    );
 }

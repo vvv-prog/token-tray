@@ -2,6 +2,10 @@ mod install;
 mod registration;
 mod setup;
 pub(crate) use setup::supervise;
+
+pub(crate) fn is_installed_copy() -> bool {
+    matches!(setup::detect(), Ok(Some(_)))
+}
 pub const TIMER: usize = 0x5454;
 
 mod release;
