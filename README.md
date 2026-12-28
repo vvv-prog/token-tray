@@ -8,68 +8,58 @@
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
 </p>
 
-[简体中文](README.zh-CN.md) · [**Download**](#downloads) · [All releases](https://github.com/vvv-prog/token-tray/releases) · [Mac setup and build guide](macos/README.md) · [Windows](#windows-system-tray) · [Mac demo](#macos-menu-bar)
+[简体中文](README.zh-CN.md) · [**Download**](#downloads) · [Compare platforms](#platform-comparison) · [Windows guide](#windows-system-tray) · [Mac guide](#macos-menu-bar) · [All releases](https://github.com/vvv-prog/token-tray/releases)
 
 <p align="center">
-  <a href="#downloads">
+  <a href="docs/demo/tokentray-windows-en.webp">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="docs/demo/tokentray-windows-en.png">
       <source type="image/webp" srcset="docs/demo/tokentray-windows-en.webp">
-      <img src="docs/demo/tokentray-windows-en.png" width="960" alt="TokenTray on Windows with sample data. Compare quotas, switch to used percentages and follow a CLI update.">
+      <img src="docs/demo/tokentray-windows-en.png" width="49%" alt="TokenTray on Windows with sample data. Compare quotas, switch to used percentages and follow a CLI update.">
     </picture>
   </a>
-</p>
-
-## Downloads
-
-| Platform | Current version | Download | Coverage |
-|---|---|---|---|
-| Windows x64 · Installer (recommended for most users) | [v0.2.5 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.5) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) | 8 quota providers, 14 CLIs |
-| Windows x64 · Portable | [v0.2.5 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.5) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) | 8 quota providers, 14 CLIs |
-| macOS · Apple Silicon | [v0.4.14 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.14) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.14/TokenTray-0.4.14-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.14/SHA256SUMS.txt) | Rotating quotas including Kimi Code, 15 command names |
-
-**Installer** — Launch TokenTray from the Start menu. You can delete the installer after setup. **Portable** — Run the downloaded EXE directly and keep it in a fixed location. Startup is off by default. Opt in during setup or right-click the tray icon and choose **Launch at startup**.
-
-Windows and macOS ship separately. GitHub’s **Latest** points to Windows stable. Use the Mac preview link above for Apple Silicon. Both apps use Rust and native controls. Automatic CLI updates are opt-in and depend on the installation channel.
-
-## macOS menu bar
-
-<p align="center">
-  <a href="#downloads">
+  <a href="docs/demo/tokentray-mac-en.webp">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="docs/demo/tokentray-mac-en.png">
       <source type="image/webp" srcset="docs/demo/tokentray-mac-en.webp">
-      <img src="docs/demo/tokentray-mac-en.png" width="960" alt="TokenTray for macOS with sample data. The menu bar cycles between tools, the panel compares remaining quotas, and CLI Manager shows available updates.">
+      <img src="docs/demo/tokentray-mac-en.png" width="49%" alt="TokenTray for macOS with sample data. The menu bar cycles between tools, the panel compares remaining quotas, and CLI Manager shows available updates.">
     </picture>
   </a>
 </p>
 
-**New in 0.4.14** · The quota and CLI panels follow your Mac’s light or dark appearance. Mint bars turn orange below 10% remaining and red below 5%. Long lists scroll without hiding the tabs or refresh button. Switching the optional desktop icon no longer blocks the menu bar.
+## Why TokenTray?
+
+- **Compare quotas in one place.** See which coding tools have capacity left and when their limits reset. TokenTray uses your existing sign-ins.
+- **Spot low quotas.** Glass panels flag readings below 10% in orange and below 5% in red. Five-hour and weekly limits are tracked separately where available.
+- **Manage command-line tools (CLIs).** Check installed versions and update supported tools individually or in batches. Automatic CLI updates are opt-in and depend on the installation channel.
+
+## Downloads
+
+| Edition | Version | Download |
+|---|---|---|
+| Windows x64 · Installer (recommended for most users) | [v0.2.5 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.5) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) |
+| Windows x64 · Portable | [v0.2.5 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.5) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) |
+| macOS · Apple Silicon | [v0.4.14 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.14) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.14/TokenTray-0.4.14-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.14/SHA256SUMS.txt) |
+
+**Windows** · Choose the installer for a Start menu shortcut or the portable EXE to run without setup. **Mac** · Download the Apple Silicon ZIP and follow the [first-launch instructions](#install-and-open-on-macos). GitHub’s **Latest** points to the Windows stable release.
+
+## Platform comparison
+
+| Feature | Windows x64 | macOS 13+ · Apple Silicon |
+|---|---|---|
+| Quick view | Hover over the tray ring for a quota summary | The menu bar cycles through tools and percentages every 5 seconds |
+| Quota sources | [8 providers](#providers), including Claude Code, Codex and Cursor | 4 sources — Codex, Kimi Code, Grok and Antigravity |
+| CLI detection | 14 built-in tools | 15 command names. Multiple commands can point to one tool. |
+| Appearance | Glass, Light Glass or Phantom Comic | Follows the system’s light or dark appearance |
+| Interface languages | 10 | 10 |
+
+**Before first launch** · TokenTray can query providers using your existing credentials. To limit these checks, see [Windows settings](#privacy-and-settings) or [Mac settings](macos/README.md#what-runs-on-your-mac).
+
+## macOS menu bar
 
 **Menu bar** · The menu bar cycles through tools with current quota percentages every five seconds. Each icon fades together with its quota. Percentages line up and show one decimal place.
 
 **Quota readings** · Hover over the menu bar percentage to see when it was last updated. If all readings expire, the last percentage stays visible in gray. Click it to open the panel. Fresh readings restore the normal appearance.
-
-**Interface languages** · Choose English, Simplified or Traditional Chinese, Japanese, Korean, German, French, Spanish, Brazilian Portuguese or Russian under **••• → Language / 语言**. Changes apply immediately and persist across launches. System default reads the first preferred language on selection and startup. Unsupported languages use English.
-
-**Using 0.4.3 through 0.4.13?** Choose **••• → Check for TokenTray Updates… → Download and Restart**. If the panel covers the update dialog or you use 0.4.2 or earlier, follow the manual ZIP installation steps below.
-
-**Update notifications** · TokenTray checks GitHub at launch and about every 12 hours while running. A newer Mac release, including a preview, appears under **•••** with its version number. Allow macOS notifications for a one-time alert per version. Click the alert to review the update. The app downloads and restarts only after you confirm.
-
-### Install and open on macOS
-
-This Apple Silicon preview is ad hoc signed and has no Apple notarization. Only continue if you trust the source.
-
-1. Download the **arm64 ZIP** and **SHA256SUMS.txt** from the same [TokenTray release](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.14). In Terminal, run `shasum -a 256 -c SHA256SUMS.txt` in the folder containing both files. Check that the ZIP reports **OK**.
-2. Quit any older copy. Double-click the ZIP in Finder, drag **TokenTray.app** to **Applications**, then double-click it there.
-3. If macOS cannot verify the developer or check the app for malicious software, dismiss the alert without moving the app to the Trash. Go to **Apple menu  → System Settings → Privacy & Security**. Scroll to **Security**, find **TokenTray** and click **Open Anyway**. Authenticate if prompted and confirm **Open**.
-4. Click the quota indicator in the **menu bar** at the top of your screen. TokenTray has no Dock icon.
-
-**No Open Anyway button?** Try opening the app once more, then return to Settings within about an hour. On a managed Mac, contact your administrator. Do not disable Gatekeeper.
-
-**Stop** if the checksum fails, the app is damaged, or macOS reports malware or says the app will harm your Mac. Do not override these warnings. [Apple’s guide](https://support.apple.com/en-us/102445)
-
-The app follows your first preferred language by default. The deployment target is macOS 13. You can also [build from source](macos/README.md#build-and-verify).
 
 <p align="center">
   <picture>
@@ -87,9 +77,44 @@ The app follows your first preferred language by default. The deployment target 
 - **CLI Manager** checks versions on first visit. Browse installed tools and the catalog, then choose automatic updates, notifications, manual updates or a version hold. Multiple command names may share one program.
 - **App update preferences** are separate from CLI updates. Turn off **••• → Automatically check for TokenTray updates** for manual checks only. [Details and first-launch opt-out](macos/README.md#updating-tokentray) · [Optional background CLI checks](macos/README.md#optional-background-checks)
 
+### Install and open on macOS
+
+This Apple Silicon preview is ad hoc signed and has no Apple notarization. Only continue if you trust the source.
+
+1. Download the **arm64 ZIP** and **SHA256SUMS.txt** from the same [TokenTray release](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.14). In Terminal, run `shasum -a 256 -c SHA256SUMS.txt` in the folder containing both files. Check that the ZIP reports **OK**.
+2. Quit any older copy. Double-click the ZIP in Finder, drag **TokenTray.app** to **Applications**, then double-click it there.
+3. If macOS cannot verify the developer or check the app for malicious software, dismiss the alert without moving the app to the Trash. Go to **Apple menu  → System Settings → Privacy & Security**. Scroll to **Security**, find **TokenTray** and click **Open Anyway**. Authenticate if prompted and confirm **Open**.
+4. Click the quota indicator in the **menu bar** at the top of your screen. TokenTray has no Dock icon.
+
+**No Open Anyway button?** Try opening the app once more, then return to Settings within about an hour. On a managed Mac, contact your administrator. Do not disable Gatekeeper.
+
+**Stop** if the checksum fails, the app is damaged, or macOS reports malware or says the app will harm your Mac. Do not override these warnings. [Apple’s guide](https://support.apple.com/en-us/102445)
+
+The app follows your first preferred language by default. The deployment target is macOS 13. You can also [build from source](macos/README.md#build-and-verify).
+
+[Full Mac setup and build guide](macos/README.md)
+
+<details>
+<summary>Mac updates and migration from older previews</summary>
+
+**Using 0.4.3 through 0.4.13?** Choose **••• → Check for TokenTray Updates… → Download and Restart**. If the panel covers the update dialog or you use 0.4.2 or earlier, follow the manual ZIP installation steps above.
+
+**Update notifications** · TokenTray checks GitHub at launch and about every 12 hours while running. A newer Mac release, including a preview, appears under **•••** with its version number. Allow macOS notifications for a one-time alert per version. Click the alert to review the update. The app downloads and restarts only after you confirm.
+
+</details>
+
+<details>
+<summary>Mac appearance and language settings</summary>
+
+**New in 0.4.14** · The quota and CLI panels follow your Mac’s light or dark appearance. Mint bars turn orange below 10% remaining and red below 5%. Long lists scroll without hiding the tabs or refresh button. Switching the optional desktop icon no longer blocks the menu bar.
+
+**Interface languages** · Choose English, Simplified or Traditional Chinese, Japanese, Korean, German, French, Spanish, Brazilian Portuguese or Russian under **••• → Language / 语言**. Changes apply immediately and persist across launches. System default reads the first preferred language on selection and startup. Unsupported languages use English.
+
+</details>
+
 ## Windows system tray
 
-The setup, themes, providers and updater described below apply to Windows. For macOS, see the [Mac guide](macos/README.md).
+The native Rust and Win32 app runs without WebView2 or Electron. Choose the installer or run the portable EXE directly.
 
 <p align="center">
   <img width="47%" alt="Remaining quotas and low quota alerts in Glass" src="docs/screenshots/glass-en.png">
@@ -99,22 +124,11 @@ The setup, themes, providers and updater described below apply to Windows. For m
 
 **New in v0.2.5** · Both Glass themes flag low primary and weekly quotas separately. Scroll long lists with the wheel, ↑ / ↓ or `Page Up` / `Page Down` while the tabs stay in view. CLI updates show the current task and block duplicate actions.
 
-TokenTray checks for stable Windows releases at startup and every 24 hours while running. [How updates work](#tokentray-updates-and-rollback) · [Ten languages](#windows-languages)
-
-**Upgrading from v0.2.3 or earlier?** Quit the installed app and run the [latest installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) once. Alternatively, right-click **Check for updates**. Older updaters replace only the EXE. Installed copies ask once more after restart to update the uninstaller and Windows registration. Portable copies need only the first confirmation.
-
-### Why TokenTray?
-
-Switching between Claude Code, Codex and Cursor? Click the tray icon to see which tool still has quota and when it resets, without opening each usage page.
-
-- **One view for multiple tools.** Compare five-hour and weekly limits, check remaining Codex credits and see reset times where available.
-- **Small and portable.** A native Rust and Win32 interface keeps TokenTray in a single executable. No installer, WebView2 or Electron required.
-- **Use your existing sign-ins.** TokenTray detects supported CLI and IDE credentials and refreshes usage automatically. Right-click to turn off providers you don’t use.
-- **Keep CLIs up to date.** Check installed versions, update individual tools or a batch, or opt in to daily updates.
-
 ### First run
 
 **Installer** — Run `token-tray-setup-x64.exe` to install for your account in `%LOCALAPPDATA%\Programs\TokenTray-Installed` without admin rights. Setup creates a Start menu shortcut and offers a desktop shortcut and launch at sign-in. Keep portable copies outside this folder.
+
+After setup you can delete the installer. Launch at startup is off by default. Enable it during setup or right-click the tray icon and choose **Launch at startup**.
 
 If a shortcut name is taken, setup keeps the original and uses `TokenTray (Installed)` or a numbered name. Uninstall preserves modified shortcuts and older links whose ownership cannot be verified.
 
@@ -143,11 +157,16 @@ Glass uses deep navy surfaces and Light Glass uses cool whites. Both use mint pr
 
 ### Windows languages
 
+<details>
+<summary>Choose a language or follow Windows</summary>
+
 The installer and portable app support English, Simplified and Traditional Chinese, Japanese, Korean, German, French, Spanish, Brazilian Portuguese and Russian. Right-click the tray icon and choose **Language**. Your choice applies immediately and is saved. Choose **System default** to follow the Windows display language on startup. After a system language change, restart the app or select that option again. An existing saved language takes priority.
 
 Taiwan, Hong Kong and Macao default to Traditional Chinese. Mainland China and Singapore use Simplified Chinese. Portuguese uses Brazilian Portuguese. Unsupported languages fall back to English.
 
 Setup and uninstall each read the current display language independently. Their language selectors affect only that operation. Silent operations skip the selector.
+
+</details>
 
 ### CLI manager
 
@@ -257,9 +276,21 @@ Please follow the [security policy](SECURITY.md#reporting-a-vulnerability) to re
 
 TokenTray checks GitHub Latest on launch and about every 24 hours, independently of CLI updates. Background errors are silent. Each copy remembers the last version offered under `%LOCALAPPDATA%\TokenTray`. Declining skips further automatic prompts for that version. Right-click **Check for updates** to retry, including a deferred installer migration. Downloads start only after confirmation.
 
+<details>
+<summary>Upgrading from v0.2.3 or earlier</summary>
+
+**Upgrading from v0.2.3 or earlier?** Quit the installed app and run the [latest installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) once. Alternatively, right-click **Check for updates**. Older updaters replace only the EXE. Installed copies ask once more after restart to update the uninstaller and Windows registration. Portable copies need only the first confirmation.
+
+</details>
+
+<details>
+<summary>Installer verification, recovery and removal</summary>
+
 **Installed** · The running path, current-user uninstall record and uninstall files must agree. If ownership is unclear, updates stop. TokenTray verifies `token-tray-setup-x64.exe` against `SHA256SUMS-setup.txt` and the GitHub size and SHA-256 digest for the same release. A helper waits for exit, backs up the app, uninstall files and registration under `%LOCALAPPDATA%\TokenTray-update-*`, then runs setup silently. It verifies the installed EXE against the release digest, checks registration and uninstall data, and waits for the new tray to start. Settings, startup and shortcuts are preserved.
 
 If installation, verification or startup fails, the helper attempts to restore the files and registration. Keep the folder shown on failure. Quit all copies, resolve locks and rerun the official full installer. Replacing the EXE alone cannot repair an installation. Compare `Get-FileHash .\token-tray-setup-x64.exe -Algorithm SHA256` with `SHA256SUMS-setup.txt`. To uninstall, quit and use Windows Settings → Apps → Installed apps. User settings, update backups and other copies remain.
+
+</details>
 
 **Portable** · Only `token-tray.exe` and `SHA256SUMS.txt` are downloaded. The verified EXE replaces the running copy in place.
 
@@ -289,6 +320,9 @@ Settings live outside the program folder. No credentials need to be copied. To r
 
 TokenTray uses Rust and native Win32, GDI and DWM. The Windows x64 build is a single executable under 1 MiB.
 
+<details>
+<summary>Build, package and test on Windows</summary>
+
 Use stable Rust on Windows x64 (tested with `x86_64-pc-windows-gnu`). Exit an existing copy before rebuilding to the same path.
 
 To embed the app icon, use the Windows SDK resource compiler with .NET Framework’s `cvtres.exe`, or install `windres`.
@@ -306,6 +340,8 @@ Run `./packaging/package.ps1` to download and verify Inno Setup 6.7.3 and genera
 Local builds can contain user paths. Use the release workflow for distribution. A tag matching the package version creates a draft and checks SHA-256 digests for all six assets (both executables, both checksum files, license and dependency notices). Review before publishing.
 
 Run `python .github/check-languages.py` to verify the [Windows language resources](src/i18n/README.md). After packaging, `./packaging/test-languages.ps1` checks all ten installer and removal languages with isolated test identities. [Windows CI](.github/workflows/windows-ci.yml) runs on branch pushes, pull requests and manual dispatch, with read-only repository access. The test artifact includes both x64 executables, separate checksums and notices.
+
+</details>
 
 ## Contributors
 
