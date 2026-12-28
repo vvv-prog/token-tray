@@ -60,6 +60,38 @@ impl Tools {
     fn start(&self) -> i32 {
         self.top + (self.stride() - STEP) / 2
     }
+    fn action_rect(&self, i: usize, dpi: u32) -> RECT {
+        let y = self.start() + i as i32 * self.stride();
+        rect(
+            scale(276, dpi),
+            scale(y + 12, dpi),
+            scale(358, dpi),
+            scale(27, dpi),
+        )
+    }
+
+    pub(super) fn hover_target(
+        &self,
+        pointer: Option<(i32, i32)>,
+        dpi: u32,
+    ) -> Option<(usize, bool)> {
+        let point = pointer?;
+        let s = |n| scale(n, dpi);
+        for i in 0..self.count() {
+            let y = self.start() + i as i32 * self.stride();
+            if contains(rect(s(12), s(y), s(372), s(51)), point) {
+                return Some((
+                    i,
+                    !self.panel.busy && contains(self.action_rect(i, dpi), point),
+                ));
+            }
+        }
+        if !self.panel.busy && contains(rect(s(12), s(self.foot() + 5), s(372), s(35)), point) {
+            return Some((self.count(), self.bulk() && point.0 >= s(197)));
+        }
+        None
+    }
+
     fn turn(&mut self, forward: bool) {
         self.page = if forward {
             (self.page + 1).min(self.pages() - 1)
@@ -79,7 +111,7 @@ impl Tools {
                     self.turn(w == 39);
                     None
                 }
-                116 if self.active => Some(Action::Check),
+                116 if self.active && !self.panel.busy => Some(Action::Check),
                 _ => None,
             };
         }
@@ -106,6 +138,9 @@ impl Tools {
             return None;
         }
         if y < self.top {
+            if !(self.top - FILTER + 4..self.top - FILTER + 36).contains(&y) {
+                return None;
+            }
             match x {
                 12..=108 => {
                     self.catalog = false;
@@ -128,9 +163,9 @@ impl Tools {
                     _ => {}
                 }
             }
-        } else if y >= self.start() && (269..=371).contains(&x) && !self.panel.busy {
+        } else if y >= self.start() && !self.panel.busy {
             let i = ((y - self.start()) / self.stride()) as usize;
-            if i < self.count() && (y - self.start()) % self.stride() < STEP - 5 {
+            if i < self.count() && contains(self.action_rect(i, dpi), (l as i16 as i32, py)) {
                 let index = self.first() + i;
                 let (_, _, _, _, status, _) = self.panel.row(index)?;
                 if status == "unknown"
@@ -146,6 +181,10 @@ impl Tools {
         }
         None
     }
+}
+
+fn contains(bounds: RECT, (x, y): (i32, i32)) -> bool {
+    (bounds.left..bounds.right).contains(&x) && (bounds.top..bounds.bottom).contains(&y)
 }
 
 fn tr<'a>(v: &View, zh: &'a str, en: &'a str) -> &'a str {
@@ -232,9 +271,15 @@ pub(super) unsafe fn header(dc: HDC, v: &View, title: *mut c_void, detail: *mut 
             dc,
             name,
             rect(s(x + 4), y, s(r - 4), h),
-            tone(v.config.theme, color),
+            v.ink(color),
             DT_CENTER,
         );
+        if on && v.high_contrast {
+            windows_sys::Win32::Graphics::Gdi::DrawFocusRect(
+                dc,
+                &rect(s(x + 4), s(3), s(r - 4), h - s(6)),
+            );
+        }
         if on && !comic {
             let center = s((x + r) / 2);
             let half = (text_width(dc, name) / 2).min(s(49));
@@ -242,7 +287,7 @@ pub(super) unsafe fn header(dc: HDC, v: &View, title: *mut c_void, detail: *mut 
                 dc,
                 rect(center - half, h - s(6), center + half, s(2)),
                 s(2),
-                tone(v.config.theme, EMERALD),
+                v.ink(FILL),
             );
         }
     }
@@ -254,7 +299,22 @@ pub(super) unsafe fn header(dc: HDC, v: &View, title: *mut c_void, detail: *mut 
         if comic {
             INK
         } else {
-            tone(v.config.theme, MUTED)
+            let panel = &v.tools.panel;
+            let failed =
+                active && !panel.busy && (panel.failed || panel.report.is_some_and(|(_, n)| n > 0));
+            let low = if active {
+                None
+            } else {
+                v.cards
+                    .iter()
+                    .filter_map(|c| c.snap.low_quota().map(|v| v.2))
+                    .min_by(f64::total_cmp)
+            };
+            v.ink(if failed {
+                CORAL
+            } else {
+                low.map_or(MUTED, |pct| quota_color(pct, true))
+            })
         },
         if comic { DT_CENTER } else { DT_RIGHT },
     );
@@ -263,7 +323,12 @@ fn indicator_x(elapsed: u64) -> i32 {
     let ms = elapsed % 1800;
     22 + ((1. - (ms as f64 * std::f64::consts::TAU / 1800.).cos()) * 130.) as i32
 }
-fn controls(t: &Tools, comic: bool, mut fill: impl FnMut(i32, i32, i32, i32, u32)) {
+fn controls(
+    t: &Tools,
+    comic: bool,
+    reduced_motion: bool,
+    mut fill: impl FnMut(i32, i32, i32, i32, u32),
+) {
     let (x, r) = if t.catalog { (109, 199) } else { (12, 108) };
     fill(
         x,
@@ -276,8 +341,12 @@ fn controls(t: &Tools, comic: bool, mut fill: impl FnMut(i32, i32, i32, i32, u32
     fill(12, y, if t.bulk() { 187 } else { 372 }, 35, GLASS_BUTTON);
     if t.panel.busy {
         // External package managers do not provide reliable byte counts.
-        let x = indicator_x(crate::model::now_ms());
-        fill(x, y + 31, x + 80, 3, if comic { YELLOW } else { EMERALD });
+        let x = if reduced_motion {
+            152
+        } else {
+            indicator_x(crate::model::now_ms())
+        };
+        fill(x, y + 31, x + 80, 3, if comic { YELLOW } else { FILL });
     }
     if t.bulk() {
         fill(
@@ -298,7 +367,7 @@ fn controls(t: &Tools, comic: bool, mut fill: impl FnMut(i32, i32, i32, i32, u32
 pub(super) fn comic_rows(c: &mut Canvas, v: &View) {
     let s = |n| scale(n, v.dpi);
     let t = &v.tools;
-    controls(t, true, |x, y, r, h, col| {
+    controls(t, true, false, |x, y, r, h, col| {
         c.slash(col, rect(s(x), s(y), s(r), s(h)), s(7.min(h)) as f32, 1.)
     });
     for i in 0..t.count() {
@@ -327,7 +396,7 @@ pub(super) fn comic_rows(c: &mut Canvas, v: &View) {
     }
 }
 pub(super) unsafe fn draw_body(dc: HDC, v: &View) {
-    let ink = |c| tone(v.config.theme, c);
+    let ink = |c| v.ink(c);
     let s = |n| scale(n, v.dpi);
     let title = make_font(v.config.lang, -v.metrics.title, 700);
     let heading = make_font(v.config.lang, -s(14), 700);
@@ -341,40 +410,51 @@ pub(super) unsafe fn draw_body(dc: HDC, v: &View) {
     );
     header(dc, v, title, detail);
     let t = &v.tools;
-    controls(t, false, |x, y, r, h, col| {
-        rounded(dc, rect(s(x), s(y), s(r), s(h)), s(14.min(h)), ink(col))
+    let hot = |bounds| v.pointer.is_some_and(|p| contains(bounds, p));
+    let button = |bounds: RECT, fill| {
+        if !t.panel.busy && bounds.top >= s(t.foot()) && hot(bounds) {
+            mix(ink(fill), ink(FILL), 0.16)
+        } else {
+            ink(fill)
+        }
+    };
+    controls(t, false, v.reduced_motion, |x, y, r, h, col| {
+        let bounds = rect(s(x), s(y), s(r), s(h));
+        rounded(dc, bounds, s(14.min(h)), button(bounds, col));
     });
     for i in 0..t.count() {
         let y = t.start() + i as i32 * t.stride();
-        let update = t.panel.row(t.first() + i).is_some_and(|r| r.5);
-        rounded(dc, rect(s(12), s(y), s(372), s(51)), s(18), ink(GLASS_ROW));
+        let Some((_, _, _, _, state, update)) = t.panel.row(t.first() + i) else {
+            continue;
+        };
+        let row = rect(s(12), s(y), s(372), s(51));
+        rounded(
+            dc,
+            row,
+            s(22),
+            ink(if hot(row) { HOVER } else { GLASS_ROW }),
+        );
         rounded(
             dc,
             rect(s(24), s(y + 14), s(30), s(6)),
             s(6),
-            if v.config.theme == Theme::GlassLight {
-                if update {
-                    ink(CREDIT)
-                } else {
-                    rgb(190, 196, 189)
-                }
-            } else if update {
-                ink(APRICOT)
-            } else {
-                ink(MUTED)
-            },
+            ink(if update { FILL } else { MUTED }),
         );
-        if update || t.catalog {
-            rounded(
-                dc,
-                rect(s(276), s(y + 12), s(358), s(27)),
-                s(14),
-                if update {
-                    ink(GLASS_ACTION)
-                } else {
-                    ink(GLASS_INSTALL)
-                },
-            );
+        if state != "up-to-date" {
+            let bounds = t.action_rect(i, v.dpi);
+            let fill = if t.panel.busy {
+                GLASS_BUTTON
+            } else if update {
+                GLASS_ACTION
+            } else {
+                GLASS_INSTALL
+            };
+            let color = if !t.panel.busy && hot(bounds) {
+                mix(ink(fill), ink(FILL), 0.14)
+            } else {
+                ink(fill)
+            };
+            rounded(dc, bounds, s(14), color);
         }
     }
     body_text(dc, v, heading, detail);
@@ -392,13 +472,14 @@ pub(super) unsafe fn body_text(dc: HDC, v: &View, heading: *mut c_void, detail: 
     let secondary = if comic { COMIC_MUTED } else { MUTED };
     let text = |font, x, y, r, h, color, align, txt: &str| {
         SelectObject(dc, font);
-        draw_text(
-            dc,
-            txt,
-            rect(s(x), s(y), s(r), s(h)),
-            tone(v.config.theme, color),
-            align,
-        );
+        if !comic
+            && font == heading
+            && align == DT_CENTER
+            && text_width(dc, txt) > s(r) - s(x) - s(4)
+        {
+            SelectObject(dc, detail);
+        }
+        draw_text(dc, txt, rect(s(x), s(y), s(r), s(h)), v.ink(color), align);
     };
     let filter_y = t.top - FILTER + 4;
     let installed = format!("{}  {}", tr(v, "已安装", "Installed"), p.installed());
@@ -508,7 +589,17 @@ pub(super) unsafe fn body_text(dc: HDC, v: &View, heading: *mut c_void, detail: 
         let codex = crate::cli::npm_codex(tool);
         let managed = crate::cli::builtin_agy(tool) || codex;
         let version = if t.catalog {
-            tr(v, "未安装", "Not installed").into()
+            let label = tr(v, "未安装", "Not installed");
+            let packages = &tool.definition.packages;
+            if comic {
+                label.into()
+            } else if packages.npm.is_some() {
+                format!("{label}  ·  npm")
+            } else if packages.pypi.is_some() {
+                format!("{label}  ·  PyPI")
+            } else {
+                label.into()
+            }
         } else {
             let curr = current.unwrap_or("—");
             if managed {
@@ -540,17 +631,7 @@ pub(super) unsafe fn body_text(dc: HDC, v: &View, heading: *mut c_void, detail: 
             y + 26,
             272,
             19,
-            if update {
-                if comic {
-                    YELLOW
-                } else if v.config.theme == Theme::GlassLight {
-                    BODY
-                } else {
-                    APRICOT
-                }
-            } else {
-                secondary
-            },
+            if update { accent } else { secondary },
             DT_LEFT,
             &version,
         );
@@ -581,7 +662,8 @@ pub(super) unsafe fn body_text(dc: HDC, v: &View, heading: *mut c_void, detail: 
         } else {
             (tr(v, "详情", "Details"), secondary)
         };
-        let (label, color) = if p.busy && (update || t.catalog) {
+        let (label, color) = if p.busy && (update || t.catalog || (!comic && state != "up-to-date"))
+        {
             let current = matches!(&*p.progress.lock().unwrap_or_else(|e|e.into_inner()),Progress::Tool{name:active,..} if active==name);
             let busy_label = if current {
                 tr(v, "进行中", "Running")
@@ -601,7 +683,12 @@ pub(super) unsafe fn body_text(dc: HDC, v: &View, heading: *mut c_void, detail: 
         } else {
             (label, color)
         };
-        text(detail, 273, y, 361, 51, color, DT_CENTER, label);
+        if comic {
+            text(detail, 273, y, 361, 51, color, DT_CENTER, label);
+        } else {
+            SelectObject(dc, detail);
+            draw_text(dc, label, t.action_rect(i, v.dpi), v.ink(color), DT_CENTER);
+        }
     }
     let y = t.foot() + 5;
     if p.busy {
@@ -679,6 +766,8 @@ fn tab_and_row_targets_follow_dpi_and_paging() {
         assert_eq!(click(&mut t, 175, 26), Some(Action::Tools));
         t.active = true;
         assert_eq!(click(&mut t, 300, 120), Some(Action::One(0)));
+        assert_eq!(click(&mut t, 270, 120), None);
+        assert_eq!(click(&mut t, 300, 107), None);
         assert_eq!(click(&mut t, 316, 70), None);
         let bottom = t.foot() + 15;
         assert_eq!(click(&mut t, 310, bottom), Some(Action::All));
@@ -690,6 +779,7 @@ fn tab_and_row_targets_follow_dpi_and_paging() {
         assert_eq!(h, t.layout(360 * factor / 2, dpi, scale(54, dpi)));
         assert_eq!(click(&mut t, 300, 120), Some(Action::One(7)));
         t.panel.busy = true;
+        assert_eq!(t.input(WM_KEYDOWN, 116, 0, dpi, 0), None);
         assert_eq!(click(&mut t, 300, 120), None);
         assert_eq!(click(&mut t, 61, 26), Some(Action::Quota));
     }

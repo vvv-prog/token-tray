@@ -249,6 +249,11 @@ enum Phase {
 mod tools;
 use crate::cli::Action;
 struct View {
+    scroll: i32,
+    max_scroll: i32,
+    pointer: Option<(i32, i32)>,
+    high_contrast: bool,
+    reduced_motion: bool,
     tools: tools::Tools,
     dpi: u32,
     metrics: LayoutMetrics,
@@ -269,6 +274,11 @@ impl View {
     fn new(config: AppConfig) -> Self {
         let zero = Tween::new(Instant::now(), 1, 0.0, 0.0);
         Self {
+            scroll: 0,
+            max_scroll: 0,
+            pointer: None,
+            high_contrast: false,
+            reduced_motion: false,
             tools: tools::Tools::default(),
             dpi: BASE_DPI,
             metrics: Density::Normal.metrics(config.theme),
@@ -284,6 +294,49 @@ impl View {
             tracking: false,
             ticking: false,
         }
+    }
+
+    unsafe fn read_preferences(&mut self) {
+        use windows_sys::Win32::UI::{
+            Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW},
+            WindowsAndMessaging::{SPI_GETCLIENTAREAANIMATION, SPI_GETHIGHCONTRAST},
+        };
+        let mut hc: HIGHCONTRASTW = std::mem::zeroed();
+        hc.cbSize = std::mem::size_of::<HIGHCONTRASTW>() as u32;
+        let mut animate = 1i32;
+        let glass = self.config.theme != Theme::PhantomComic;
+        self.high_contrast = glass
+            && SystemParametersInfoW(
+                SPI_GETHIGHCONTRAST,
+                hc.cbSize,
+                (&mut hc as *mut HIGHCONTRASTW).cast(),
+                0,
+            ) != 0
+            && hc.dwFlags & HCF_HIGHCONTRASTON != 0;
+        self.reduced_motion = glass
+            && SystemParametersInfoW(
+                SPI_GETCLIENTAREAANIMATION,
+                0,
+                (&mut animate as *mut i32).cast(),
+                0,
+            ) != 0
+            && animate == 0;
+    }
+
+    fn ink(&self, color: u32) -> u32 {
+        use windows_sys::Win32::Graphics::Gdi::{
+            GetSysColor, COLOR_GRAYTEXT, COLOR_WINDOW, COLOR_WINDOWTEXT,
+        };
+        if !self.high_contrast {
+            return tone(self.config.theme, color);
+        }
+        let index = match color {
+            GLASS_ROW | GLASS_BG | GLASS_ACTION | GLASS_INSTALL | GLASS_BUTTON | GLASS_FILTER
+            | HOVER => COLOR_WINDOW,
+            TRACK => COLOR_GRAYTEXT,
+            _ => COLOR_WINDOWTEXT,
+        };
+        unsafe { GetSysColor(index) }
     }
 
     fn width(&self) -> i32 {
@@ -321,11 +374,12 @@ impl View {
             );
             let mut rows = Vec::new();
             for line in &snap.lines {
-                let target = if line.value_text.is_some() {
-                    0.0
-                } else {
-                    self.config.quota_mode.percent(line.remaining_pct)
-                };
+                let target =
+                    if line.value_text.is_some() || !(0.0..=100.).contains(&line.remaining_pct) {
+                        0.0
+                    } else {
+                        self.config.quota_mode.percent(line.remaining_pct)
+                    };
                 let previous = old.and_then(|c| {
                     c.snap
                         .lines
@@ -396,28 +450,67 @@ impl View {
             top - m.card_gap
         } + inset;
         // Both tabs use the quota layout as their shared window bounds.
+        let content = self.height;
+        if !comic {
+            self.height = self
+                .height
+                .min((work.bottom - work.top - 2 * margin).max(0));
+        }
         self.height = self.tools.layout(self.height, dpi, m.header_h);
+        self.max_scroll = (content - self.height).max(0);
+        self.scroll = self.scroll.min(self.max_scroll);
         self.cards = cards;
+        if let Some((x, y)) = self.pointer {
+            self.hover(x, y, now);
+        }
         self.x = (work.right - width - margin).max(work.left);
         self.y = (work.bottom - self.height - margin).max(work.top);
     }
 
+    fn scroll_input(&mut self, msg: u32, key: WPARAM) -> bool {
+        if self.tools.active || self.max_scroll == 0 {
+            return false;
+        }
+        let step = scale(48, self.dpi);
+        let delta = match (msg, key) {
+            (WM_KEYDOWN, 38) => -step,
+            (WM_KEYDOWN, 40) => step,
+            (WM_KEYDOWN, 33) => self.metrics.header_h - self.height,
+            (WM_KEYDOWN, 34) => self.height - self.metrics.header_h,
+            (windows_sys::Win32::UI::WindowsAndMessaging::WM_MOUSEWHEEL, _) => {
+                -((key >> 16) as i16 as i32) * step / 120
+            }
+            _ => return false,
+        };
+        self.scroll = (self.scroll + delta).clamp(0, self.max_scroll);
+        if let Some((x, y)) = self.pointer {
+            self.hover(x, y, Instant::now());
+        }
+        true
+    }
+
     fn card_at(&self, x: i32, y: i32) -> Option<usize> {
-        if self.tools.active {
+        if self.tools.active || y < self.metrics.header_h || y >= self.height {
             return None;
         }
         let inset = scale(INSET, self.dpi);
         if !(inset..self.width() - inset).contains(&x) {
             return None;
         }
+        let y = y + self.scroll;
         self.cards
             .iter()
             .position(|card| (card.top..card.top + card.height).contains(&y))
     }
 
     fn hover(&mut self, x: i32, y: i32, now: Instant) -> bool {
+        let pointer = (x >= 0 && y >= 0).then_some((x, y));
+        let mut changed = self.tools.active
+            && self.config.theme != Theme::PhantomComic
+            && self.tools.hover_target(self.pointer, self.dpi)
+                != self.tools.hover_target(pointer, self.dpi);
+        self.pointer = pointer;
         let hit = self.card_at(x, y);
-        let mut changed = false;
         for (index, card) in self.cards.iter_mut().enumerate() {
             let target = if hit == Some(index) { 1.0 } else { 0.0 };
             if card.hover.to != target {
@@ -426,6 +519,19 @@ impl View {
             }
         }
         changed
+    }
+
+    fn finish_transitions(&mut self) {
+        self.alpha.ms = 0;
+        self.offset.ms = 0;
+        for card in &mut self.cards {
+            card.entrance.ms = 0;
+            card.hover.ms = 0;
+            for row in &mut card.rows {
+                row.width.ms = 0;
+                row.rise.ms = 0;
+            }
+        }
     }
 
     fn content_active(&self, now: Instant) -> bool {
@@ -536,6 +642,7 @@ impl PopupWindow {
             let Ok(mut view) = cell.try_borrow_mut() else {
                 return;
             };
+            let theme_changed = view.config.theme != config.theme;
             view.config = config;
             let replay = matches!(view.phase, Phase::Opening | Phase::Open);
             drop(view);
@@ -548,7 +655,11 @@ impl PopupWindow {
             );
             SetWindowTextW(self.hwnd, to_wide(window_title(config)).as_ptr());
             if replay {
-                self.present(Presentation::Replay);
+                self.present(if theme_changed {
+                    Presentation::Replay
+                } else {
+                    Presentation::Refresh
+                });
             }
         }
     }
@@ -630,7 +741,9 @@ impl PopupWindow {
             view.dpi = dpi;
             view.comic_buffer.borrow_mut().take();
         }
+        view.read_preferences();
         if mode == Presentation::Replay {
+            view.pointer = None;
             view.cards.clear();
         }
         if mode != Presentation::Refresh {
@@ -641,8 +754,7 @@ impl PopupWindow {
             };
             view.phase = Phase::Opening;
             let (ms, opacity) = match view.config.theme {
-                Theme::Glass => (220, 234.0),
-                Theme::GlassLight => (220, 248.0),
+                Theme::Glass | Theme::GlassLight => (220, 255.0),
                 Theme::PhantomComic => (180, 238.0),
             };
             view.alpha = Tween::new(now, ms, alpha, opacity);
@@ -724,6 +836,9 @@ unsafe fn frame(hwnd: HWND, now: Instant, layout: bool) {
     if view.phase == Phase::Hidden {
         return;
     }
+    if view.reduced_motion {
+        view.finish_transitions();
+    }
     let moving = view.phase != Phase::Open;
     let (alpha, offset) = view.position(now);
     let (x, y, width, height) = (
@@ -737,12 +852,14 @@ unsafe fn frame(hwnd: HWND, now: Instant, layout: bool) {
             view.phase = Phase::Hidden;
             view.cards.clear();
             view.tracking = false;
+            view.pointer = None;
+            view.scroll = 0;
         } else {
             view.phase = Phase::Open;
         }
     }
     let hide = view.phase == Phase::Hidden;
-    let animating_cli = view.tools.active && view.tools.panel.busy;
+    let animating_cli = !view.reduced_motion && view.tools.active && view.tools.panel.busy;
     let active = !hide && (view.phase != Phase::Open || view.content_active(now) || animating_cli);
     if active && !view.ticking {
         view.ticking = SetTimer(hwnd, TIMER, if animating_cli { 33 } else { 16 }, None) != 0;
@@ -753,16 +870,7 @@ unsafe fn frame(hwnd: HWND, now: Instant, layout: bool) {
                 return;
             }
             // If timer allocation fails, complete the transition synchronously.
-            view.alpha.ms = 0;
-            view.offset.ms = 0;
-            for card in &mut view.cards {
-                card.entrance.ms = 0;
-                card.hover.ms = 0;
-                for row in &mut card.rows {
-                    row.width.ms = 0;
-                    row.rise.ms = 0;
-                }
-            }
+            view.finish_transitions();
             drop(view);
             frame(hwnd, now, true);
             return;
@@ -803,6 +911,11 @@ unsafe extern "system" fn popup_wnd_proc(
                     };
                     let dpi = view.dpi;
                     let h = view.metrics.header_h;
+                    if view.scroll_input(msg, wparam) {
+                        drop(view);
+                        frame(hwnd, Instant::now(), false);
+                        return 0;
+                    }
                     view.tools.input(msg, wparam, lparam, dpi, h)
                 };
                 if let Some(action) = action {
@@ -888,14 +1001,31 @@ const fn rgb(r: u8, g: u8, b: u8) -> u32 {
     (r as u32) | ((g as u32) << 8) | ((b as u32) << 16)
 }
 
-fn color_for_pct(pct: f64) -> u32 {
-    if pct >= 50.0 {
-        EMERALD
-    } else if pct >= 20.0 {
-        AMBER
-    } else {
+fn quota_color(remaining: f64, fresh: bool) -> u32 {
+    if !fresh || !(0.0..=100.).contains(&remaining) {
+        MUTED
+    } else if remaining < 5. {
         CORAL
+    } else if is_low(remaining) {
+        APRICOT
+    } else {
+        EMERALD
     }
+}
+
+fn panel_pct(mode: QuotaMode, remaining: f64) -> String {
+    if !(0.0..=100.).contains(&remaining) {
+        return "—".into();
+    }
+    if remaining < 5. && (remaining * 10.).round() == 50. {
+        return if mode == QuotaMode::Used {
+            ">95%"
+        } else {
+            "<5%"
+        }
+        .into();
+    }
+    mode.format_pct(remaining)
 }
 
 unsafe fn make_font(lang: Lang, height: i32, weight: i32) -> *mut c_void {
@@ -928,7 +1058,7 @@ const TITLE: u32 = rgb(246, 249, 255);
 const BODY: u32 = rgb(186, 194, 207);
 const MUTED: u32 = rgb(146, 157, 175);
 const EMERALD: u32 = rgb(52, 211, 153);
-const AMBER: u32 = rgb(251, 191, 36);
+
 const APRICOT: u32 = rgb(255, 185, 136);
 const CORAL: u32 = rgb(255, 116, 114);
 
@@ -940,32 +1070,47 @@ const GLASS_BUTTON: u32 = rgb(36, 43, 55);
 const GLASS_ACTION: u32 = rgb(25, 65, 59);
 const GLASS_INSTALL: u32 = rgb(36, 50, 71);
 const GLASS_LINK: u32 = rgb(150, 204, 255);
+const HOVER: u32 = rgb(32, 70, 71);
+const TRACK: u32 = rgb(175, 201, 234);
+const FILL: u32 = rgb(114, 239, 206);
+
+fn mix(bg: u32, fg: u32, amount: f64) -> u32 {
+    let channel = |shift: u32| {
+        let a = ((bg >> shift) & 255) as f64;
+        let b = ((fg >> shift) & 255) as f64;
+        (a + (b - a) * amount).round() as u8
+    };
+    rgb(channel(0), channel(8), channel(16))
+}
+
+// Keep the comic palette intact. GDI composites each surface over an opaque panel.
 fn tone(theme: Theme, color: u32) -> u32 {
-    if theme != Theme::GlassLight {
+    if theme == Theme::PhantomComic {
         return color;
     }
+    let light = theme == Theme::GlassLight;
+    let pair = |dark, day| if light { day } else { dark };
+    let bg = pair(rgb(16, 30, 54), rgb(244, 248, 252));
     match color {
-        // Warm paper, graphite and sage. Reserve clay for quota alerts.
-        GLASS_BG => rgb(240, 240, 236),
-        GLASS_ROW => rgb(253, 253, 250),
-        GLASS_FILTER => rgb(221, 226, 219),
-        GLASS_BUTTON => rgb(226, 227, 222),
-        GLASS_ACTION | GLASS_INSTALL => rgb(228, 235, 227),
-        GLASS_LINK | EMERALD => rgb(63, 91, 79),
-        TITLE => rgb(44, 50, 48),
-        BODY => rgb(71, 78, 75),
-        MUTED => rgb(93, 100, 96),
-        APRICOT | CORAL => rgb(145, 82, 63),
-        AMBER => rgb(130, 110, 85),
-        CREDIT => rgb(107, 127, 119),
+        GLASS_BG => bg,
+        GLASS_ROW => mix(bg, pair(rgb(38, 55, 82), rgb(255, 255, 255)), 0.64),
+        HOVER => mix(bg, pair(HOVER, rgb(217, 244, 236)), 0.88),
+        TRACK => pair(TRACK, rgb(98, 120, 147)),
+        GLASS_BUTTON => pair(rgb(42, 62, 89), rgb(225, 235, 245)),
+        GLASS_FILTER | GLASS_ACTION | GLASS_INSTALL => pair(rgb(28, 76, 76), rgb(205, 241, 231)),
+        EMERALD | GLASS_LINK => pair(FILL, rgb(0, 98, 79)),
+        FILL | CREDIT => pair(FILL, rgb(0, 133, 105)),
+        TITLE => pair(rgb(244, 248, 255), rgb(20, 36, 59)),
+        BODY | MUTED => pair(rgb(183, 198, 220), rgb(73, 92, 112)),
+        APRICOT => pair(rgb(255, 181, 110), rgb(164, 75, 0)),
+        CORAL => pair(rgb(255, 129, 138), rgb(180, 35, 53)),
         _ => color,
     }
 }
 
 #[test]
-fn light_glass_text_contrast() {
-    fn luminance(color: u32) -> f64 {
-        let c = tone(Theme::GlassLight, color);
+fn glass_text_contrast() {
+    fn luminance(c: u32) -> f64 {
         let channel = |shift: u32| {
             let x = ((c >> shift) & 255) as f64 / 255.;
             if x <= 0.04045 {
@@ -976,18 +1121,27 @@ fn light_glass_text_contrast() {
         };
         0.2126 * channel(0) + 0.7152 * channel(8) + 0.0722 * channel(16)
     }
-    for (fg, bg) in [
-        (TITLE, GLASS_FILTER),
-        (TITLE, GLASS_BUTTON),
-        (BODY, GLASS_ROW),
-        (MUTED, GLASS_BG),
-        (MUTED, GLASS_ACTION),
-        (APRICOT, GLASS_ROW),
-        (EMERALD, GLASS_ACTION),
-        (GLASS_LINK, GLASS_INSTALL),
-    ] {
-        let ratio = (luminance(bg) + 0.05) / (luminance(fg) + 0.05);
-        assert!(ratio >= 4.5, "{fg:x} against {bg:x}: {ratio}");
+    for theme in [Theme::Glass, Theme::GlassLight] {
+        for (fg, bg) in [
+            (CORAL, HOVER),
+            (APRICOT, HOVER),
+            (MUTED, HOVER),
+            (CORAL, GLASS_ROW),
+            (MUTED, GLASS_BUTTON),
+            (TITLE, GLASS_FILTER),
+            (TITLE, GLASS_BUTTON),
+            (BODY, GLASS_ROW),
+            (MUTED, GLASS_BG),
+            (MUTED, GLASS_ACTION),
+            (APRICOT, GLASS_ROW),
+            (EMERALD, GLASS_ACTION),
+            (GLASS_LINK, GLASS_INSTALL),
+        ] {
+            let a = luminance(tone(theme, bg)) + 0.05;
+            let b = luminance(tone(theme, fg)) + 0.05;
+            let ratio = a.max(b) / a.min(b);
+            assert!(ratio >= 4.5, "{fg:x} against {bg:x}: {ratio}");
+        }
     }
 }
 
@@ -1076,7 +1230,7 @@ unsafe fn draw_glass_content(hdc: HDC, client: &RECT, view: &View) {
 }
 
 unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
-    let ink = |c| tone(view.config.theme, c);
+    let ink = |c| view.ink(c);
     let cards = &view.cards;
     let m = view.metrics;
     let lang = view.config.lang;
@@ -1114,17 +1268,29 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
             DT_CENTER,
         );
     }
+    use windows_sys::Win32::Graphics::Gdi::{IntersectClipRect, RestoreDC, SaveDC};
+    let saved = SaveDC(hdc);
+    IntersectClipRect(hdc, 0, m.header_h, popup_w, view.height);
+    if view.max_scroll > 0 {
+        let viewport = view.height - m.header_h;
+        let thumb = viewport * viewport / (viewport + view.max_scroll);
+        let offset = (viewport - thumb) * view.scroll / view.max_scroll;
+        rounded(
+            hdc,
+            rect(popup_w - s(7), m.header_h + offset, popup_w - s(4), thumb),
+            s(3),
+            ink(MUTED),
+        );
+    }
     let now = Instant::now();
     for card in cards {
         let snap = &card.snap;
-        let top = card.top;
-        let hot = card.hover.value(now);
-        let channel = |base: f64, delta: f64| (base + delta * hot).round() as u8;
-        let surface = if view.config.theme == Theme::GlassLight {
-            rgb(channel(253., -7.), channel(253., -5.), channel(250., -7.))
-        } else {
-            rgb(channel(22., 6.), channel(26., 7.), channel(34., 9.))
-        };
+        let top = card.top - view.scroll;
+        if top + card.height <= m.header_h || top >= view.height {
+            continue;
+        }
+        let surface = mix(ink(GLASS_ROW), ink(HOVER), card.hover.value(now));
+        let fresh = snap.status == ProviderStatus::Ok;
         rounded(
             hdc,
             rect(inset, top, popup_w - inset, card.height),
@@ -1132,9 +1298,8 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
             surface,
         );
         let status = match snap.status {
-            ProviderStatus::Ok if snap.low_quota().is_some() => ink(APRICOT),
-            ProviderStatus::Ok => ink(EMERALD),
-            ProviderStatus::Stale => ink(AMBER),
+            ProviderStatus::Ok => ink(FILL),
+            ProviderStatus::Stale => ink(MUTED),
             ProviderStatus::NeedsAuth | ProviderStatus::Error => ink(CORAL),
         };
         let dot = s(6);
@@ -1178,7 +1343,7 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
             draw_caption(
                 hdc,
                 line,
-                view.config,
+                view,
                 m,
                 dpi,
                 y,
@@ -1192,38 +1357,47 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
                     hdc,
                     &value,
                     rect(s(LEFT + 84), y, s(RIGHT - 14), m.text_h),
-                    ink(TITLE),
+                    ink(if fresh { TITLE } else { MUTED }),
                     DT_RIGHT,
                 );
                 rounded(
                     hdc,
                     rect(right - dot, y + m.text_h / 2 - dot / 2, right, dot),
                     dot,
-                    ink(CREDIT),
+                    ink(if fresh { CREDIT } else { MUTED }),
                 );
                 continue;
             }
             SelectObject(hdc, hero);
+            let risk = quota_color(line.remaining_pct, fresh);
+            let reading = panel_pct(view.config.quota_mode, line.remaining_pct);
+            let mark_end = right - text_width(hdc, &reading) - s(5);
             draw_text(
                 hdc,
-                &view.config.quota_mode.format_pct(line.remaining_pct),
+                &reading,
                 rect(s(RIGHT - 76), y, right, m.text_h),
-                if snap.status == ProviderStatus::Ok && is_low(line.remaining_pct) {
-                    ink(APRICOT)
-                } else {
-                    ink(TITLE)
-                },
+                ink(if risk == EMERALD { TITLE } else { risk }),
                 DT_RIGHT,
             );
+            if !(0.0..=100.).contains(&line.remaining_pct) {
+                continue;
+            }
+            if is_low(line.remaining_pct) && fresh {
+                let size = s(13);
+                let badge = rect(mark_end - size, y + (m.text_h - size) / 2, mark_end, size);
+                rounded(hdc, badge, size, ink(risk));
+                SelectObject(hdc, detail);
+                draw_text(hdc, "!", badge, surface, DT_CENTER);
+            }
             let bar_y = y + m.row_height(line, dpi) - m.bar_h;
             rounded(
                 hdc,
                 rect(left, bar_y, right, m.bar_h),
                 m.bar_h,
-                if view.config.theme == Theme::GlassLight {
-                    rgb(229, 231, 225)
+                if view.high_contrast {
+                    ink(TRACK)
                 } else {
-                    rgb(46, 53, 66)
+                    mix(surface, ink(TRACK), 0.25)
                 },
             );
             let pct = row.width.value(now);
@@ -1233,17 +1407,12 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
                     hdc,
                     rect(left, bar_y, left + width.max(s(2)), m.bar_h),
                     m.bar_h,
-                    if snap.status == ProviderStatus::Ok && is_low(line.remaining_pct) {
-                        ink(APRICOT)
-                    } else if view.config.theme == Theme::GlassLight {
-                        rgb(103, 128, 114)
-                    } else {
-                        color_for_pct(line.remaining_pct)
-                    },
+                    ink(if risk == EMERALD { FILL } else { risk }),
                 );
             }
         }
     }
+    RestoreDC(hdc, saved);
     SelectObject(hdc, old_font);
     for font in [title, heading, hero, label, detail] {
         DeleteObject(font);
@@ -1301,6 +1470,14 @@ fn no_data(lang: Lang) -> &'static str {
 }
 
 fn card_note(snap: &ProviderSnapshot, lang: Lang) -> String {
+    if snap.note.is_empty() {
+        match snap.status {
+            ProviderStatus::Stale => return lang.pair("缓存", "Cached").into(),
+            ProviderStatus::Error => return lang.pair("查询失败", "Failed").into(),
+            ProviderStatus::NeedsAuth => return lang.pair("需要登录", "Sign in required").into(),
+            ProviderStatus::Ok => {}
+        }
+    }
     let note = &snap.note;
     let text = localize_note(note, lang);
     // The bridge can wrap a dynamic CLI error in a cache notice.
@@ -1330,7 +1507,7 @@ unsafe fn text_width(dc: HDC, text: &str) -> i32 {
 fn caption_end(theme: Theme, dpi: u32) -> i32 {
     scale(
         match theme {
-            Theme::Glass | Theme::GlassLight => RIGHT - 82,
+            Theme::Glass | Theme::GlassLight => RIGHT - 94,
             Theme::PhantomComic => RIGHT - 78,
         },
         dpi,
@@ -1370,8 +1547,7 @@ fn measure_captions(cards: &mut [Card], config: AppConfig, m: LayoutMetrics, dpi
                         &localize_label(&line.label, config.lang, config.quota_mode),
                     ) + gap;
                 SelectObject(dc, detail);
-                row.wrapped =
-                    split + text_width(dc, &metadata(line, config.lang, config.quota_mode)) > end;
+                row.wrapped = split + text_width(dc, &metadata(line, config)) > end;
             }
         }
         DeleteDC(dc);
@@ -1383,7 +1559,7 @@ fn measure_captions(cards: &mut [Card], config: AppConfig, m: LayoutMetrics, dpi
 unsafe fn draw_caption(
     dc: HDC,
     line: &QuotaLine,
-    config: AppConfig,
+    view: &View,
     m: LayoutMetrics,
     dpi: u32,
     y: i32,
@@ -1392,10 +1568,11 @@ unsafe fn draw_caption(
 ) {
     let s = |v: i32| scale(v, dpi);
     let left = s(LEFT);
-    let (body, muted) = match config.theme {
-        Theme::Glass => (BODY, MUTED),
-        Theme::GlassLight => (tone(config.theme, BODY), tone(config.theme, MUTED)),
-        Theme::PhantomComic => (PAPER, COMIC_MUTED),
+    let config = view.config;
+    let (body, muted) = if config.theme == Theme::PhantomComic {
+        (PAPER, COMIC_MUTED)
+    } else {
+        (view.ink(BODY), view.ink(MUTED))
     };
     let end = caption_end(config.theme, dpi);
     let name = localize_label(&line.label, config.lang, config.quota_mode);
@@ -1411,7 +1588,7 @@ unsafe fn draw_caption(
         return;
     }
     let split = left + text_width(dc, &name) + s(6);
-    let meta = metadata(line, config.lang, config.quota_mode);
+    let meta = metadata(line, config);
     SelectObject(dc, detail);
     let meta_width = text_width(dc, &meta);
     let wrapped = split + meta_width > end && m.text_h >= s(30);
@@ -1422,11 +1599,14 @@ unsafe fn draw_caption(
         ((end - meta_width).max(split), y, m.text_h)
     };
     // Accent only the affected window. Reset time belongs to the whole row.
-    if fresh && line.secondary_remaining_pct.is_some_and(is_low) && line.secondary_label.is_some() {
+    if let Some(remaining) = line
+        .secondary_remaining_pct
+        .filter(|&pct| fresh && is_low(pct) && line.secondary_label.is_some())
+    {
         let window = meta.split('·').next().unwrap_or_default().trim_end();
         let right = (x + text_width(dc, window)).min(end);
         let accent = if config.theme != Theme::PhantomComic {
-            tone(config.theme, APRICOT)
+            view.ink(quota_color(remaining, true))
         } else {
             YELLOW
         };
@@ -1454,14 +1634,21 @@ unsafe fn draw_caption(
     draw_text(dc, &name, bounds, body, DT_LEFT);
 }
 
-fn metadata(line: &QuotaLine, lang: Lang, mode: QuotaMode) -> String {
+fn metadata(line: &QuotaLine, config: AppConfig) -> String {
+    let lang = config.lang;
+    let mode = config.quota_mode;
     let reset = match lang {
         Lang::Zh => fmt_reset(line.resets_at_ms),
         _ => fmt_reset_lang(line.resets_at_ms, lang),
     };
     if let (Some(name), Some(pct)) = (&line.secondary_label, line.secondary_remaining_pct) {
         let name = localize_secondary(name, lang);
-        let secondary = format!("{} {}", name.trim_end(), mode.format_pct(pct));
+        let reading = if config.theme == Theme::PhantomComic {
+            mode.format_pct(pct)
+        } else {
+            panel_pct(mode, pct)
+        };
+        let secondary = format!("{} {}", name.trim_end(), reading);
         if reset.is_empty() {
             secondary
         } else if lang == Lang::Zh {
@@ -1946,7 +2133,7 @@ unsafe fn draw_comic_text(dc: HDC, view: &View, now: Instant) {
             draw_caption(
                 dc,
                 line,
-                view.config,
+                view,
                 m,
                 dpi,
                 y,
@@ -2039,7 +2226,7 @@ mod tests {
                 view.update(data.clone(), rect(0, 0, 1920, 1080), Instant::now());
                 let card = &view.cards[0];
                 assert_eq!(card.rows[0].width.to, width);
-                assert_eq!(metadata(&card.snap.lines[0], Lang::Zh, mode), week);
+                assert_eq!(metadata(&card.snap.lines[0], view.config), week);
                 assert_eq!(card.snap.low_quota().unwrap().2, 4.);
             }
         }
@@ -2265,7 +2452,7 @@ mod tests {
                         let tag_center = bar_bottom + m.row_gap + view.metrics.text_h / 2;
                         let (bar, x, tag) = match theme {
                             Theme::GlassLight => {
-                                (rgb(103, 128, 114), RIGHT - 3, tone(theme, CREDIT))
+                                (tone(theme, FILL), RIGHT - 3, tone(theme, CREDIT))
                             }
                             Theme::Glass => (tone(theme, EMERALD), RIGHT - 3, tone(theme, CREDIT)),
                             Theme::PhantomComic => (MINT, 149, CYAN),
@@ -2294,7 +2481,7 @@ mod tests {
                 );
                 assert!(view.content_active(start + Duration::from_millis(314)));
                 assert!(!view.content_active(start + Duration::from_millis(315)));
-                let meta = metadata(&snaps[0].lines[0], lang, QuotaMode::Remaining);
+                let meta = metadata(&snaps[0].lines[0], view.config);
                 assert_eq!(
                     meta,
                     if lang == Lang::Zh {
@@ -2315,7 +2502,7 @@ mod tests {
                 popup.apply_config();
                 let ptr = lookup(popup.hwnd).unwrap();
                 assert!(ptr.borrow().phase == Phase::Opening && ptr.borrow().ticking);
-                assert_eq!(ptr.borrow().alpha.to, 234.0);
+                assert_eq!(ptr.borrow().alpha.to, 255.0);
                 close(popup.hwnd);
                 frame(
                     popup.hwnd,
@@ -2405,6 +2592,66 @@ mod tests {
             );
             frame(hwnd, start + Duration::from_millis(130), false);
             assert!(!ptr.borrow().ticking && ptr.borrow().phase == Phase::Hidden);
+        }
+    }
+    #[test]
+    fn glass_thresholds_use_raw_remaining() {
+        for (rem, color, left, used) in [
+            (0., CORAL, "0%", "100%"),
+            (0.1, CORAL, "<1%", ">99%"),
+            (4.99, CORAL, "<5%", ">95%"),
+            (5., APRICOT, "5%", "95%"),
+            (9.8, APRICOT, "9.8%", "90.2%"),
+            (9.99, APRICOT, "<10%", ">90%"),
+            (10., EMERALD, "10%", "90%"),
+            (50., EMERALD, "50%", "50%"),
+            (99.9, EMERALD, ">99%", "<1%"),
+            (100., EMERALD, "100%", "0%"),
+        ] {
+            assert_eq!(quota_color(rem, true), color);
+            assert_eq!(quota_color(rem, false), MUTED);
+            assert_eq!(panel_pct(QuotaMode::Remaining, rem), left);
+            assert_eq!(panel_pct(QuotaMode::Used, rem), used);
+        }
+        for invalid in [-1., 101., f64::NAN, f64::INFINITY] {
+            assert_eq!(quota_color(invalid, true), MUTED);
+            assert_eq!(panel_pct(QuotaMode::Remaining, invalid), "—");
+        }
+    }
+
+    #[test]
+    fn glass_scroll_keeps_header_fixed_and_clamps_on_refresh() {
+        for dpi in [96, 120, 144, 168, 192] {
+            let mut view = View::new(GLASS);
+            view.dpi = dpi;
+            let work = rect(-1280, 0, 0, scale(450, dpi));
+            let now = Instant::now();
+            let data = vec![sample(8.).remove(0); 8];
+            view.update(data.clone(), work, now);
+            assert!(view.height <= work.bottom && view.max_scroll > 0);
+            assert!(view.scroll_input(WM_KEYDOWN, 40));
+            assert_eq!(view.scroll, scale(48, dpi));
+            assert!(view.scroll_input(
+                windows_sys::Win32::UI::WindowsAndMessaging::WM_MOUSEWHEEL,
+                120 << 16
+            ));
+            assert_eq!(view.scroll, 0);
+            view.scroll = view.max_scroll;
+            let offset = view.scroll;
+            view.update(data, work, now);
+            assert_eq!(view.scroll, offset);
+            assert_eq!(
+                view.card_at(scale(LEFT, dpi), view.metrics.header_h - 1),
+                None
+            );
+            assert_eq!(
+                view.card_at(scale(LEFT, dpi), view.cards[7].top - offset),
+                Some(7)
+            );
+            view.finish_transitions();
+            assert!(!view.content_active(now));
+            view.update(sample(8.), work, now);
+            assert_eq!(view.scroll, 0);
         }
     }
 }
