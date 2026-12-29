@@ -1,0 +1,55 @@
+name: 中文 · 使用问题
+description: 咨询安装、配置或日常使用。
+body:
+- type: markdown
+  attributes:
+    value: |-
+      **此 Issue 将公开显示。** 请勿发布密钥、令牌、Cookie、账号信息、个人路径或会话日志。
+
+      如发现疑似漏洞，请按[安全政策](https://github.com/vvv-prog/token-tray/security/policy)私下报告。若没有私密报告按钮，请仅询问私密联系方式，切勿公开漏洞细节或复现步骤。
+- type: dropdown
+  id: platform
+  attributes:
+    label: 使用平台
+    options:
+    - Windows
+    - macOS
+  validations:
+    required: true
+- type: input
+  id: os-version
+  attributes:
+    label: 系统版本
+    description: 例如 Windows 11 24H2 或 macOS 15.3。
+- type: input
+  id: app-version
+  attributes:
+    label: TokenTray 版本
+    description: 填写版本号或源码提交哈希。
+- type: dropdown
+  id: installation
+  attributes:
+    label: 安装方式
+    options:
+    - Windows 安装版
+    - Windows 便携版
+    - macOS ZIP
+    - 源码构建
+    - 其他或不确定
+- type: textarea
+  id: question
+  attributes:
+    label: 使用问题
+    description: 想完成什么操作？在哪一步需要帮助？
+  validations:
+    required: true
+- type: textarea
+  id: attempts
+  attributes:
+    label: 已尝试的操作（可选）
+    description: 请说明操作步骤和实际结果。
+- type: textarea
+  id: evidence
+  attributes:
+    label: 脱敏日志片段或截图（可选）
+    description: 仅附相关诊断片段。粘贴或上传前请遮盖所有敏感信息。

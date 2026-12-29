@@ -1,0 +1,37 @@
+name: English · Feature request
+description: Describe a use case and the improvement you would like.
+body:
+- type: markdown
+  attributes:
+    value: |-
+      **This issue will be public.** Omit keys, tokens, cookies, account details, personal paths, and session logs.
+
+      Report suspected vulnerabilities privately under the [security policy](https://github.com/vvv-prog/token-tray/security/policy). If private reporting is unavailable, ask only for a private contact. Never post vulnerability details or reproduction steps.
+- type: dropdown
+  id: platform
+  attributes:
+    label: Target platform
+    options:
+    - Windows
+    - macOS
+    - Both platforms
+  validations:
+    required: true
+- type: textarea
+  id: problem
+  attributes:
+    label: Use case
+    description: What are you trying to do, and what gets in the way?
+  validations:
+    required: true
+- type: textarea
+  id: proposal
+  attributes:
+    label: Proposed change
+    description: How would you like TokenTray to help?
+  validations:
+    required: true
+- type: textarea
+  id: alternatives
+  attributes:
+    label: Alternatives (optional)

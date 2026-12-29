@@ -1,0 +1,69 @@
+name: English · Bug report
+description: Report an error, crash, or unexpected behavior.
+body:
+- type: markdown
+  attributes:
+    value: |-
+      **This issue will be public.** Omit keys, tokens, cookies, account details, personal paths, and session logs.
+
+      Report suspected vulnerabilities privately under the [security policy](https://github.com/vvv-prog/token-tray/security/policy). If private reporting is unavailable, ask only for a private contact. Never post vulnerability details or reproduction steps.
+- type: dropdown
+  id: platform
+  attributes:
+    label: Platform
+    options:
+    - Windows
+    - macOS
+  validations:
+    required: true
+- type: input
+  id: os-version
+  attributes:
+    label: OS version
+    description: For example, Windows 11 24H2 or macOS 15.3.
+  validations:
+    required: true
+- type: input
+  id: app-version
+  attributes:
+    label: TokenTray version
+    description: Enter the release version or commit hash.
+  validations:
+    required: true
+- type: dropdown
+  id: installation
+  attributes:
+    label: Installation method
+    options:
+    - Windows installer
+    - Windows portable EXE
+    - macOS ZIP
+    - Built from source
+    - Other or unsure
+  validations:
+    required: true
+- type: textarea
+  id: steps
+  attributes:
+    label: Steps to reproduce
+    description: List the actions in order. If intermittent, say how often it happens.
+  validations:
+    required: true
+- type: textarea
+  id: expected
+  attributes:
+    label: Expected behavior
+  validations:
+    required: true
+- type: textarea
+  id: actual
+  attributes:
+    label: Actual behavior
+    description: Include redacted error messages if available.
+  validations:
+    required: true
+- type: textarea
+  id: evidence
+  attributes:
+    label: Redacted log excerpts or screenshots (optional)
+    description: Include only relevant diagnostics. Remove sensitive details before pasting or uploading.

@@ -1,0 +1,55 @@
+name: English · Usage question
+description: Ask about installation, configuration, or everyday use.
+body:
+- type: markdown
+  attributes:
+    value: |-
+      **This issue will be public.** Omit keys, tokens, cookies, account details, personal paths, and session logs.
+
+      Report suspected vulnerabilities privately under the [security policy](https://github.com/vvv-prog/token-tray/security/policy). If private reporting is unavailable, ask only for a private contact. Never post vulnerability details or reproduction steps.
+- type: dropdown
+  id: platform
+  attributes:
+    label: Platform
+    options:
+    - Windows
+    - macOS
+  validations:
+    required: true
+- type: input
+  id: os-version
+  attributes:
+    label: OS version
+    description: For example, Windows 11 24H2 or macOS 15.3.
+- type: input
+  id: app-version
+  attributes:
+    label: TokenTray version
+    description: Enter the release version or commit hash.
+- type: dropdown
+  id: installation
+  attributes:
+    label: Installation method
+    options:
+    - Windows installer
+    - Windows portable EXE
+    - macOS ZIP
+    - Built from source
+    - Other or unsure
+- type: textarea
+  id: question
+  attributes:
+    label: Question
+    description: What are you trying to do, and where do you need help?
+  validations:
+    required: true
+- type: textarea
+  id: attempts
+  attributes:
+    label: What you tried (optional)
+    description: Describe your steps and what happened.
+- type: textarea
+  id: evidence
+  attributes:
+    label: Redacted log excerpts or screenshots (optional)
+    description: Include only relevant diagnostics. Remove sensitive details before pasting or uploading.
