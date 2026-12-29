@@ -2,6 +2,7 @@ use super::*;
 use crate::cli::{Panel, Progress};
 use windows_sys::Win32::UI::WindowsAndMessaging::{WM_LBUTTONUP, WM_MOUSEWHEEL};
 
+const COMIC_ROW: u32 = rgb(24, 24, 33);
 const FILTER: i32 = 46;
 const STEP: i32 = 57;
 const FOOT: i32 = 52;
@@ -373,18 +374,7 @@ pub(super) fn comic_rows(c: &mut Canvas, v: &View) {
     for i in 0..t.count() {
         let y = t.start() + i as i32 * t.stride();
         let update = t.panel.row(t.first() + i).is_some_and(|r| r.5);
-        c.slash(
-            rgb(24, 24, 33),
-            rect(s(12), s(y), s(372), s(51)),
-            s(9) as f32,
-            1.,
-        );
-        c.slash(
-            if update { YELLOW } else { CYAN },
-            rect(s(20), s(y + 9), s(29), s(15)),
-            s(4) as f32,
-            1.,
-        );
+        c.slash(COMIC_ROW, rect(s(12), s(y), s(372), s(51)), s(9) as f32, 1.);
         if update || t.catalog {
             c.slash(
                 if update { YELLOW } else { CYAN },
@@ -428,17 +418,16 @@ pub(super) unsafe fn draw_body(dc: HDC, v: &View) {
             continue;
         };
         let row = rect(s(12), s(y), s(372), s(51));
-        rounded(
+        let surface = ink(if hot(row) { HOVER } else { GLASS_ROW });
+        rounded(dc, row, s(22), surface);
+        marks::draw(
             dc,
-            row,
-            s(22),
-            ink(if hot(row) { HOVER } else { GLASS_ROW }),
-        );
-        rounded(
-            dc,
-            rect(s(24), s(y + 14), s(30), s(6)),
-            s(6),
+            &t.panel.tools[t.first() + i].definition.id,
+            s(20),
+            s(y + 17),
+            s(16),
             ink(if update { FILL } else { MUTED }),
+            surface,
         );
         if state != "up-to-date" {
             let bounds = t.action_rect(i, v.dpi);
@@ -624,10 +613,21 @@ pub(super) unsafe fn body_text(dc: HDC, v: &View, heading: *mut c_void, detail: 
                 format!("{curr}   ·   {source}")
             }
         };
-        text(heading, 38, y + 5, 272, 23, TITLE, DT_LEFT, name);
+        if comic {
+            marks::draw(
+                dc,
+                &tool.definition.id,
+                s(20),
+                s(y + 17),
+                s(16),
+                if update { YELLOW } else { CYAN },
+                COMIC_ROW,
+            );
+        }
+        text(heading, 42, y + 5, 272, 23, TITLE, DT_LEFT, name);
         text(
             detail,
-            38,
+            42,
             y + 26,
             272,
             19,

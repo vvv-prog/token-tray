@@ -246,6 +246,7 @@ enum Phase {
     Closing,
 }
 
+mod marks;
 mod tools;
 use crate::cli::Action;
 struct View {
@@ -1382,17 +1383,12 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
         };
         let dot = s(6);
         let center = top + m.card_header_h / 2 + s(2);
-        rounded(
-            hdc,
-            rect(left, center - dot / 2, left + dot, dot),
-            dot,
-            status,
-        );
+        marks::draw(hdc, snap.id, left, center, s(16), status, surface);
         SelectObject(hdc, heading);
         draw_text(
             hdc,
             snap.display_name(lang),
-            rect(s(LEFT + 14), top + s(2), s(LEFT + 134), m.card_header_h),
+            rect(s(LEFT + 22), top + s(2), s(LEFT + 134), m.card_header_h),
             ink(TITLE),
             DT_LEFT,
         );
@@ -1871,6 +1867,10 @@ fn comic_origin(card: &Card, dpi: u32, now: Instant) -> (i32, i32) {
     )
 }
 
+fn comic_surface(lift: u8) -> u32 {
+    rgb(20 + lift, 21 + lift, 27 + lift)
+}
+
 fn comic_shapes(pixels: &mut [u32], width: i32, view: &View, now: Instant) {
     let m = view.metrics;
     let dpi = view.dpi;
@@ -1955,7 +1955,7 @@ fn comic_shapes(pixels: &mut [u32], width: i32, view: &View, now: Instant) {
             ],
         );
         c.shape(
-            rgb(20 + lift, 21 + lift, 27 + lift),
+            comic_surface(lift),
             256,
             [
                 (s(22), s(5)),
@@ -1970,17 +1970,6 @@ fn comic_shapes(pixels: &mut [u32], width: i32, view: &View, now: Instant) {
             PAPER,
             160,
             [(s(23), s(3)), (s(96), s(3)), (s(85), s(4)), (s(22), s(4))],
-        );
-        c.slash(
-            if hot > 0.3 { YELLOW } else { RED },
-            rect(
-                s(17),
-                s(8) + (m.card_header_h - s(26)) / 3,
-                s(24),
-                m.card_header_h - s(17),
-            ),
-            sf(3.0),
-            1.0,
         );
         let status = match snap.status {
             ProviderStatus::Ok if snap.low_quota().is_some() => YELLOW,
@@ -2180,11 +2169,22 @@ unsafe fn draw_comic_text(dc: HDC, view: &View, now: Instant) {
         let (x, y) = comic_origin(card, dpi, now);
         let mut origin = POINT { x: 0, y: 0 };
         SetViewportOrgEx(dc, x, y, &mut origin);
+        let hot = card.hover.value(now);
+        let lift = (hot * 13.0).round() as u8;
+        marks::draw(
+            dc,
+            snap.id,
+            s(23),
+            (m.card_header_h + s(6)) / 2,
+            s(16),
+            if hot > 0.3 { YELLOW } else { PAPER },
+            comic_surface(lift),
+        );
         SelectObject(dc, heading);
         draw_text(
             dc,
             snap.display_name(lang),
-            rect(left, s(6), s(159), m.card_header_h - s(6)),
+            rect(s(45), s(6), s(159), m.card_header_h - s(6)),
             PAPER,
             DT_LEFT,
         );

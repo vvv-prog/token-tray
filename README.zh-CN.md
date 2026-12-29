@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>在 Windows 托盘和 Mac 菜单栏查看 AI 编程额度、重置时间和 CLI 更新。</strong><br>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.6"><img alt="Windows v0.2.6" src="https://img.shields.io/badge/Windows-v0.2.6-2563a0?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.7"><img alt="Windows v0.2.7" src="https://img.shields.io/badge/Windows-v0.2.7-2563a0?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.15"><img alt="macOS v0.4.15 Preview" src="docs/badges/macos-v0.4.15.svg"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="累计下载次数" src="docs/badges/downloads.svg"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
@@ -37,8 +37,8 @@
 
 | 平台与安装方式 | 当前版本 | 下载 |
 |---|---|---|
-| Windows x64 · 安装版（推荐一般用户） | [v0.2.6 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.6) | [下载安装包](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) |
-| Windows x64 · 便携版 | [v0.2.6 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.6) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) |
+| Windows x64 · 安装版（推荐一般用户） | [v0.2.7 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.7) | [下载安装包](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) |
+| Windows x64 · 便携版 | [v0.2.7 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.7) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) |
 | macOS · Apple Silicon | [v0.4.15 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.15) | [下载 ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.15/TokenTray-0.4.15-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.15/SHA256SUMS.txt) |
 
 **Windows** · 日常使用推荐安装版，可从开始菜单启动。想免安装运行，选便携版 EXE。**Mac** · 请下载 Apple Silicon 预览版 ZIP，按[首次打开指南](#在-mac-上安装和首次打开)完成安装。GitHub 的 **Latest** 指向 Windows 正式版。
@@ -122,7 +122,9 @@ Windows 版采用 Rust 和原生 Win32 开发，无需 WebView2 或 Electron。�
   <sub>同一个托盘图标，两个页面 · 模拟数据，150% 缩放</sub>
 </p>
 
-**v0.2.6 新增** · 右键托盘图标，选择「GitHub 项目主页」即可打开仓库。首次打开面板满 7 天且累计主动打开至少 20 次后，额度页底部可能显示一条 Star 邀请。点击 × 或 Star 链接后不再提示。若忽略，至少 60 天后最多再显示一次。计数仅保存在本机。
+**v0.2.7 新增** · 额度面板、已安装列表和工具库都能通过单色 Logo 识别服务和工具。图标随程序打包，适配三种主题，并保留状态配色。
+
+**GitHub 项目主页** · 右键托盘图标，选择「GitHub 项目主页」即可打开仓库。首次打开面板满 7 天且累计主动打开至少 20 次后，额度页底部可能显示一条 Star 邀请。点击 × 或 Star 链接后不再提示。若忽略，至少 60 天后最多再显示一次。计数仅保存在本机。
 
 ### 首次使用
 
@@ -325,7 +327,7 @@ TokenTray 使用 Rust 和原生 Win32、GDI、DWM 编写。Windows x64 版为单
 
 使用 Windows x64 稳定版 Rust 工具链，已验证 `x86_64-pc-windows-gnu`。如果同一路径下的程序正在运行，请先退出再构建。
 
-构建时可使用 Windows SDK 的 `rc.exe` 和 .NET Framework 的 `cvtres.exe`，或使用 `windres` 嵌入程序图标。
+Windows 构建使用 .NET Framework 的 `cvtres.exe` 嵌入程序图标，无需安装 Windows SDK。若没有 `cvtres.exe`，则使用 `windres`。
 
 ```powershell
 cargo fetch --locked --target x86_64-pc-windows-gnu

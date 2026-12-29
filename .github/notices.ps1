@@ -19,6 +19,7 @@ $notices = foreach ($package in $metadata.packages | Sort-Object -Culture en-US 
     Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path $dir $file)
 }
 if (!$notices) { throw 'No dependency notices found' }
+$notices += Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path $PSScriptRoot '../src/popup/marks/NOTICE.txt')
 $path = Join-Path $PSScriptRoot '../THIRD-PARTY-NOTICES.txt'
 $content = (($notices -join "`n") -replace "`r`n", "`n") -replace '(?m)[ \t]+$', ''
 $content = $content.TrimEnd() + "`n"
