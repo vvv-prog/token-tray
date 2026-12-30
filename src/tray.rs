@@ -31,6 +31,7 @@ pub fn app_icon(module: windows_sys::Win32::Foundation::HINSTANCE) -> HICON {
 pub const WM_TRAYICON: u32 = 0x8000 + 1;
 pub const WM_DATA_UPDATED: u32 = 0x8000 + 2;
 
+pub const INTERVAL_BASE: usize = 1060;
 pub const ID_MENU_REFRESH: usize = 1001;
 pub const ID_MENU_PROJECT: usize = 1012;
 pub const ID_MENU_AUTOSTART: usize = 1002;
@@ -204,6 +205,27 @@ impl TrayIcon {
             AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, version.as_ptr());
             AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
             AppendMenuW(menu, MF_STRING, ID_MENU_REFRESH, txt_refresh.as_ptr());
+            let intervals = CreatePopupMenu();
+            if !intervals.is_null() {
+                for (i, minutes) in crate::config::INTERVALS.iter().enumerate() {
+                    let unit = lang.pair("分钟", "min");
+                    AppendMenuW(
+                        intervals,
+                        chk(cfg.refresh_minutes == *minutes),
+                        INTERVAL_BASE + i,
+                        to_wide(&format!("{minutes} {unit}")).as_ptr(),
+                    );
+                }
+                if AppendMenuW(
+                    menu,
+                    MF_POPUP,
+                    intervals as usize,
+                    to_wide(lang.pair("自动刷新间隔", "Auto-refresh interval")).as_ptr(),
+                ) == 0
+                {
+                    DestroyMenu(intervals);
+                }
+            }
             let label = to_wide(match (cfg.lang, updating) {
                 (Lang::Zh, false) => "检查更新",
                 (_, false) => lang.t("Check for updates"),

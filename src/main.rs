@@ -41,8 +41,6 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{DestroyWindow, RegisterWindowMessageW};
 
-const POLL_INTERVAL_SECS: u64 = 300; // 5 minutes, same as Codenotch
-
 struct AppContext {
     state: Arc<Mutex<Vec<ProviderSnapshot>>>,
     config: Arc<Mutex<AppConfig>>,
@@ -62,19 +60,30 @@ thread_local! {
 #[derive(Default)]
 struct Signal {
     refresh: bool,
+    full_poll: bool,
+    idle: bool,
+    reschedule: bool,
     stop: bool,
 }
 
 impl Signal {
+    fn request(&mut self, force: bool) {
+        // A re-enabled provider can be absent from the active round.
+        if force || !self.full_poll {
+            self.refresh = true;
+        }
+    }
+
     fn should_wait(&mut self) -> bool {
-        !self.refresh && !self.stop
+        !self.refresh && !self.stop && !self.reschedule
     }
 }
 
 impl AppContext {
-    fn refresh(&self) {
+    fn refresh(&self, force: bool) {
         let (lock, cv) = &*self.wake;
-        lock.lock().unwrap_or_else(|e| e.into_inner()).refresh = true;
+        let mut signal = lock.lock().unwrap_or_else(|e| e.into_inner());
+        signal.request(force);
         cv.notify_one();
     }
 }
@@ -226,25 +235,64 @@ fn main() {
         let wake_bg = Arc::clone(&wake);
         let worker = std::thread::spawn(move || {
             let (lock, cv) = &*wake_bg;
-            loop {
-                {
-                    let mut signal = lock.lock().unwrap_or_else(|e| e.into_inner());
-                    if signal.stop {
-                        break;
-                    }
-                    signal.refresh = false;
+            let mut retry = 0;
+            let mut last_full = std::time::Instant::now();
+            let mut signal = lock.lock().unwrap_or_else(|e| e.into_inner());
+            while !signal.stop {
+                signal.idle = false;
+                signal.full_poll = retry == 0;
+                signal.refresh = false;
+                drop(signal);
+                poll_once(&state_bg, &config_bg, |prev, cfg| {
+                    providers::poll_all(prev, cfg, retry)
+                });
+                let finished = std::time::Instant::now();
+                if retry == 0 {
+                    last_full = finished;
                 }
-                poll_once(&state_bg, &config_bg, providers::poll_all);
-                let guard = lock.lock().unwrap_or_else(|e| e.into_inner());
-                if guard.stop {
+                let failed = state_bg
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .iter()
+                    .filter(|s| {
+                        matches!(
+                            s.status,
+                            model::ProviderStatus::Error | model::ProviderStatus::Stale
+                        )
+                    })
+                    .fold(0, |mask, s| mask | providers::provider_bit(s.id));
+                signal = lock.lock().unwrap_or_else(|e| e.into_inner());
+                signal.idle = true;
+                signal.full_poll = false;
+                if signal.stop {
                     break;
                 }
                 PostMessageW(hwnd_raw as HWND, WM_DATA_UPDATED, 0, 0);
-                let _result = cv.wait_timeout_while(
-                    guard,
-                    Duration::from_secs(POLL_INTERVAL_SECS),
-                    Signal::should_wait,
-                );
+                retry = 0;
+                while !signal.stop && !signal.refresh {
+                    signal.reschedule = false;
+                    let minutes = config_bg
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .refresh_minutes;
+                    let full = last_full + Duration::from_secs(60 * minutes);
+                    let deadline = if failed != 0 {
+                        full.min(finished + Duration::from_secs(300))
+                    } else {
+                        full
+                    };
+                    let now = std::time::Instant::now();
+                    if now >= deadline {
+                        if now < full {
+                            retry = failed;
+                        }
+                        break;
+                    }
+                    signal = cv
+                        .wait_timeout_while(signal, deadline - now, Signal::should_wait)
+                        .unwrap_or_else(|e| e.into_inner())
+                        .0;
+                }
             }
         });
 
@@ -323,6 +371,11 @@ unsafe extern "system" fn main_wnd_proc(
         windows_sys::Win32::UI::WindowsAndMessaging::WM_TIMER if wparam == update::TIMER => {
             let lang = ctx.config.lock().unwrap_or_else(|e| e.into_inner()).lang;
             ctx.updater.check(hwnd, lang, true);
+            // Long quota intervals must not defer opted-in daily maintenance.
+            // The initial timer message precedes the first quota result.
+            if ctx.wake.0.lock().unwrap_or_else(|e| e.into_inner()).idle {
+                cli_action(cli::Action::Tick);
+            }
             0
         }
         update::DONE => {
@@ -338,7 +391,23 @@ unsafe extern "system" fn main_wnd_proc(
                     let lang = ctx.config.lock().unwrap_or_else(|e| e.into_inner()).lang;
                     ctx.updater.check(hwnd, lang, false);
                 }
-                ID_MENU_REFRESH => ctx.refresh(),
+                ID_MENU_REFRESH => ctx.refresh(false),
+                id if (tray::INTERVAL_BASE..tray::INTERVAL_BASE + config::INTERVALS.len())
+                    .contains(&id) =>
+                {
+                    let cfg = {
+                        let mut cfg = ctx.config.lock().unwrap_or_else(|e| e.into_inner());
+                        cfg.refresh_minutes = config::INTERVALS[id - tray::INTERVAL_BASE];
+                        *cfg
+                    };
+                    cfg.save();
+                    ctx.wake
+                        .0
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .reschedule = true;
+                    ctx.wake.1.notify_one();
+                }
                 cli::OPEN => cli_action(cli::Action::Tools),
                 cli::CHECK => cli_action(cli::Action::Check),
                 cli::ALL => cli_action(cli::Action::All),
@@ -396,7 +465,7 @@ unsafe extern "system" fn main_wnd_proc(
                     PostMessageW(hwnd, WM_DATA_UPDATED, 0, 0);
                     // Wake poller if a provider was just re-enabled
                     if cfg_now.is_provider_enabled(meta.id) {
-                        ctx.refresh();
+                        ctx.refresh(true);
                     }
                 }
                 _ => {}
@@ -426,6 +495,7 @@ fn disabling_during_fetch_prevents_republication() {
         theme: Theme::Glass,
         quota_mode: QuotaMode::Remaining,
         disabled_mask: 0,
+        refresh_minutes: 5,
     });
     let state = Mutex::new(vec![]);
     let snap = ProviderSnapshot {
@@ -445,4 +515,25 @@ fn disabling_during_fetch_prevents_republication() {
     config.lock().unwrap().toggle_provider("claude");
     poll_once(&state, &config, |_, _| vec![snap]);
     assert_eq!(state.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn overlapping_manual_refresh_shares_a_full_round_only() {
+    let mut signal = Signal {
+        full_poll: true,
+        ..Signal::default()
+    };
+    signal.request(false);
+    assert!(!signal.refresh);
+    signal.request(true);
+    signal.request(false);
+    assert!(signal.refresh);
+    let mut retry = Signal::default();
+    retry.request(false);
+    assert!(retry.refresh);
+    let mut changed = Signal {
+        reschedule: true,
+        ..Signal::default()
+    };
+    assert!(!changed.should_wait());
 }

@@ -2,11 +2,9 @@ use crate::model::{now_ms, parse_rfc3339_ms, ProviderSnapshot, ProviderStatus, Q
 use crate::providers::{home_dir, local_appdata_dir};
 use crate::winhttp;
 use serde_json::Value;
-use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
-
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+use std::process::Command;
+use std::time::Duration;
 
 fn find_agy_exe() -> Option<PathBuf> {
     if let Some(local) = local_appdata_dir() {
@@ -68,7 +66,7 @@ pub fn fetch(prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
         };
     }
 
-    // 2. Fallback: official `agy.exe --sandbox --print-timeout 30s --print /usage`
+    // 2. Ask the CLI for usage. Older versions use `agy.exe --sandbox --print-timeout 30s --print /usage`
     if let Some(exe) = find_agy_exe() {
         match fetch_via_cli(&exe) {
             Ok(lines) if !lines.is_empty() => {
@@ -117,6 +115,7 @@ pub fn fetch(prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
 }
 
 fn fetch_via_hub() -> Option<Vec<QuotaLine>> {
+    let mut tried = std::collections::HashSet::new();
     let mut hub_files: Vec<(std::time::SystemTime, PathBuf)> = Vec::new();
     for root in state_roots() {
         let daemon = root.join("daemon");
@@ -147,6 +146,13 @@ fn fetch_via_hub() -> Option<Vec<QuotaLine>> {
         let Some(csrf) = v.get("csrfToken").and_then(|x| x.as_str()) else {
             continue;
         };
+        if !(1..=65535).contains(&port)
+            || csrf.is_empty()
+            || csrf.contains(['\r', '\n', '\0'])
+            || !tried.insert((port, csrf.to_owned()))
+        {
+            continue;
+        }
         let url = format!(
             "https://127.0.0.1:{port}/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary"
         );
@@ -290,13 +296,9 @@ fn parse_bridge_json(body: &str) -> Option<Vec<QuotaLine>> {
     }
 }
 
-fn fetch_via_cli(exe: &PathBuf) -> Result<Vec<QuotaLine>, String> {
-    let work_dir = std::env::temp_dir().join("token-tray-agy");
-    let _ = std::fs::create_dir_all(&work_dir);
-
-    let out = Command::new(exe)
-        .args(["--sandbox", "--print-timeout", "30s", "--print", "/usage"])
-        .current_dir(&work_dir)
+fn usage_command(exe: &std::path::Path) -> Command {
+    let mut cmd = Command::new(exe);
+    cmd.current_dir(std::env::temp_dir().join("token-tray-agy"))
         .env("AGY_CLI_DISABLE_AUTO_UPDATE", "true")
         // The usage fallback does not need other providers' credentials.
         .env_remove("GH_TOKEN")
@@ -304,24 +306,77 @@ fn fetch_via_cli(exe: &PathBuf) -> Result<Vec<QuotaLine>, String> {
         .env_remove("GLM_API_KEY")
         .env_remove("ANTHROPIC_API_KEY")
         .env_remove("ANTHROPIC_AUTH_TOKEN")
-        .env_remove("OPENAI_API_KEY")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .map_err(|e| format!("启动 agy 失败: {e}"))?;
+        .env_remove("OPENAI_API_KEY");
+    cmd
+}
 
-    if !out.status.success() {
-        return Err(format!("agy: {}", out.status));
-    }
-    let bytes = if out.stdout.iter().all(u8::is_ascii_whitespace) {
-        out.stderr
-    } else {
-        out.stdout
+fn advertises_usage(help: &str) -> bool {
+    help.lines()
+        .any(|line| line.split_whitespace().next() == Some("usage"))
+}
+
+// A positional argument may be a prompt on older versions. Check the
+// advertised subcommands once per executable revision before using it.
+fn supports_usage(exe: &std::path::Path) -> bool {
+    use std::sync::Mutex;
+    type Revision = (PathBuf, u64, std::time::SystemTime);
+    static CACHE: Mutex<Option<(Revision, bool)>> = Mutex::new(None);
+    let Ok(meta) = exe.metadata() else {
+        return false;
     };
-    let text = String::from_utf8(bytes).map_err(|_| "agy: invalid UTF-8")?;
-    let clean = strip_ansi(&text);
+    let Ok(modified) = meta.modified() else {
+        return false;
+    };
+    let key = (exe.to_owned(), meta.len(), modified);
+    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((old, value)) = &*cache {
+        if old == &key {
+            return *value;
+        }
+    }
+    let mut cmd = usage_command(exe);
+    cmd.arg("--help");
+    let Some(out) = crate::cli::run_with_timeout(cmd, Duration::from_secs(5)) else {
+        return false;
+    };
+    let yes = advertises_usage(&out.stdout) || advertises_usage(&out.stderr);
+    *cache = Some((key, yes));
+    yes
+}
+
+fn fetch_via_cli(exe: &std::path::Path) -> Result<Vec<QuotaLine>, String> {
+    std::fs::create_dir_all(std::env::temp_dir().join("token-tray-agy"))
+        .map_err(|e| format!("启动 agy 失败: {e}"))?;
+    if supports_usage(exe) {
+        let mut cmd = usage_command(exe);
+        cmd.arg("usage");
+        // A failed account or network request would just be repeated by
+        // /usage. Retry on schedule. Only fall back for incompatible output.
+        let out =
+            crate::cli::run_with_timeout(cmd, Duration::from_secs(30)).ok_or("启动 agy 失败")?;
+        if out.code != 0 {
+            return Err(format!("agy: {}", out.code));
+        }
+        if let Ok(lines) = usage_lines(&out.stdout, &out.stderr) {
+            return Ok(lines);
+        }
+    }
+    let mut cmd = usage_command(exe);
+    cmd.args(["--sandbox", "--print-timeout", "30s", "--print", "/usage"]);
+    let out = crate::cli::run_with_timeout(cmd, Duration::from_secs(35)).ok_or("启动 agy 失败")?;
+    if out.code != 0 {
+        return Err(format!("agy: {}", out.code));
+    }
+    usage_lines(&out.stdout, &out.stderr)
+}
+
+fn usage_lines(stdout: &str, stderr: &str) -> Result<Vec<QuotaLine>, String> {
+    let text = if stdout.trim().is_empty() {
+        stderr
+    } else {
+        stdout
+    };
+    let clean = strip_ansi(text);
     let lines = parse_cli_output(&clean);
     if lines.is_empty() {
         Err("解析 agy 输出失败".into())
@@ -422,4 +477,22 @@ fn cli_ansi_and_invalid_values() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].label, "第三方模型 · 周");
     assert!(rows[0].resets_at_ms.is_some());
+}
+
+#[test]
+fn official_usage_preserves_hub_windows_and_resets() {
+    assert!(advertises_usage(
+        "Available subcommands:\n  usage    Show account quota usage"
+    ));
+    assert!(!advertises_usage("Usage of agy.exe:\n --usage Show usage"));
+    let cli=usage_lines("", "Gemini 5h limit 70% (2030-01-01T00:00:00Z)\nGemini weekly limit 0%\nThird-party weekly limit 25%").unwrap();
+    let hub=parse_bridge_json(r#"{"response":{"groups":[
+ {"displayName":"Gemini","buckets":[{"bucketId":"5h","remainingFraction":0.7,"resetTime":"2030-01-01T00:00:00Z"},{"bucketId":"weekly","remainingFraction":0}]},
+ {"displayName":"Third-party","buckets":[{"bucketId":"weekly","remainingFraction":0.25}]}]}}"#).unwrap();
+    assert_eq!(cli.len(), 2);
+    assert_eq!(cli[0].secondary_remaining_pct, Some(0.));
+    assert_eq!(cli[0].resets_at_ms, Some(1893456000000));
+    assert_eq!(format!("{cli:?}"), format!("{hub:?}"));
+    assert!(usage_lines("Usage: 3 requests remaining", "").is_err());
+    assert!(usage_lines("Authentication error", "").is_err());
 }

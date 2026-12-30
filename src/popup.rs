@@ -2265,6 +2265,7 @@ mod tests {
         follow_system: false,
         quota_mode: QuotaMode::Remaining,
         disabled_mask: 0,
+        refresh_minutes: 5,
     };
 
     fn sample(pct: f64) -> Vec<ProviderSnapshot> {
@@ -2500,6 +2501,7 @@ mod tests {
                         quota_mode: QuotaMode::Remaining,
                         follow_system: false,
                         disabled_mask: 0,
+                        refresh_minutes: 5,
                     });
                     view.update(
                         dense.clone(),
@@ -2545,6 +2547,7 @@ mod tests {
                     quota_mode: QuotaMode::Remaining,
                     follow_system: false,
                     disabled_mask: 0,
+                    refresh_minutes: 5,
                 };
                 popup.apply_config();
                 let cell = lookup(popup.hwnd).unwrap();

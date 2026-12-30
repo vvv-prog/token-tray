@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>在 Windows 托盘和 Mac 菜单栏查看 AI 编程额度、重置时间和 CLI 更新。</strong><br>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.7"><img alt="Windows v0.2.7" src="https://img.shields.io/badge/Windows-v0.2.7-2563a0?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.8"><img alt="Windows v0.2.8" src="https://img.shields.io/badge/Windows-v0.2.8-2563a0?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.15"><img alt="macOS v0.4.15 Preview" src="docs/badges/macos-v0.4.15.svg"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="累计下载次数" src="docs/badges/downloads.svg"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
@@ -37,8 +37,8 @@
 
 | 平台与安装方式 | 当前版本 | 下载 |
 |---|---|---|
-| Windows x64 · 安装版（推荐一般用户） | [v0.2.7 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.7) | [下载安装包](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) |
-| Windows x64 · 便携版 | [v0.2.7 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.7) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) |
+| Windows x64 · 安装版（推荐一般用户） | [v0.2.8 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.8) | [下载安装包](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) |
+| Windows x64 · 便携版 | [v0.2.8 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.8) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) |
 | macOS · Apple Silicon | [v0.4.15 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.15) | [下载 ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.15/TokenTray-0.4.15-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.15/SHA256SUMS.txt) |
 
 **Windows** · 日常使用推荐安装版，可从开始菜单启动。想免安装运行，选便携版 EXE。**Mac** · 请下载 Apple Silicon 预览版 ZIP，按[首次打开指南](#在-mac-上安装和首次打开)完成安装。GitHub 的 **Latest** 指向 Windows 正式版。
@@ -122,7 +122,7 @@ Windows 版采用 Rust 和原生 Win32 开发，无需 WebView2 或 Electron。�
   <sub>同一个托盘图标，两个页面 · 模拟数据，150% 缩放</sub>
 </p>
 
-**v0.2.7 新增** · 额度面板、已安装列表和工具库都能通过单色 Logo 识别服务和工具。图标随程序打包，适配三种主题，并保留状态配色。
+**v0.2.8 新增** · 可从托盘菜单选择自动刷新间隔。整轮刷新期间连续点击会合并请求。Antigravity 支持时优先使用官方 [agy usage 命令](https://antigravity.google/docs/cli/commands/usage/)。
 
 **GitHub 项目主页** · 右键托盘图标，选择「GitHub 项目主页」即可打开仓库。首次打开面板满 7 天且累计主动打开至少 20 次后，额度页底部可能显示一条 Star 邀请。点击 × 或 Star 链接后不再提示。若忽略，至少 60 天后最多再显示一次。计数仅保存在本机。
 
@@ -144,14 +144,14 @@ Windows 版采用 Rust 和原生 Win32 开发，无需 WebView2 或 Electron。�
 2. 双击运行，在任务栏通知区域找到 TokenTray。若没看到，请展开隐藏的图标。
 3. 左键查看额度详情，右键打开 `模型供应商`，勾选要监控的工具。
 
-**默认启用全部供应商**。程序启动后会检测本机工具和凭据，并行查询已检测到的供应商。每轮查询结束后等待 5 分钟再刷新。需要登录时，请在相应的 CLI 或 IDE 中操作。如需在首次查询前禁用部分供应商，请先阅读[隐私与设置](#隐私与设置)。
+**默认启用全部供应商**。程序启动后会检测本机工具和凭据，每次最多并行查询 3 家供应商。右键打开`自动刷新间隔`，可选每轮结束后等待 1、3、5（默认）、10 或 15 分钟。选择较长间隔时，查询失败或使用缓存的供应商会在 5 分钟后单独重试。缓存数据不会触发低额度提醒。需要登录时，请在相应的 CLI 或 IDE 中操作。如需在首次查询前禁用部分供应商，请先阅读[隐私与设置](#隐私与设置)。
 
 <details>
 <summary>托盘操作、主题与语言</summary>
 
 - 悬停查看简要汇总。受 Windows 提示长度限制，部分供应商可能显示不全。
 - 左键打开或收起详情卡片，点击卡片外部或按 `Esc` 也可收起。
-- 右键菜单包括 `立即刷新`、`检查更新`、`模型供应商`、`剩余额度`、`已用额度`、`CLI 管理`、`风格: 极简玻璃`、`风格: 浅色玻璃`、`风格: Phantom 漫画风`、`语言`、`开机自启` 和 `退出`。供应商选项呈灰色表示程序未检测到该工具或凭据。
+- 右键菜单包括 `立即刷新`、`自动刷新间隔`、`检查更新`、`模型供应商`、`剩余额度`、`已用额度`、`CLI 管理`、`风格: 极简玻璃`、`风格: 浅色玻璃`、`风格: Phantom 漫画风`、`语言`、`开机自启` 和 `退出`。供应商选项呈灰色表示程序未检测到该工具或凭据。
 
 极简玻璃采用深蓝底色，浅色玻璃采用冷白底色。薄荷绿进度条显示正常额度，悬停时卡片底色随之变化。Phantom 漫画风以 Rust 绘制红、黑、白三色斜切图形，采用亚像素抗锯齿。程序根据供应商数量和额度行数自动切换舒展、紧凑和高密度三档布局。
 
@@ -259,7 +259,7 @@ Windows 安装版和便携版支持简体中文、繁体中文、英语、日语
 | **Grok (xAI)** | `~\.grok\auth.json` |
 | **WorkBuddy** | `~\.workbuddy\workbuddy.db` |
 
-- **Antigravity** 优先使用本地 CSRF 令牌访问 `127.0.0.1` 上的语言服务。仅此回环请求跳过代理和证书检查。必要时会依次在 `%LOCALAPPDATA%\agy\bin`、`~\.gemini\bin` 和 `PATH` 中的绝对路径查找并运行 `agy.exe --sandbox --print-timeout 30s --print /usage`。请确保 CLI 来源可信。
+- **Antigravity** 优先使用本地 CSRF 令牌访问 `127.0.0.1` 上的语言服务。仅此回环请求跳过代理和证书检查。本地桥接不可用时，程序会依次在 `%LOCALAPPDATA%\agy\bin`、`~\.gemini\bin` 和 `PATH` 中的绝对路径查找 agy。每次启动后对同一版本的可执行文件用 `agy --help` 检查一次，支持时运行 `agy usage`，认证由 CLI 处理。旧版或输出格式不兼容时回退到 `agy.exe --sandbox --print-timeout 30s --print /usage`。请确保 CLI 来源可信。
 - **Codex** 可通过数据库定位最近最多 8 个未归档会话的日志，依次读取各文件末尾最多 256 KiB，找到额度数据后停止。
 - **Copilot** 还会检查 `%LOCALAPPDATA%\github-copilot` 和 `~\.config\github-copilot` 下的 `hosts.json` 和 `apps.json`。程序直接读文件，不调用 `gh`。
 - **GLM** 按表中顺序查找凭据。`GLM_API_KEY` 默认使用 Z.ai。使用 `glm.json` 时填写 `api_key`，可选填 `base_url`（默认 `https://api.z.ai`，智谱国内平台请填 `https://open.bigmodel.cn`）。仅接受 `z.ai`、`bigmodel.cn` 或其子域名的 HTTPS 地址，最终只访问对应的固定接口。使用 Claude 配置时，`env` 下需有匹配的 `ANTHROPIC_BASE_URL`，以及 `ANTHROPIC_AUTH_TOKEN` 或 `ANTHROPIC_API_KEY`。
@@ -270,7 +270,7 @@ Windows 安装版和便携版支持简体中文、繁体中文、英语、日语
 
 TokenTray 只读取本机凭据，不修改凭据文件。在线查询通过 WinHTTP 向相应供应商发送认证信息，必要时包含账号标识。额度查询不会跟随 HTTP 重定向。WorkBuddy 仅读取本地数据。部分服务使用内部接口，可能随时变化。外部 Antigravity CLI 自行管理网络和文件访问。
 
-主题、语言、额度显示方式和已禁用的供应商保存在 `%APPDATA%\token-tray\config.json`。开机自启由注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 单独控制。如需在首次查询前禁用部分供应商，可预先创建配置文件，例如写入 `{"disabled_providers":["copilot","glm"]}`。关闭供应商会停止后续轮询，已发出的请求仍可能完成。请勿在 Issue 或提交中附带凭据文件和会话日志。
+主题、语言、自动刷新间隔（`refresh_minutes`）、额度显示方式和已禁用的供应商保存在 `%APPDATA%\token-tray\config.json`。开机自启由注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 单独控制。如需在首次查询前禁用部分供应商，可预先创建配置文件，例如写入 `{"disabled_providers":["copilot","glm"]}`。关闭供应商会停止后续轮询，已发出的请求仍可能完成。请勿在 Issue 或提交中附带凭据文件和会话日志。
 
 如发现安全问题，请按[安全政策](SECURITY.md#安全漏洞报告)私下报告，避免在公开 Issue 中披露敏感信息。
 

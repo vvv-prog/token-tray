@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Track AI coding quotas, reset times and CLI updates in the Windows system tray or Mac menu bar.</strong><br>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.7"><img alt="Windows v0.2.7" src="https://img.shields.io/badge/Windows-v0.2.7-2563a0?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.8"><img alt="Windows v0.2.8" src="https://img.shields.io/badge/Windows-v0.2.8-2563a0?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.15"><img alt="macOS v0.4.15 Preview" src="docs/badges/macos-v0.4.15.svg"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="Total downloads" src="docs/badges/downloads.svg"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
@@ -37,8 +37,8 @@
 
 | Edition | Version | Download |
 |---|---|---|
-| Windows x64 · Installer (recommended for most users) | [v0.2.7 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.7) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) |
-| Windows x64 · Portable | [v0.2.7 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.7) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) |
+| Windows x64 · Installer (recommended for most users) | [v0.2.8 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.8) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) |
+| Windows x64 · Portable | [v0.2.8 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.8) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) |
 | macOS · Apple Silicon | [v0.4.15 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.15) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.15/TokenTray-0.4.15-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.15/SHA256SUMS.txt) |
 
 **Windows** · Choose the installer for a Start menu shortcut or the portable EXE to run without setup. **Mac** · Download the Apple Silicon ZIP and follow the [first-launch instructions](#install-and-open-on-macos). GitHub’s **Latest** points to the Windows stable release.
@@ -122,7 +122,7 @@ The native Rust and Win32 app runs without WebView2 or Electron. Choose the inst
   <sub>Two tabs in one tray app · Sample data at 150% scaling</sub>
 </p>
 
-**New in v0.2.7** · Monochrome logos identify providers and CLI tools in all three themes. The icons are bundled with the app and retain status colors.
+**New in v0.2.8** · Choose a refresh interval from the tray menu. Repeated clicks during a full refresh share the same round. Antigravity uses the dedicated [agy usage command](https://antigravity.google/docs/cli/commands/usage/) when available.
 
 **GitHub project** · Right-click the tray icon and choose **GitHub project** to open the repository. After 7 days and 20 manual panel opens, the quota tab may show a small Star invitation. Dismiss it with × or follow the Star link to hide it permanently. If ignored, it can appear once more after 60 days. These counters stay on your PC.
 
@@ -144,14 +144,14 @@ Both editions share your settings. Only one copy runs at a time. Before switchin
 2. Double-click the file. Look for TokenTray in the system tray, including the hidden icons menu.
 3. Click the icon for details. Right-click and choose `Providers` to select which tools to monitor.
 
-**All providers are enabled by default.** TokenTray checks for local tools and credentials on startup and polls detected providers in parallel. It waits five minutes after each round. Sign in through the relevant CLI or IDE if needed. To disable providers before the first query, see [Privacy and settings](#privacy-and-settings).
+**All providers are enabled by default.** TokenTray checks for local tools and credentials on startup and polls up to three detected providers at a time. Under `Auto-refresh interval`, choose 1, 3, 5 (default), 10 or 15 minutes after each full round. With longer intervals, failed or cached readings are retried after five minutes. Cached readings do not trigger low-quota alerts. Sign in through the relevant CLI or IDE if needed. To disable providers before the first query, see [Privacy and settings](#privacy-and-settings).
 
 <details>
 <summary>Tray controls, themes and language</summary>
 
 - Hover over the icon for a short summary. Windows limits its length, so some providers may be omitted.
 - Left-click to toggle the details panel. Click outside it or press `Esc` to dismiss it.
-- Right-click for `Refresh`, `Check for updates`, `Providers`, `Remaining`, `Used`, `CLI manager`, `Theme: Glass`, `Theme: Light Glass`, `Theme: Phantom Comic`, `Language`, `Launch at startup` and `Quit`. A grayed-out provider means TokenTray could not detect it.
+- Right-click for `Refresh`, `Auto-refresh interval`, `Check for updates`, `Providers`, `Remaining`, `Used`, `CLI manager`, `Theme: Glass`, `Theme: Light Glass`, `Theme: Phantom Comic`, `Language`, `Launch at startup` and `Quit`. A grayed-out provider means TokenTray could not detect it.
 
 Glass uses deep navy surfaces and Light Glass uses cool whites. Both use mint progress bars for healthy quotas and highlight the card under the pointer. Phantom Comic uses slanted red, black and white shapes drawn in Rust with subpixel antialiasing. The layout switches between Normal, Compact and Dense based on both provider and row counts.
 
@@ -259,7 +259,7 @@ Available counters depend on your plan and the response. Cached or local data ma
 | **Grok (xAI)** | `~\.grok\auth.json` |
 | **WorkBuddy** | `~\.workbuddy\workbuddy.db` |
 
-- **Antigravity** first contacts the language server on `127.0.0.1` with a local CSRF token. Only this loopback request bypasses proxy and certificate checks. If needed, it runs `agy.exe --sandbox --print-timeout 30s --print /usage`, searching `%LOCALAPPDATA%\agy\bin`, `~\.gemini\bin`, then absolute directories on `PATH`. Use a trusted CLI.
+- **Antigravity** first contacts the language server on `127.0.0.1` with a local CSRF token. Only this loopback request bypasses proxy and certificate checks. If the bridge is unavailable, TokenTray checks `agy --help` once per detected binary revision per session. It runs `agy usage` when advertised, falling back to `agy.exe --sandbox --print-timeout 30s --print /usage` for older versions or incompatible output. The CLI handles authentication. TokenTray looks for it in `%LOCALAPPDATA%\agy\bin`, `~\.gemini\bin`, then absolute directories on `PATH`. Use a trusted CLI.
 - **Codex** can use the database to locate up to eight recent unarchived session logs and read the last 256 KiB of each until it finds quota data.
 - **Copilot** also checks `hosts.json` and `apps.json` under `%LOCALAPPDATA%\github-copilot` and `~\.config\github-copilot`. It reads files directly and does not invoke `gh`.
 - **GLM** uses the sources above in order. `GLM_API_KEY` selects Z.ai. In `glm.json`, set `api_key` and optionally `base_url` (default `https://api.z.ai`, use `https://open.bigmodel.cn` for BigModel). Only HTTPS URLs under `z.ai` or `bigmodel.cn` select a fixed endpoint. Claude settings require a matching `env.ANTHROPIC_BASE_URL` and either `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_API_KEY` in `env`.
@@ -270,7 +270,7 @@ Available counters depend on your plan and the response. Cached or local data ma
 
 TokenTray reads credentials without editing them. Online checks send authentication data, including account identifiers where required, to provider services via WinHTTP. Quota requests never follow redirects. WorkBuddy is local only. Some interfaces are internal and may change. The external Antigravity CLI manages its own network and file access.
 
-Theme, language, quota display mode and disabled providers are saved in `%APPDATA%\token-tray\config.json`. Startup is controlled separately by `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. To opt out before first launch, create the settings file with e.g. `{"disabled_providers":["copilot","glm"]}`. Disabling a provider stops future polls but does not cancel requests already in progress. Keep credential files and session logs out of issues and commits.
+Theme, language, refresh interval (`refresh_minutes`), quota display mode and disabled providers are saved in `%APPDATA%\token-tray\config.json`. Startup is controlled separately by `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. To opt out before first launch, create the settings file with e.g. `{"disabled_providers":["copilot","glm"]}`. Disabling a provider stops future polls but does not cancel requests already in progress. Keep credential files and session logs out of issues and commits.
 
 Please follow the [security policy](SECURITY.md#reporting-a-vulnerability) to report vulnerabilities privately.
 

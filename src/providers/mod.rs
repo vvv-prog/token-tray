@@ -16,53 +16,62 @@ pub struct ProviderMeta {
     pub name_zh: &'static str,
     pub name_en: &'static str,
     pub bit: u32,
+    fetch: fn(Option<ProviderSnapshot>) -> ProviderSnapshot,
 }
 
 pub const ALL_PROVIDERS: &[ProviderMeta] = &[
     ProviderMeta {
         id: "antigravity",
+        fetch: antigravity::fetch,
         name_zh: "Antigravity",
         name_en: "Antigravity",
         bit: 1 << 0,
     },
     ProviderMeta {
         id: "claude",
+        fetch: claude::fetch,
         name_zh: "Claude Code",
         name_en: "Claude Code",
         bit: 1 << 1,
     },
     ProviderMeta {
         id: "codex",
+        fetch: codex::fetch,
         name_zh: "Codex (OpenAI)",
         name_en: "Codex (OpenAI)",
         bit: 1 << 2,
     },
     ProviderMeta {
         id: "cursor",
+        fetch: cursor::fetch,
         name_zh: "Cursor",
         name_en: "Cursor",
         bit: 1 << 3,
     },
     ProviderMeta {
         id: "copilot",
+        fetch: copilot::fetch,
         name_zh: "GitHub Copilot",
         name_en: "GitHub Copilot",
         bit: 1 << 4,
     },
     ProviderMeta {
         id: "glm",
+        fetch: glm::fetch,
         name_zh: "GLM / 智谱",
         name_en: "GLM (Z.ai)",
         bit: 1 << 5,
     },
     ProviderMeta {
         id: "grok",
+        fetch: grok::fetch,
         name_zh: "Grok (xAI)",
         name_en: "Grok (xAI)",
         bit: 1 << 6,
     },
     ProviderMeta {
         id: "workbuddy",
+        fetch: workbuddy::fetch,
         name_zh: "WorkBuddy",
         name_en: "WorkBuddy",
         bit: 1 << 7,
@@ -109,51 +118,70 @@ pub fn local_appdata_dir() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-/// Poll all installed & enabled providers in parallel.
-pub fn poll_all(prev: &[ProviderSnapshot], cfg: AppConfig) -> Vec<ProviderSnapshot> {
-    let prev_map = |id: &str| prev.iter().find(|s| s.id == id).cloned();
-    let enabled = |id: &str| cfg.is_provider_enabled(id) && is_installed(id);
-
-    let handles = [
-        enabled("antigravity").then(|| {
-            let p = prev_map("antigravity");
-            std::thread::spawn(move || antigravity::fetch(p))
-        }),
-        enabled("claude").then(|| {
-            let p = prev_map("claude");
-            std::thread::spawn(move || claude::fetch(p))
-        }),
-        enabled("codex").then(|| {
-            let p = prev_map("codex");
-            std::thread::spawn(move || codex::fetch(p))
-        }),
-        enabled("cursor").then(|| {
-            let p = prev_map("cursor");
-            std::thread::spawn(move || cursor::fetch(p))
-        }),
-        enabled("copilot").then(|| {
-            let p = prev_map("copilot");
-            std::thread::spawn(move || copilot::fetch(p))
-        }),
-        enabled("glm").then(|| {
-            let p = prev_map("glm");
-            std::thread::spawn(move || glm::fetch(p))
-        }),
-        enabled("grok").then(|| {
-            let p = prev_map("grok");
-            std::thread::spawn(move || grok::fetch(p))
-        }),
-        enabled("workbuddy").then(|| {
-            let p = prev_map("workbuddy");
-            std::thread::spawn(move || workbuddy::fetch(p))
-        }),
-    ];
-
+// Keep the external CLI in the first wave. Workers take the next available
+// provider as they finish, without waiting for the slowest member of a batch.
+pub fn poll_all(prev: &[ProviderSnapshot], cfg: AppConfig, retry: u32) -> Vec<ProviderSnapshot> {
     let mut out = Vec::new();
-    for h in handles.into_iter().flatten() {
-        if let Ok(snap) = h.join() {
-            out.push(snap);
+    let mut jobs = Vec::new();
+    for meta in ALL_PROVIDERS {
+        if !cfg.is_provider_enabled(meta.id) {
+            continue;
+        }
+        let previous = prev.iter().find(|s| s.id == meta.id);
+        if retry != 0 && retry & meta.bit == 0 {
+            out.extend(previous.cloned());
+        } else if is_installed(meta.id) {
+            jobs.push((meta.fetch, previous.cloned()));
         }
     }
+    let count = jobs.len().min(3);
+    let queue = std::sync::Mutex::new(jobs.into_iter());
+    std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..count)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut rows = Vec::new();
+                    loop {
+                        let job = queue.lock().unwrap().next();
+                        let Some((fetch, previous)) = job else { break };
+                        rows.push(fetch(previous));
+                    }
+                    rows
+                })
+            })
+            .collect();
+        for worker in workers {
+            if let Ok(rows) = worker.join() {
+                out.extend(rows);
+            }
+        }
+    });
+    out.sort_by_key(|s| provider_bit(s.id));
     out
+}
+
+#[test]
+fn retry_preserves_other_results_without_refreshing_timestamps() {
+    let mut cfg = AppConfig::load_from(None);
+    cfg.disabled_mask = provider_bit("antigravity") | provider_bit("cursor");
+    let prev: Vec<_> = ALL_PROVIDERS
+        .iter()
+        .rev()
+        .map(|m| ProviderSnapshot {
+            id: m.id,
+            name: m.name_en,
+            status: crate::model::ProviderStatus::Ok,
+            lines: vec![],
+            note: String::new(),
+            fetched_at_ms: 123,
+        })
+        .collect();
+    let next = poll_all(&prev, cfg, provider_bit("antigravity"));
+    assert_eq!(next.len(), 6);
+    assert!(next
+        .iter()
+        .all(|s| s.fetched_at_ms == 123 && cfg.is_provider_enabled(s.id)));
+    assert!(next
+        .windows(2)
+        .all(|w| provider_bit(w[0].id) < provider_bit(w[1].id)));
 }

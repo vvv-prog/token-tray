@@ -49,6 +49,10 @@ pub fn run_hidden_command_timeout(
     }
     let mut cmd = Command::new(&path);
     cmd.args(args);
+    run_with_timeout(cmd, timeout)
+}
+
+pub(crate) fn run_with_timeout(mut cmd: Command, timeout: Duration) -> Option<CmdOutput> {
     cmd.creation_flags(CREATE_NO_WINDOW)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

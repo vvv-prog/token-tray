@@ -1,6 +1,7 @@
 //! AI CLI Manager integration. Nothing here runs during quota polling unless
 //! the user has explicitly opted into daily updates.
 mod discovery;
+pub(crate) use discovery::run_with_timeout;
 mod models;
 mod registry;
 
