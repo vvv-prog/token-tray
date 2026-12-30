@@ -32,6 +32,7 @@ pub const WM_TRAYICON: u32 = 0x8000 + 1;
 pub const WM_DATA_UPDATED: u32 = 0x8000 + 2;
 
 pub const INTERVAL_BASE: usize = 1060;
+pub const ACCOUNTS: usize = 1013;
 pub const ID_MENU_REFRESH: usize = 1001;
 pub const ID_MENU_PROJECT: usize = 1012;
 pub const ID_MENU_AUTOSTART: usize = 1002;
@@ -72,6 +73,9 @@ impl TrayIcon {
         tray
     }
 
+    pub fn forget(&self, id: &str) {
+        self.alerts.borrow_mut().forget(id);
+    }
     pub fn warn_if_needed(&self, snaps: &[ProviderSnapshot], cfg: AppConfig) {
         let notice = self
             .alerts
@@ -175,7 +179,8 @@ impl TrayIcon {
             if !sub_providers.is_null() {
                 for (idx, p) in ALL_PROVIDERS.iter().enumerate() {
                     let enabled = cfg.is_provider_enabled(p.id);
-                    let installed = enabled && is_installed(p.id);
+                    let installed =
+                        enabled && (crate::accounts::IDS.contains(&p.id) || is_installed(p.id));
                     let base_name = match cfg.lang {
                         Lang::Zh => p.name_zh,
                         _ => p.name_en,
@@ -204,6 +209,12 @@ impl TrayIcon {
             AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, version.as_ptr());
             AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
             AppendMenuW(menu, MF_STRING, ID_MENU_REFRESH, txt_refresh.as_ptr());
+            AppendMenuW(
+                menu,
+                MF_STRING,
+                ACCOUNTS,
+                to_wide(crate::accounts::title(lang)).as_ptr(),
+            );
             let intervals = CreatePopupMenu();
             if !intervals.is_null() {
                 for (i, minutes) in crate::config::INTERVALS.iter().enumerate() {

@@ -1,6 +1,6 @@
 [package]
 name = "token-tray"
-version = "0.2.9"
+version = "0.2.10"
 edition = "2021"
 description = "Native Windows tray app for AI coding quotas and CLI updates"
 license-file = "LICENSE"
@@ -23,6 +23,7 @@ windows-sys = { version = "0.59", features = [
     "Win32_System_LibraryLoader",
     "Win32_System_Registry",
     "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
     "Win32_UI_Accessibility",
     "Win32_UI_WindowsAndMessaging",

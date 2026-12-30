@@ -6,6 +6,7 @@ mod models;
 mod registry;
 
 use crate::{config::Lang, providers::appdata_dir, tray::to_wide};
+pub(crate) use discovery::run_bounded;
 use discovery::{
     find_binary_in_path, locate_tool_binary, run_hidden_command_timeout, scan_and_check_all,
 };

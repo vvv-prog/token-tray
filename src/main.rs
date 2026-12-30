@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 
+mod accounts;
 mod cli;
 mod config;
 mod dpi;
@@ -93,12 +94,16 @@ fn poll_once(
     config: &Mutex<AppConfig>,
     fetch: impl FnOnce(&[ProviderSnapshot], AppConfig) -> Vec<ProviderSnapshot>,
 ) {
+    let generation = accounts::generation();
     let prev = state.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let cfg = *config.lock().unwrap_or_else(|e| e.into_inner());
     let mut next = fetch(&prev, cfg);
     // Serialize publication with provider changes (config before state).
     let current = config.lock().unwrap_or_else(|e| e.into_inner());
-    next.retain(|s| current.is_provider_enabled(s.id));
+    next.retain(|s| {
+        current.is_provider_enabled(s.id)
+            && (generation == accounts::generation() || !accounts::IDS.contains(&s.id))
+    });
     *state.lock().unwrap_or_else(|e| e.into_inner()) = next;
 }
 
@@ -392,6 +397,10 @@ unsafe extern "system" fn main_wnd_proc(
                 crate::tray::ID_MENU_UPDATE => {
                     let lang = ctx.config.lock().unwrap_or_else(|e| e.into_inner()).lang;
                     ctx.updater.check(hwnd, lang, false);
+                }
+                tray::ACCOUNTS => {
+                    let lang = ctx.config.lock().unwrap_or_else(|e| e.into_inner()).lang;
+                    accounts::show(hwnd, lang);
                 }
                 ID_MENU_REFRESH => ctx.refresh(false),
                 id if (tray::INTERVAL_BASE..tray::INTERVAL_BASE + config::INTERVALS.len())

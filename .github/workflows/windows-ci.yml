@@ -26,6 +26,8 @@ jobs:
           TOKENTRAY_RELEASE_REPOSITORY: https://github.com/vvv-prog/token-tray
         run: |
           $env:CARGO_ENCODED_RUSTFLAGS = @('-D','warnings',"--remap-path-prefix=$env:USERPROFILE=/user","--remap-path-prefix=$env:GITHUB_WORKSPACE=/src") -join [char]31
+          node --test plugins/dsh-balance/test.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python .github/check-languages.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cargo fetch --locked --target x86_64-pc-windows-gnu

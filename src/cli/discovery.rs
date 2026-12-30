@@ -72,7 +72,10 @@ pub fn run_hidden_command_timeout(
     run_with_timeout(cmd, timeout)
 }
 
-pub(crate) fn run_with_timeout(mut cmd: Command, timeout: Duration) -> Option<CmdOutput> {
+pub(crate) fn run_with_timeout(cmd: Command, timeout: Duration) -> Option<CmdOutput> {
+    run_bounded(cmd, timeout, 4 * 1024 * 1024)
+}
+pub(crate) fn run_bounded(mut cmd: Command, timeout: Duration, limit: u64) -> Option<CmdOutput> {
     cmd.creation_flags(CREATE_NO_WINDOW)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -85,14 +88,14 @@ pub(crate) fn run_with_timeout(mut cmd: Command, timeout: Duration) -> Option<Cm
     let out_handle = thread::spawn(move || {
         let mut buf = Vec::new();
         if let Some(ref mut p) = out_pipe {
-            let _ = p.take(4 * 1024 * 1024).read_to_end(&mut buf);
+            let _ = p.take(limit + 1).read_to_end(&mut buf);
         }
         String::from_utf8_lossy(&buf).into_owned()
     });
     let err_handle = thread::spawn(move || {
         let mut buf = Vec::new();
         if let Some(ref mut p) = err_pipe {
-            let _ = p.take(4 * 1024 * 1024).read_to_end(&mut buf);
+            let _ = p.take(limit + 1).read_to_end(&mut buf);
         }
         String::from_utf8_lossy(&buf).into_owned()
     });
@@ -123,6 +126,9 @@ pub(crate) fn run_with_timeout(mut cmd: Command, timeout: Duration) -> Option<Cm
     let stdout = out_handle.join().unwrap_or_default();
     let stderr = err_handle.join().unwrap_or_default();
 
+    if stdout.len() as u64 > limit || stderr.len() as u64 > limit {
+        return None;
+    }
     Some(CmdOutput {
         code: st.code().unwrap_or(1),
         stdout,

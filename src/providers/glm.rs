@@ -32,6 +32,14 @@ fn config_base(v: &Value) -> Option<&'static str> {
 }
 
 fn read_credential() -> Option<GlmCred> {
+    let settings = crate::accounts::read("glm")?;
+    if settings.source == 1 {
+        return Some(GlmCred {
+            base: settings.base("glm")?,
+            token: settings.key,
+        });
+    }
+
     for (key, base) in [
         ("GLM_API_KEY", None),
         ("ZHIPUAI_API_KEY", Some("https://open.bigmodel.cn")),
@@ -114,17 +122,23 @@ fn read_credential() -> Option<GlmCred> {
 }
 
 pub fn is_present() -> bool {
-    read_credential().is_some()
+    crate::accounts::read("glm").is_none_or(|s| s.source != 0) || read_credential().is_some()
 }
 
 pub fn fetch(prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
-    let Some(cred) = read_credential() else {
+    let Some(cred) = read_credential().filter(|c| c.token.bytes().all(|b| b.is_ascii_graphic()))
+    else {
         return ProviderSnapshot {
             id: "glm",
             name: "GLM / 智谱",
             status: ProviderStatus::NeedsAuth,
             lines: vec![],
-            note: "未配置 GLM 密钥".into(),
+            note: if crate::accounts::read("glm").is_none() {
+                "配置错误"
+            } else {
+                "未配置 GLM 密钥"
+            }
+            .into(),
             fetched_at_ms: now_ms(),
         };
     };

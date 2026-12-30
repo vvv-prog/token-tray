@@ -72,7 +72,9 @@ fn from_json(id: &str, v: &Value) -> Option<Credential> {
     credential(id, v["api_key"].as_str()?, base)
 }
 pub(super) fn present(id: &str) -> bool {
-    read(id).is_some()
+    crate::accounts::read(id).is_none_or(|s| s.source != 0)
+        || explicit(id)
+        || (id == "minimax" && super::mmx::installed())
 }
 pub(super) fn deepseek(prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
     fetch("deepseek", prev)
@@ -81,8 +83,56 @@ pub(super) fn minimax(prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
     fetch("minimax", prev)
 }
 
+fn explicit(id: &str) -> bool {
+    let var = if id == "minimax" {
+        "MINIMAX_PLAN_KEY"
+    } else {
+        "DEEPSEEK_API_KEY"
+    };
+    std::env::var_os(var).is_some_and(|v| !v.to_string_lossy().trim().is_empty())
+        || appdata_dir().is_some_and(|p| {
+            p.join("token-tray")
+                .join(format!("{id}.json"))
+                .try_exists()
+                .unwrap_or(true)
+        })
+}
+pub(super) fn missing(id: &'static str, note: &str) -> ProviderSnapshot {
+    ProviderSnapshot {
+        id,
+        name: if id == "minimax" {
+            "MiniMax"
+        } else {
+            "DeepSeek"
+        },
+        status: ProviderStatus::NeedsAuth,
+        lines: vec![],
+        note: note.into(),
+        fetched_at_ms: now_ms(),
+    }
+}
 fn fetch(id: &'static str, prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
-    let cred = read(id);
+    let Some(settings) = crate::accounts::read(id) else {
+        return missing(id, "配置错误");
+    };
+    let cred = match settings.source {
+        1 => credential(id, &settings.key, settings.base(id)),
+        3 if id == "deepseek" => return super::harness::fetch(),
+        3 => return super::mmx::fetch(settings.base(id)),
+        0 if id == "minimax" && !explicit(id) => return super::mmx::fetch(None),
+        _ => read(id),
+    };
+    if cred.is_none() {
+        return missing(
+            id,
+            if explicit(id) {
+                "配置错误"
+            } else {
+                "未配置"
+            },
+        );
+    }
+
     let name = match cred.as_ref().map(|c| c.url) {
         Some(CN) => "MiniMax CN",
         Some(GLOBAL) => "MiniMax Global",
@@ -122,7 +172,7 @@ fn fetch(id: &'static str, prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
     result(id, name, status, body, prev)
 }
 
-fn result(
+pub(super) fn result(
     id: &'static str,
     name: &'static str,
     status: u16,
@@ -181,7 +231,7 @@ fn result(
     snap
 }
 
-fn balance(v: &Value) -> Option<Vec<QuotaLine>> {
+pub(super) fn balance(v: &Value) -> Option<Vec<QuotaLine>> {
     let available = v["is_available"].as_bool()?;
     let list = v["balance_infos"].as_array()?;
     if !(1..=2).contains(&list.len()) {
@@ -228,27 +278,37 @@ fn balance(v: &Value) -> Option<Vec<QuotaLine>> {
 
 // https://platform.minimax.io/docs/m-plan/usage-rules
 // The published API reports used percentages, unlike the legacy CLI counts.
+fn percent(v: &Value) -> Option<f64> {
+    let n = if let Some(s) = v.as_str() {
+        let s = s.strip_suffix('%').unwrap_or(s);
+        if !s.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
+            return None;
+        }
+        s.parse().ok()?
+    } else {
+        v.as_f64()?
+    };
+    (0.0..=100.).contains(&n).then_some(n)
+}
 fn window(row: &Value, kind: &str) -> Option<(f64, Option<u64>)> {
     let field = |key: &str| row.get(format!("current_{kind}_{key}"));
-    let pct = match field("status")?.as_u64()? {
-        2 => 0.,
-        1 => {
-            let used = match field("used_percent")? {
-                Value::String(s) => {
-                    let raw = s.strip_suffix('%').unwrap_or(s);
-                    if !raw.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
-                        return None;
-                    }
-                    raw.parse::<f64>().ok()?
+    let pct = match field("status").map(Value::as_u64) {
+        Some(Some(2)) => 0.,
+        None | Some(Some(1)) => {
+            if let Some(v) = field("remaining_percent").filter(|v| !v.is_null()) {
+                percent(v)?
+            } else if let Some(v) = field("used_percent") {
+                100. - percent(v)?
+            } else {
+                let total = field("total_count")?.as_u64()?;
+                let remaining = field("usage_count")?.as_u64()?;
+                if total == 0 || remaining > total {
+                    return None;
                 }
-                v => v.as_f64()?,
-            };
-            if !(0.0..=100.).contains(&used) {
-                return None;
+                100. * remaining as f64 / total as f64
             }
-            100. - used
         }
-        _ => return None, // 3 = unlimited (e.g. Scale has no 5-hour cap)
+        _ => return None,
     };
     let end = if kind == "interval" {
         "end_time"
@@ -264,12 +324,38 @@ fn quota(v: &Value) -> Option<Vec<QuotaLine>> {
     }
     let items = v["model_remains"].as_array()?;
     // Avoid summing shared pools or mistaking a video/speech quota for coding.
-    let row = items.iter().find(|r| r["model_name"] == "general")?;
+    let row = items
+        .iter()
+        .find(|r| r["model_name"] == "general")
+        .or_else(|| items.iter().find(|r| r["model_name"] == "MiniMax-M*"))?;
+    if row["current_interval_status"] == 3
+        && row["current_weekly_status"] == 3
+        && row["current_interval_total_count"] == 0
+        && row["current_weekly_total_count"] == 0
+    {
+        return None;
+    }
     let current = window(row, "interval");
     let week = window(row, "weekly");
-    let (remaining_pct, reset) = current.or(week)?;
+    let unlimited = |kind: &str, label: &str| {
+        (row[format!("current_{kind}_status")] == 3).then(|| QuotaLine {
+            label: label.into(),
+            remaining_pct: 0.,
+            secondary_label: None,
+            secondary_remaining_pct: None,
+            resets_at_ms: None,
+            value_text: Some(Reading::Text("∞".into())),
+        })
+    };
+    let extra = unlimited("interval", "5h 额度")
+        .into_iter()
+        .chain(unlimited("weekly", "周额度"));
+    let Some((remaining_pct, reset)) = current.or(week) else {
+        let lines: Vec<_> = extra.collect();
+        return (!lines.is_empty()).then_some(lines);
+    };
     let secondary = current.and(week);
-    Some(vec![QuotaLine {
+    let mut lines = vec![QuotaLine {
         label: if current.is_some() {
             "5h 额度"
         } else {
@@ -281,7 +367,9 @@ fn quota(v: &Value) -> Option<Vec<QuotaLine>> {
         secondary_remaining_pct: secondary.map(|w| w.0),
         resets_at_ms: earliest(reset, secondary.and_then(|w| w.1)),
         value_text: None,
-    }])
+    }];
+    lines.extend(extra);
+    Some(lines)
 }
 
 #[cfg(test)]
@@ -400,7 +488,7 @@ mod tests {
             json!({"model_name":"video","current_interval_remaining_percent":4}),
             json!({"model_name":"general","current_interval_total_count":0,"current_interval_usage_count":0}),
             json!({"model_name":"general","current_interval_status":1,"current_interval_used_percent":"101%"}),
-            json!({"model_name":"general","current_interval_status":3,"current_interval_used_percent":"100%"}),
+            json!({"model_name":"general","current_interval_status":3,"current_weekly_status":3,"current_interval_total_count":0,"current_weekly_total_count":0}),
             json!({"model_name":"general","current_weekly_total_count":5,"current_weekly_usage_count":6}),
         ] {
             assert!(quota(&json!({"base_resp":{"status_code":0},"model_remains":[row]})).is_none());

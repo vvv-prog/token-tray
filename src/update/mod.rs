@@ -9,6 +9,9 @@ pub(crate) fn is_installed_copy() -> bool {
 pub const TIMER: usize = 0x5454;
 
 mod release;
+pub(crate) fn digest(data: &[u8]) -> Option<String> {
+    release::sha256(data).ok()
+}
 
 use crate::{config::Lang, tray::to_wide};
 pub(crate) use install::Handoff;

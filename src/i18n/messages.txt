@@ -119,3 +119,24 @@ min|分鐘|分|분|Min.|min|min|min|мин
 Balance|餘額|残高|잔액|Guthaben|Solde|Saldo|Saldo|Баланс
 Low balance|餘額低|残高不足|잔액 부족|Guthaben niedrig|Solde faible|Saldo bajo|Saldo baixo|Мало средств
 Local version only|僅本機版本|ローカル版のみ|로컬 버전만|Nur lokale Version|Version locale seule|Solo versión local|Só versão local|Только локальная версия
+
+Quota accounts|額度帳戶|利用枠アカウント|할당량 계정|Konten und Kontingente|Comptes et quotas|Cuentas y cuotas|Contas e cotas|Аккаунты и лимиты
+Source|來源|取得元|출처|Quelle|Source|Origen|Origem|Источник
+Site|站點|サイト|사이트|Standort|Site|Sitio|Site|Сайт
+New key|新金鑰|新しいキー|새 키|Neuer Schlüssel|Nouvelle clé|Nueva clave|Nova chave|Новый ключ
+Automatic|自動|自動|자동|Automatisch|Automatique|Automático|Automático|Автоматически
+Env / file|環境 / 檔案|環境 / ファイル|환경 / 파일|Umgebung / Datei|Env. / fichier|Entorno / archivo|Ambiente / arquivo|Среда / файл
+Save|儲存|保存|저장|Speichern|Enregistrer|Guardar|Salvar|Сохранить
+Clear|清除|消去|삭제|Löschen|Effacer|Borrar|Limpar|Очистить
+Close|關閉|閉じる|닫기|Schließen|Fermer|Cerrar|Fechar|Закрыть
+Clear restores automatic selection. Environment and legacy files stay unchanged.|清除後恢復自動選擇，環境變數和舊檔案不變。|消去後は自動選択に戻ります。環境変数と既存ファイルは変更されません。|삭제하면 자동 선택으로 돌아갑니다. 환경 변수와 기존 파일은 유지됩니다.|Löschen stellt die Automatik wieder her. Umgebung und alte Dateien bleiben erhalten.|Effacer rétablit le mode automatique. Environnement et anciens fichiers inchangés.|Borrar restaura el modo automático sin cambiar el entorno ni los archivos anteriores.|Limpar restaura o modo automático. Ambiente e arquivos antigos ficam intactos.|Очистка вернёт автовыбор. Переменные среды и старые файлы сохранятся.
+Saved · refresh requested|已儲存並要求重新整理|保存・更新を要求しました|저장 및 새로 고침 요청됨|Gespeichert · Aktualisierung angefordert|Enregistré · actualisation demandée|Guardado · actualización solicitada|Salvo · atualização solicitada|Сохранено · запрошено обновление
+Save failed. Check site and key.|儲存失敗，請檢查站點和金鑰|保存失敗。サイトとキーを確認してください|저장 실패. 사이트와 키를 확인하세요|Fehler. Standort und Schlüssel prüfen.|Échec. Vérifiez le site et la clé.|Error. Verifica el sitio y la clave.|Erro. Confira o site e a chave.|Ошибка. Проверьте сайт и ключ.
+Recharge|儲值餘額|チャージ残高|충전 잔액|Guthaben|Solde rechargé|Saldo recargado|Recarga|Пополнение
+Bonus|贈送餘額|ボーナス|보너스|Bonus|Bonus|Bonificación|Bônus|Бонус
+Not configured|未設定|未設定|미설정|Nicht eingerichtet|Non configuré|Sin configurar|Não configurado|Не настроено
+Invalid configuration|設定錯誤|設定エラー|설정 오류|Ungültige Einstellungen|Configuration invalide|Configuración incorrecta|Configuração inválida|Ошибка настройки
+Select site|請選擇站點|サイトを選択|사이트 선택|Standort wählen|Choisir le site|Elegir sitio|Escolher site|Выберите сайт
+Plugin offline|外掛未執行|プラグイン停止中|플러그인 오프라인|Plugin offline|Extension hors ligne|Complemento inactivo|Plugin offline|Плагин не запущен
+API key|金鑰|API キー|API 키|API-Schlüssel|Clé API|Clave API|Chave API|Ключ API
+Disabled|已停用|無効|비활성화|Deaktiviert|Désactivé|Deshabilitado|Desativado|Отключено

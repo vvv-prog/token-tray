@@ -363,6 +363,8 @@ pub fn localize_label(label: &str, lang: Lang, mode: QuotaMode) -> String {
         "高级请求" => lang.t("Premium").into(),
         "聊天额度" => lang.t("Chat").into(),
         "补全额度" => lang.t("Completions").into(),
+        "充值余额" => lang.t("Recharge").into(),
+        "赠送余额" => lang.t("Bonus").into(),
         "API 余额" => lang.t("Balance").into(),
         "剩余积分" => lang.t("Credits").into(),
         "上下文剩余" => lang.t("Context").into(),
@@ -398,6 +400,12 @@ pub fn localize_note(note: &str, lang: Lang) -> String {
         return note.to_string();
     }
     match note {
+        "未配置" => lang.t("Not configured").into(),
+        "配置错误" => lang.t("Invalid configuration").into(),
+        "请选择站点" => lang.t("Select site").into(),
+        "未安装" => lang.t("Not installed").into(),
+        "插件未运行" => lang.t("Plugin offline").into(),
+        "未登录" => lang.t("Sign in required").into(),
         "实时" => lang.t("Live").into(),
         "本地桥接" => lang.t("Local").into(),
         "本地" => lang.t("Local").into(),
@@ -478,6 +486,9 @@ impl LowAlerts {
         mode: QuotaMode,
     ) -> Option<String> {
         self.notification(snaps, lang, mode).map(|(_, body)| body)
+    }
+    pub fn forget(&mut self, id: &str) {
+        self.0.retain(|pair| pair.0 != id);
     }
     pub fn notification(
         &mut self,
@@ -576,6 +587,11 @@ pub fn build_tooltip(snapshots: &[ProviderSnapshot], lang: Lang, mode: QuotaMode
                 (ProviderStatus::Error, _) => lang.t("Unavailable"),
                 (_, Lang::Zh) => "无数据",
                 (_, _) => lang.t("No data"),
+            };
+            let tag = if crate::accounts::IDS.contains(&s.id) && !s.note.is_empty() {
+                localize_note(&s.note, lang)
+            } else {
+                tag.into()
             };
             parts.push(format!("{}: {}", s.display_name(lang), tag));
             continue;

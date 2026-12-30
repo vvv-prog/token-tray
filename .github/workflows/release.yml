@@ -42,6 +42,8 @@ jobs:
           if ($env:CARGO_HOME) { $flags += "--remap-path-prefix=$env:CARGO_HOME=/cargo" }
           $flags += "--remap-path-prefix=$env:GITHUB_WORKSPACE=/src"
           $env:CARGO_ENCODED_RUSTFLAGS = $flags -join [char]31
+          node --test plugins/dsh-balance/test.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python .github/check-languages.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ./.github/notices.ps1

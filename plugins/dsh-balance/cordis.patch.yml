@@ -1,0 +1,4 @@
+- insert:
+    - id: token-tray-balance
+      name: '@local/token-tray-balance'
+      config: {}

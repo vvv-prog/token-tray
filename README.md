@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Track AI coding quotas, reset times and CLI updates in the Windows system tray or Mac menu bar.</strong><br>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.9"><img alt="Windows v0.2.9" src="https://img.shields.io/badge/Windows-v0.2.9-2563a0?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.10"><img alt="Windows v0.2.10" src="https://img.shields.io/badge/Windows-v0.2.10-2563a0?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.15"><img alt="macOS v0.4.15 Preview" src="docs/badges/macos-v0.4.15.svg"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="Total downloads" src="docs/badges/downloads.svg"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
@@ -37,8 +37,8 @@
 
 | Edition | Version | Download |
 |---|---|---|
-| Windows x64 · Installer (recommended for most users) | [v0.2.9 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.9) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) |
-| Windows x64 · Portable | [v0.2.9 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.9) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) |
+| Windows x64 · Installer (recommended for most users) | [v0.2.10 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.10) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) |
+| Windows x64 · Portable | [v0.2.10 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.10) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) |
 | macOS · Apple Silicon | [v0.4.15 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.15) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.15/TokenTray-0.4.15-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.15/SHA256SUMS.txt) |
 
 **Windows** · Choose the installer for a Start menu shortcut or the portable EXE to run without setup. **Mac** · Download the Apple Silicon ZIP and follow the [first-launch instructions](#install-and-open-on-macos). GitHub’s **Latest** points to the Windows stable release.
@@ -122,7 +122,7 @@ The native Rust and Win32 app runs without WebView2 or Electron. Choose the inst
   <sub>Two tabs in one tray app · Sample data at 150% scaling</sub>
 </p>
 
-**New in v0.2.9** · Windows now recognizes MiniMax CLI, MiniMax Code, DeepSeek Harness and ZCode. [Provider setup](#providers) covers DeepSeek API balances, MiniMax M Plan / Token Plan and regional GLM keys.
+**New in v0.2.10** · Right-click **Quota accounts** to configure MiniMax, DeepSeek and GLM, reuse an eligible MiniMax CLI login or opt into the [Harness balance plugin](plugins/dsh-balance). See [provider setup](#providers).
 
 **New in v0.2.8** · Choose a refresh interval from the tray menu. Repeated clicks during a full refresh share the same round. Antigravity uses the dedicated [agy usage command](https://antigravity.google/docs/cli/commands/usage/) when available.
 
@@ -153,7 +153,7 @@ Both editions share your settings. Only one copy runs at a time. Before switchin
 
 - Hover over the icon for a short summary. Windows limits its length, so some providers may be omitted.
 - Left-click to toggle the details panel. Click outside it or press `Esc` to dismiss it.
-- Right-click for `Refresh`, `Auto-refresh interval`, `Check for updates`, `Providers`, `Remaining`, `Used`, `CLI manager`, `Theme: Glass`, `Theme: Light Glass`, `Theme: Phantom Comic`, `Language`, `Launch at startup` and `Quit`. A grayed-out provider means TokenTray could not detect it.
+- Right-click for `Refresh`, `Quota accounts`, `Auto-refresh interval`, `Check for updates`, `Providers`, `Remaining`, `Used`, `CLI manager`, `Theme: Glass`, `Theme: Light Glass`, `Theme: Phantom Comic`, `Language`, `Launch at startup` and `Quit`. A grayed-out provider means TokenTray could not detect it.
 
 Glass uses deep navy surfaces and Light Glass uses cool whites. Both use mint progress bars for healthy quotas and highlight the card under the pointer. Phantom Comic uses slanted red, black and white shapes drawn in Rust with subpixel antialiasing. The layout switches between Normal, Compact and Dense based on both provider and row counts.
 
@@ -237,6 +237,13 @@ DeepSeek alerts separately below **CNY 10** or **USD 1**, or when the API report
 
 ### Providers
 
+**Quota accounts** stays available even without a key or installed CLI. Select a source and, where applicable, the site matching your login. Save each row separately. Saving requests a refresh of enabled providers. Refresh alone uses saved settings. Check **Providers** if a row is disabled.
+
+- **API key** replaces the selected row with a new key encrypted for the current Windows user by DPAPI in `%LOCALAPPDATA%\token-tray\<provider>.dpapi`. The key is never prefilled. Saving another source replaces that record. **Clear** deletes it and restores Automatic. Existing environment settings and plaintext files remain active. Clear before uninstalling if you want the protected records removed.
+- **Automatic** uses the environment and legacy files listed below first. An invalid explicit MiniMax key or file blocks CLI fallback. **Env / file** excludes CLI fallback. With no plan key or file, Automatic can use `MINIMAX_REGION=cn|global` or the matching official `MINIMAX_BASE_URL`. For an absent or conflicting region, select **mmx** and the correct site explicitly. The CLI uses its own account, including an absolute local `MMX_CONFIG_DIR` if supplied.
+- TokenTray checks the npm entry digest of [mmx-cli 1.0.31](https://github.com/MiniMax-AI/cli/blob/main/src/commands/quota/show.ts) under `%APPDATA%\npm` or the standard Node directory. Use a trusted Node.js installation under Program Files or LocalAppData Programs and trusted package dependencies. Other versions and custom prefixes may require a plan key. Each poll runs `mmx quota show --output json` once, non-interactively, with fixed region and origin, a 12-second timeout and 256 KiB per output stream. The CLI owns login and token refresh. Run `mmx auth login` separately if signed out. Explicit remaining percentages take priority over legacy counts. Unlimited windows show ∞. Missing windows are omitted. Pay-as-you-go CLI balances use the account alert switch and threshold, without guessing a currency.
+- **DSH** requires a running, compatible Harness Host and the separately enabled [optional bundle](plugins/dsh-balance). Its recharge wallets use the balance thresholds above. Bonus wallets are shown separately. Neither DSH nor mmx reuses a stale balance. For DeepSeek API access, choose **API key**. No supported standalone quota export was confirmed for mcode, dsh or ZCode. For GLM, choose **API key** and `open.bigmodel.cn` or `api.z.ai`, or use the existing sources below. TokenTray does not read ZCode login storage.
+
 Available counters depend on your plan and the response. Cached or local data may be out of date.
 
 | Provider | What you can see |
@@ -274,7 +281,7 @@ Available counters depend on your plan and the response. Cached or local data ma
 - **Codex** can use the database to locate up to eight recent unarchived session logs and read the last 256 KiB of each until it finds quota data.
 - **Copilot** also checks `hosts.json` and `apps.json` under `%LOCALAPPDATA%\github-copilot` and `~\.config\github-copilot`. It reads files directly and does not invoke `gh`.
 - **DeepSeek** reads `total_balance`, including granted and topped-up funds, from the [official balance endpoint](https://api-docs.deepseek.com/api/get-user-balance/). Use the environment key first or put `{"api_key":"YOUR_KEY"}` in the file above. If set, `DEEPSEEK_BASE_URL` or the file’s `base_url` must select `https://api.deepseek.com`.
-- **MiniMax** uses the [published plan endpoint](https://platform.minimax.io/docs/m-plan/usage-rules) `/backend/account/token_plan/remains_percent`. Supply a plan key and explicitly select `https://api.minimax.cn` (China) or `https://api.minimax.io` (global). Environment settings take priority. Alternatively use `{"api_key":"YOUR_PLAN_KEY","base_url":"https://api.minimax.io"}` in the file above. OAuth sessions and pay-as-you-go `sk-api-` keys are excluded. TokenTray converts used percentages for the general pool to remaining percentages. Unlimited or missing windows are omitted.
+- **MiniMax** uses the [published plan endpoint](https://platform.minimax.io/docs/m-plan/usage-rules) `/backend/account/token_plan/remains_percent`. Supply a plan key and explicitly select `https://api.minimax.cn` (China) or `https://api.minimax.io` (global). Environment settings take priority. Alternatively use `{"api_key":"YOUR_PLAN_KEY","base_url":"https://api.minimax.io"}` in the file above. This direct plan route excludes OAuth and pay-as-you-go `sk-api-` keys. TokenTray converts the general pool’s used percentages to remaining percentages.
 - Choose the site matching your account. TokenTray never retries a key on another site. Restrict access to plaintext JSON files and keep credentials out of repositories and screenshots.
 - **GLM** uses the sources above in order. `GLM_API_KEY` defaults to Z.ai. Set `GLM_BASE_URL=https://open.bigmodel.cn` for China. The site-specific alternatives are `ZHIPUAI_API_KEY` (China) and `ZAI_API_KEY` (global). In `glm.json`, set `api_key` and optionally `base_url` (default `https://api.z.ai`, use `https://open.bigmodel.cn` for BigModel). Only HTTPS URLs under `z.ai` or `bigmodel.cn` select a fixed endpoint. Claude settings require a matching `env.ANTHROPIC_BASE_URL` and either `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_API_KEY` in `env`.
 
@@ -282,7 +289,7 @@ Available counters depend on your plan and the response. Cached or local data ma
 
 ### Privacy and settings
 
-TokenTray reads credentials without editing them. Online checks send authentication data, including account identifiers where required, to provider services via WinHTTP. Quota requests never follow redirects. WorkBuddy is local only. Some interfaces are internal and may change. The external Antigravity CLI manages its own network and file access.
+TokenTray leaves existing credential files intact. Direct online checks send authentication data, including account identifiers where required, to provider services via WinHTTP. Direct quota requests never follow redirects. External CLIs and Harness manage their own requests and login files. WorkBuddy is local only. Some interfaces are internal and may change. The external Antigravity CLI manages its own network and file access.
 
 Theme, language, refresh interval (`refresh_minutes`), quota display mode and disabled providers are saved in `%APPDATA%\token-tray\config.json`. Startup is controlled separately by `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. To opt out before first launch, create the settings file with e.g. `{"disabled_providers":["copilot","glm"]}`. Disabling a provider stops future polls but does not cancel requests already in progress. Keep credential files and session logs out of issues and commits.
 
