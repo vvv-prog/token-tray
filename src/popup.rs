@@ -1513,7 +1513,13 @@ fn window_title(config: AppConfig) -> &'static str {
     }
 }
 
+fn balance_alert(view: &View) -> bool {
+    view.cards.iter().any(|c| c.snap.low_balance())
+}
 fn summary(view: &View) -> String {
+    if balance_alert(view) {
+        return view.config.lang.pair("余额低", "Low balance").into();
+    }
     let low = view
         .cards
         .iter()
@@ -2306,6 +2312,27 @@ mod tests {
         }]
     }
 
+    #[test]
+    fn cash_header_matches_tray_in_both_modes() {
+        for lang in crate::i18n::LANGS {
+            for quota_mode in [QuotaMode::Used, QuotaMode::Remaining] {
+                let mut v = View::new(AppConfig {
+                    lang,
+                    quota_mode,
+                    ..GLASS
+                });
+                let mut data = sample(100.);
+                data[0].lines[0].value_text = Some(crate::model::Reading::Balance {
+                    currency: "USD",
+                    display: "USD 0.1".into(),
+                    low: true,
+                });
+                v.update(data, rect(0, 0, 1920, 1080), Instant::now());
+                assert_eq!(summary(&v), lang.pair("余额低", "Low balance"));
+                assert_eq!(tools::header_color(&v, false, false, None), v.ink(CORAL));
+            }
+        }
+    }
     #[test]
     fn mode_changes_bar_and_weekly_caption_without_changing_quota() {
         for theme in [Theme::Glass, Theme::GlassLight, Theme::PhantomComic] {

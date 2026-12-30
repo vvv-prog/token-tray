@@ -467,22 +467,32 @@ pub fn overall_min_remaining(snapshots: &[ProviderSnapshot]) -> Option<f64> {
 
 // One alert per provider per low period. A failed poll does not rearm it.
 #[derive(Default)]
-pub struct LowAlerts(Vec<&'static str>);
+pub struct LowAlerts(Vec<(&'static str, &'static str)>);
 
 impl LowAlerts {
+    #[cfg(test)]
     pub fn update(
         &mut self,
         snaps: &[ProviderSnapshot],
         lang: Lang,
         mode: QuotaMode,
     ) -> Option<String> {
+        self.notification(snaps, lang, mode).map(|(_, body)| body)
+    }
+    pub fn notification(
+        &mut self,
+        snaps: &[ProviderSnapshot],
+        lang: Lang,
+        mode: QuotaMode,
+    ) -> Option<(String, String)> {
+        let mut quota = false;
         let mut messages = Vec::new();
         for snap in snaps {
             // Currency wallets recover independently. Missing, failed or cached
             // responses must not rearm a previously delivered notification.
             for (currency, display, low) in snap.balances() {
-                if low && !self.0.contains(&currency) {
-                    self.0.push(currency);
+                if low && !self.0.contains(&(snap.id, currency)) {
+                    self.0.push((snap.id, currency));
                     messages.push(format!(
                         "{} · {} {}",
                         snap.display_name(lang),
@@ -490,12 +500,13 @@ impl LowAlerts {
                         display
                     ));
                 } else if !low {
-                    self.0.retain(|id| *id != currency);
+                    self.0.retain(|id| *id != (snap.id, currency));
                 }
             }
             if let Some(warning) = snap.warning(lang, mode) {
-                if !self.0.contains(&snap.id) {
-                    self.0.push(snap.id);
+                if !self.0.contains(&(snap.id, "")) {
+                    self.0.push((snap.id, ""));
+                    quota = true;
                     messages.push(warning);
                 }
             } else if snap.status == ProviderStatus::Ok
@@ -504,10 +515,19 @@ impl LowAlerts {
                     .iter()
                     .any(|l| l.value_text.is_none() && l.remaining_pct.is_finite())
             {
-                self.0.retain(|id| *id != snap.id);
+                self.0.retain(|id| *id != (snap.id, ""));
             }
         }
-        (!messages.is_empty()).then(|| messages.join("\n"))
+        (!messages.is_empty()).then(|| {
+            (
+                if quota {
+                    format!("TokenTray · {}", mode.label(lang))
+                } else {
+                    "TokenTray".into()
+                },
+                messages.join("\n"),
+            )
+        })
     }
 }
 
@@ -884,4 +904,46 @@ mod tests {
             assert_eq!(parse_rfc3339_ms(s), None, "{s}");
         }
     }
+}
+
+#[test]
+fn new_percentage_notices_keep_mode_with_low_balances() {
+    let mut balance = ProviderSnapshot {
+        id: "a",
+        name: "A",
+        status: ProviderStatus::Ok,
+        lines: vec![QuotaLine {
+            label: "API 余额".into(),
+            remaining_pct: 0.,
+            secondary_label: None,
+            secondary_remaining_pct: None,
+            resets_at_ms: None,
+            value_text: Some(Reading::Balance {
+                currency: "USD",
+                display: "USD 0.10".into(),
+                low: true,
+            }),
+        }],
+        note: String::new(),
+        fetched_at_ms: 0,
+    };
+    let mut other = balance.clone();
+    other.id = "b";
+    let mut alerts = LowAlerts::default();
+    let mut send = |list: &[ProviderSnapshot]| {
+        alerts
+            .notification(list, Lang::En, QuotaMode::Used)
+            .unwrap()
+    };
+    assert_eq!(send(&[balance.clone()]).0, "TokenTray");
+    assert_eq!(send(&[other]).0, "TokenTray");
+    let mut pct = balance.clone();
+    pct.id = "pct";
+    pct.lines[0].value_text = None;
+    let (title, body) = send(&[balance.clone(), pct.clone()]);
+    assert!(title.contains(QuotaMode::Used.label(Lang::En)) && !body.contains("USD"));
+    pct.id = "second";
+    balance.id = "c";
+    let (title, body) = send(&[balance, pct]);
+    assert!(title.contains(QuotaMode::Used.label(Lang::En)) && body.contains("USD"));
 }

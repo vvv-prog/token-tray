@@ -55,6 +55,9 @@ pub fn run_hidden_command_timeout(
     cmd.args(args);
     // Do not pass provider keys into version probes or package lifecycle scripts.
     for key in [
+        "GH_TOKEN",
+        "GITHUB_TOKEN",
+        "OPENAI_API_KEY",
         "GLM_API_KEY",
         "ZHIPUAI_API_KEY",
         "ZAI_API_KEY",
@@ -260,7 +263,19 @@ fn find_matching_binary(binary: &str, accept: impl Fn(&Path) -> bool) -> Option<
 // Desktop installers and the CLI do not share a release channel.
 fn desktop_zcode(path: &Path) -> bool {
     path.parent().is_some_and(|dir| {
-        dir.join("resources/app.asar").is_file() || dir.join("resources/app").is_dir()
+        dir.join("resources/app.asar").is_file()
+            || dir.join("resources/app").is_dir()
+            || dir.join("Uninstall ZCode.exe").is_file()
+            || dir.join("Update.exe").is_file()
+            || std::fs::read_dir(dir).is_ok_and(|entries| {
+                entries.flatten().any(|e| {
+                    e.file_name()
+                        .to_string_lossy()
+                        .to_ascii_lowercase()
+                        .starts_with("app-")
+                        && e.path().join("resources/app.asar").is_file()
+                })
+            })
     })
 }
 
@@ -924,9 +939,12 @@ fn zcode_help(help: &str) -> bool {
 /// Scans all cataloged AI CLIs with minimal memory footprint (zero `where.exe` spawns,
 /// lazy package manager queries, sequential/low-peak version checks).
 pub fn scan_and_check_all(manual: bool) -> Vec<DetectedTool> {
-    scan_definitions(load_all_tools(manual))
+    scan_definitions(load_all_tools(manual), fetch_latest_version)
 }
-fn scan_definitions(definitions: Vec<ToolDefinition>) -> Vec<DetectedTool> {
+pub(super) fn scan_definitions(
+    definitions: Vec<ToolDefinition>,
+    latest: impl Fn(&ToolDefinition, &str, Option<&str>) -> Option<String>,
+) -> Vec<DetectedTool> {
     let prefix = definitions
         .iter()
         .any(|d| d.packages.npm.is_some())
@@ -968,6 +986,7 @@ fn scan_definitions(definitions: Vec<ToolDefinition>) -> Vec<DetectedTool> {
     };
 
     // Phase 3: Infer source, extract versions, optionally check upstream
+    let mut registries = HashMap::new();
     let mut results = Vec::with_capacity(located.len());
     let mut seen_ids = HashSet::new();
 
@@ -975,7 +994,16 @@ fn scan_definitions(definitions: Vec<ToolDefinition>) -> Vec<DetectedTool> {
         if !seen_ids.insert(def.id.clone()) {
             continue;
         }
+        let allowed = !managed_package(&def)
+            || def
+                .packages
+                .npm
+                .as_deref()
+                .is_some_and(|pkg| super::registry_allowed(pkg, &mut registries));
         let Some(bin_path) = found_path else {
+            if !allowed {
+                def.packages.npm = None;
+            }
             results.push(missing(def));
             continue;
         };
@@ -1043,7 +1071,7 @@ fn scan_definitions(definitions: Vec<ToolDefinition>) -> Vec<DetectedTool> {
         {
             def.packages.npm = Some("@opencode/cli".into());
         }
-        let latest_version = fetch_latest_version(&def, &source, Some(&path_str));
+        let latest_version = latest(&def, &source, Some(&path_str));
         let status = if !def.custom
             && def.id == "cursor-agent"
             && current_version != latest_version
@@ -1056,7 +1084,8 @@ fn scan_definitions(definitions: Vec<ToolDefinition>) -> Vec<DetectedTool> {
         };
         let mut update_command = build_update_plan(&def, &source, &path_str);
         if managed_package(&def) {
-            update_command = pinned_update(&def, &source, latest_version.as_deref());
+            update_command =
+                pinned_update(&def, &source, latest_version.as_deref()).filter(|_| allowed);
         }
         if source == "native" && !def.custom && !matches!(def.id.as_str(), "antigravity" | "grok") {
             if let Some(cmd) = &update_command {
@@ -1224,6 +1253,9 @@ fn zcode_requires_cli_evidence() {
     assert!(!zcode_launcher(&path));
     std::fs::write(&path, "node bin/zcode.mjs").unwrap();
     assert!(zcode_launcher(&path));
+    std::fs::create_dir_all(root.join("app-1/resources")).unwrap();
+    std::fs::write(root.join("app-1/resources/app.asar"), "").unwrap();
+    assert!(desktop_zcode(&root.join("ZCode.exe")));
     std::fs::write(root.join("resources/app.asar"), "").unwrap();
     assert!(!zcode_launcher(&root.join("ZCode.exe")));
     std::fs::remove_dir_all(root).unwrap();

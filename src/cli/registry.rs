@@ -29,7 +29,15 @@ fn agent(id: &str, name: &str, bin: &str, repo: &str, npm: Option<&str>) -> Tool
         id: id.into(),
         name: name.into(),
         homepage: format!("https://github.com/{repo}"),
-        binaries: vec![bin.into()],
+        binaries: if id == "zcode" {
+            vec![
+                bin.into(),
+                "zcode-windows-x64".into(),
+                "zcode-windows-arm64".into(),
+            ]
+        } else {
+            vec![bin.into()]
+        },
         version_args: vec!["--version".into()],
         packages: PackageIdentifiers {
             npm: npm.map(String::from),
@@ -298,15 +306,17 @@ fn catalog(cfg: &Value, manual: bool) -> Vec<ToolDefinition> {
             // Match by command/package too, since legacy IDs were user-selected.
             tools.retain(|t| {
                 let new_agent = managed_package(t) || (!t.custom && t.id == "zcode");
-                let overlap = new_agent
-                    && (t
-                        .binaries
-                        .iter()
-                        .any(|bin| custom.binaries.iter().any(|b| b.eq_ignore_ascii_case(bin)))
-                        || t.packages
-                            .npm
-                            .as_ref()
-                            .is_some_and(|pkg| Some(pkg) == custom.packages.npm.as_ref()));
+                let overlap =
+                    new_agent
+                        && (t.binaries.iter().any(|bin| {
+                            custom.binaries.iter().any(|b| b.eq_ignore_ascii_case(bin))
+                        }) || t.packages.npm.as_ref().is_some_and(|pkg| {
+                            custom
+                                .packages
+                                .npm
+                                .as_ref()
+                                .is_some_and(|s| s.eq_ignore_ascii_case(pkg))
+                        }));
                 t.id != custom.id && !overlap
             });
             if manual && !disabled.contains(&custom.id) {
@@ -381,4 +391,15 @@ fn old_agent_entries_remain_manual_and_do_not_duplicate_builtins() {
     assert!(!catalog(&cfg, false)
         .iter()
         .any(|t| managed_package(t) || t.custom));
+}
+
+#[test]
+fn manual_arch_aliases_and_package_case_override_daily_entries() {
+    for alias in ["zcode-windows-x64", "ZCODE-WINDOWS-ARM64"] {
+        let cfg = serde_json::json!({"customTools":[{"id":"local","name":"Local","binaries":[alias]},{"id":"legacy","name":"Legacy","binaries":["mine"],"packages":{"npm":"@MiniMax-AI/Code"}}]});
+        assert!(!catalog(&cfg, false)
+            .iter()
+            .any(|d| matches!(d.id.as_str(), "zcode" | "minimax-code")));
+        assert_eq!(catalog(&cfg, true).len(), builtin_tools().len());
+    }
 }

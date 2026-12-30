@@ -233,7 +233,7 @@ When any current reading falls **below 10%**, a dot appears at the lower right o
 
 TokenTray groups new alerts from each refresh into one silent Windows notification. Click it to open the details panel. During a session, a percentage-based provider triggers another notification only after its readings recover to at least 10% and drop again. The tray and panel warnings remain visible even if Windows suppresses notifications.
 
-DeepSeek alerts separately below **CNY 10** or **USD 1**, or when the API reports insufficient balance. Each currency rearms after recovery. Cash stays in its original currency in both views and is excluded from the tray percentage.
+DeepSeek alerts separately below **CNY 10** or **USD 1**, or when the API reports insufficient balance. If an unavailable account returns no wallets, the panel shows Unavailable and clears the previous balance. Each currency rearms after recovery. Cash stays in its original currency in both views and is excluded from the tray percentage.
 
 ### Providers
 

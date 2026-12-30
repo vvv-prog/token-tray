@@ -59,6 +59,9 @@ fn read_credential() -> Option<GlmCred> {
     if let Some(ad) = appdata_dir() {
         for dir in ["token-tray", "codenotch"] {
             let p = ad.join(dir).join("glm.json");
+            if !p.is_absolute() || std::fs::metadata(&p).is_ok_and(|m| m.len() > 16384) {
+                continue;
+            }
             if let Ok(raw) = std::fs::read_to_string(p) {
                 if let Ok(v) = serde_json::from_str::<Value>(&raw) {
                     if let Some(tok) = v.get("api_key").and_then(|x| x.as_str()) {
@@ -126,6 +129,9 @@ pub fn fetch(prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
         };
     };
 
+    static SCOPE: std::sync::LazyLock<super::AccountScope> =
+        std::sync::LazyLock::new(Default::default);
+    let prev = SCOPE.previous(cred.base, &cred.token, prev);
     let name = if cred.base == "https://open.bigmodel.cn" {
         "GLM (BigModel)"
     } else {
@@ -145,6 +151,16 @@ pub fn fetch(prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
         12_000,
         false,
     ) {
+        if auth_error(resp.status, &resp.body) {
+            return ProviderSnapshot {
+                id: "glm",
+                name,
+                status: ProviderStatus::NeedsAuth,
+                lines: vec![],
+                note: "登录已过期".into(),
+                fetched_at_ms: now_ms(),
+            };
+        }
         if resp.status == 200 {
             if let Some(lines) = parse_response(&resp.body) {
                 return ProviderSnapshot {
@@ -156,15 +172,6 @@ pub fn fetch(prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
                     fetched_at_ms: now_ms(),
                 };
             }
-        } else if resp.status == 401 || resp.status == 403 {
-            return ProviderSnapshot {
-                id: "glm",
-                name,
-                status: ProviderStatus::NeedsAuth,
-                lines: vec![],
-                note: "登录已过期".into(),
-                fetched_at_ms: now_ms(),
-            };
         }
     }
 
@@ -300,4 +307,21 @@ fn plan_rejects_invalid_origins_and_failed_envelopes() {
     ] {
         assert!(parse_response(bad).is_none());
     }
+}
+
+fn auth_error(status: u16, body: &str) -> bool {
+    matches!(status, 401 | 403)
+        || (status == 200
+            && serde_json::from_str::<Value>(body).ok().is_some_and(|v| {
+                let code = &v["code"];
+                matches!(code.as_i64(), Some(401 | 403))
+                    || matches!(code.as_str(), Some("401" | "403"))
+            }))
+}
+#[test]
+fn business_auth_denial_precedes_cache() {
+    for code in ["401", "403", r#""401""#, r#""403""#] {
+        assert!(auth_error(200, &format!(r#"{{"code":{code}}}"#)));
+    }
+    assert!(!auth_error(503, ""));
 }

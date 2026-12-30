@@ -201,3 +201,51 @@ fn retry_preserves_other_results_without_refreshing_timestamps() {
         .windows(2)
         .all(|w| provider_bit(w[0].id) < provider_bit(w[1].id)));
 }
+
+// Polls are serialized by the app. Never retain a secret, persist a fingerprint,
+// or hand a previous snapshot to a different credential or endpoint.
+#[derive(Default)]
+struct AccountScope {
+    random: std::hash::RandomState,
+    last: std::sync::Mutex<Option<u64>>,
+}
+impl AccountScope {
+    fn previous(
+        &self,
+        site: &str,
+        key: &str,
+        prev: Option<ProviderSnapshot>,
+    ) -> Option<ProviderSnapshot> {
+        use std::hash::BuildHasher;
+        let current = self.random.hash_one((site, key));
+        let old = self
+            .last
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .replace(current);
+        prev.filter(|_| old == Some(current))
+    }
+}
+#[test]
+fn cache_requires_same_site_and_key() {
+    let scope = AccountScope::default();
+    let old = ProviderSnapshot {
+        id: "glm",
+        name: "GLM",
+        status: crate::model::ProviderStatus::Ok,
+        lines: vec![],
+        note: String::new(),
+        fetched_at_ms: 1,
+    };
+    for (site, key, expected) in [
+        ("cn", "a", false),
+        ("cn", "a", true),
+        ("cn", "b", false),
+        ("io", "b", false),
+    ] {
+        assert_eq!(
+            scope.previous(site, key, Some(old.clone())).is_some(),
+            expected
+        );
+    }
+}

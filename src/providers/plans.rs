@@ -48,10 +48,10 @@ fn read(id: &str) -> Option<Credential> {
         "minimax" => ("MINIMAX_PLAN_KEY", "MINIMAX_BASE_URL"),
         _ => return None,
     };
-    if let Some(key) = std::env::var_os(key) {
+    if let Some(key) = std::env::var_os(key).filter(|v| !v.to_string_lossy().trim().is_empty()) {
         let url = std::env::var_os(url);
         let base = match url.as_ref() {
-            Some(s) => Some(s.to_str()?),
+            Some(s) => Some(s.to_str()?).filter(|s| !s.trim().is_empty()),
             None => None,
         };
         return credential(id, key.to_str()?, base);
@@ -61,7 +61,11 @@ fn read(id: &str) -> Option<Credential> {
         return None;
     }
     let v: Value = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
+    from_json(id, &v)
+}
+fn from_json(id: &str, v: &Value) -> Option<Credential> {
     let base = match v.get("base_url") {
+        Some(Value::Null) => None,
         Some(s) => Some(s.as_str()?),
         None => None,
     };
@@ -85,6 +89,17 @@ fn fetch(id: &'static str, prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
         _ if id == "deepseek" => "DeepSeek API",
         _ => "MiniMax",
     };
+    use std::sync::LazyLock;
+    static DEEPSEEK: LazyLock<super::AccountScope> = LazyLock::new(Default::default);
+    static MINIMAX: LazyLock<super::AccountScope> = LazyLock::new(Default::default);
+    let scope = if id == "deepseek" {
+        &DEEPSEEK
+    } else {
+        &MINIMAX
+    };
+    let prev = cred
+        .as_ref()
+        .and_then(|c| scope.previous(c.url, &c.key, prev));
     let response = cred.map(|c| {
         winhttp::request(
             "GET",
@@ -138,6 +153,12 @@ fn result(
                 snap.status = ProviderStatus::NeedsAuth;
                 snap.note = "登录已过期".into();
                 return snap;
+            }
+            if id == "deepseek"
+                && v["is_available"] == false
+                && v["balance_infos"].as_array().is_some_and(Vec::is_empty)
+            {
+                return snap; // No currency or amount to report. Discard older balances.
             }
             let lines = if id == "deepseek" {
                 balance(&v)
@@ -212,11 +233,16 @@ fn window(row: &Value, kind: &str) -> Option<(f64, Option<u64>)> {
     let pct = match field("status")?.as_u64()? {
         2 => 0.,
         1 => {
-            let raw = field("used_percent")?.as_str()?.strip_suffix('%')?;
-            if !raw.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
-                return None;
-            }
-            let used = raw.parse::<f64>().ok()?;
+            let used = match field("used_percent")? {
+                Value::String(s) => {
+                    let raw = s.strip_suffix('%').unwrap_or(s);
+                    if !raw.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
+                        return None;
+                    }
+                    raw.parse::<f64>().ok()?
+                }
+                v => v.as_f64()?,
+            };
             if !(0.0..=100.).contains(&used) {
                 return None;
             }
@@ -403,4 +429,39 @@ mod tests {
             start.elapsed()
         );
     }
+}
+
+#[test]
+fn documented_success_contracts_and_empty_wallet() {
+    use serde_json::json;
+    // https://api-docs.deepseek.com/api/get-user-balance/
+    let ds = json!({"is_available":true,"balance_infos":[{"currency":"CNY","total_balance":"110.00","granted_balance":"10.00","topped_up_balance":"100.00"}]});
+    let live = result("deepseek", "DeepSeek API", 200, &ds.to_string(), None);
+    assert_eq!(live.lines[0].value_text.as_deref(), Some("CNY 110.00"));
+    let empty = result(
+        "deepseek",
+        "DeepSeek API",
+        200,
+        r#"{"is_available":false,"balance_infos":[]}"#,
+        Some(live),
+    );
+    assert!(empty.lines.is_empty() && empty.status == ProviderStatus::Error);
+    // https://platform.minimax.cn/docs/m-plan/usage-rules and .io have identical examples.
+    let mut plan = json!({"model_remains":[{"model_name":"general","current_interval_used_percent":"8%","current_interval_total_percent":"100%","current_interval_status":1,"end_time":1796731215319u64,"remains_time":1553506,"current_weekly_used_percent":"19%","current_weekly_total_percent":"100%","current_weekly_status":1,"weekly_end_time":1797274352477u64,"weekly_remains_time":544690664}],"base_resp":{"status_code":0,"status_msg":"success"}});
+    for used in [json!("8%"), json!(8), json!("8")] {
+        plan["model_remains"][0]["current_interval_used_percent"] = used;
+        let live = result("minimax", "MiniMax CN", 200, &plan.to_string(), None);
+        let row = &live.lines[0];
+        assert_eq!(
+            (
+                row.remaining_pct,
+                row.secondary_remaining_pct,
+                row.resets_at_ms
+            ),
+            (92., Some(81.), Some(1796731215319))
+        );
+    }
+    let cfg = json!({"api_key":"test","base_url":null});
+    assert_eq!(from_json("deepseek", &cfg).unwrap().url, DS);
+    assert!(from_json("minimax", &cfg).is_none());
 }

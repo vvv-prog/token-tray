@@ -225,14 +225,25 @@ fn update_verified(before: &DetectedTool, tools: &[DetectedTool]) -> bool {
     })
 }
 fn public_registry(package: &str) -> bool {
-    let get = |key: &str| {
-        run_hidden_command_timeout(
-            "npm",
-            &["config", "get", key, "--global"],
-            Duration::from_secs(6),
-        )
-        .filter(|o| o.code == 0)
-        .map(|o| o.stdout.trim().to_owned())
+    registry_allowed(package, &mut Default::default())
+}
+fn registry_allowed(
+    package: &str,
+    cache: &mut std::collections::HashMap<String, Option<String>>,
+) -> bool {
+    let mut get = |key: &str| {
+        cache
+            .entry(key.into())
+            .or_insert_with(|| {
+                run_hidden_command_timeout(
+                    "npm",
+                    &["config", "get", key, "--global"],
+                    Duration::from_secs(6),
+                )
+                .filter(|o| o.code == 0)
+                .map(|o| o.stdout.trim().to_owned())
+            })
+            .clone()
     };
     if let Some((scope, _)) = package.split_once('/') {
         let Some(url) = get(&format!("{scope}:registry")) else {
@@ -839,6 +850,10 @@ if "%~1"=="config" (
  if "%~3"=="@deepseek-ai:registry" (echo {registry}) else (echo https://registry.npmjs.org/)
  exit /b 0
 )
+if "%~1"=="list" (
+ echo {{"dependencies":{{"@deepseek-ai/dsh":{{"version":"0.4.0-rc.1"}}}}}}
+ exit /b 0
+)
 if "%~1"=="prefix" (
  echo %~dp0
  exit /b 0
@@ -865,9 +880,17 @@ exit /b {code}
     let cmd =
         discovery::pinned_update(&tool.definition, "npm", tool.latest_version.as_deref()).unwrap();
     tool.update_command = Some(cmd.clone());
+    let scan = |def: models::ToolDefinition| {
+        discovery::scan_definitions(vec![def], |_, _, _| Some("0.4.0-rc.2".into()))
+    };
+    let blocked = scan(tool.definition.clone());
+    assert_eq!(blocked[0].status, "outdated");
+    assert!(plan(&blocked[0]).is_none() && jobs(&blocked, true).is_empty());
     let job = (tool, cmd);
     assert!(!execute(&job) && !receipt.exists());
     fake("undefined", 9);
+    let allowed = scan(job.0.definition.clone());
+    assert_eq!(jobs(&allowed, true).len(), 1);
     assert!(!execute(&job) && receipt.exists());
     fs::remove_file(&receipt).unwrap();
     fake("undefined", 0);
@@ -878,6 +901,10 @@ exit /b {code}
     assert!(!update_verified(&job.0, &[job.0.clone()]));
     fs::remove_file(&receipt).unwrap();
     fs::write(&shim, "echo unrelated").unwrap();
+    fake("https://example.org/", 0);
+    let absent = scan(job.0.definition.clone());
+    assert!(!absent[0].installed && plan(&absent[0]).is_none());
+    fake("undefined", 0);
     assert!(!execute(&job) && !receipt.exists());
     discovery::MOCK_PREFIX.with_borrow_mut(|p| *p = None);
     fs::remove_dir_all(root).unwrap();

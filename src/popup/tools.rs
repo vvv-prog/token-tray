@@ -311,14 +311,17 @@ pub(super) unsafe fn header(dc: HDC, v: &View, title: *mut c_void, detail: *mut 
                     .filter_map(|c| c.snap.low_quota().map(|v| v.2))
                     .min_by(f64::total_cmp)
             };
-            v.ink(if failed {
-                CORAL
-            } else {
-                low.map_or(MUTED, |pct| quota_color(pct, true))
-            })
+            header_color(v, active, failed, low)
         },
         if comic { DT_CENTER } else { DT_RIGHT },
     );
+}
+pub(super) fn header_color(v: &View, active: bool, failed: bool, low: Option<f64>) -> u32 {
+    v.ink(if failed || (!active && balance_alert(v)) {
+        CORAL
+    } else {
+        low.map_or(MUTED, |pct| quota_color(pct, true))
+    })
 }
 fn indicator_x(elapsed: u64) -> i32 {
     let ms = elapsed % 1800;

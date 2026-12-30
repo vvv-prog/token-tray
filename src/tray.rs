@@ -76,13 +76,8 @@ impl TrayIcon {
         let notice = self
             .alerts
             .borrow_mut()
-            .update(snaps, cfg.lang, cfg.quota_mode);
-        let Some(body) = notice else { return };
-        let title = if snaps.iter().any(|s| s.low_balance()) {
-            "TokenTray".to_owned()
-        } else {
-            format!("TokenTray · {}", cfg.quota_mode.label(cfg.lang))
-        };
+            .notification(snaps, cfg.lang, cfg.quota_mode);
+        let Some((title, body)) = notice else { return };
         let mut nid = make_nid(self.hwnd, self.hicon.get(), "");
         nid.uFlags = (nid.uFlags & NIF_GUID) | NIF_INFO;
         nid.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
