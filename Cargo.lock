@@ -192,6 +192,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "semver"
+version = "1.0.28"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
+
+[[package]]
 name = "serde"
 version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -252,10 +258,11 @@ dependencies = [
 
 [[package]]
 name = "token-tray"
-version = "0.2.8"
+version = "0.2.9"
 dependencies = [
  "aes-gcm",
  "base64",
+ "semver",
  "serde_json",
  "windows-sys",
 ]

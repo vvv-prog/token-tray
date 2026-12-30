@@ -2,7 +2,7 @@
 Product names and trademarks belong to their respective owners. These marks
 identify the tools supported by TokenTray and do not imply endorsement.
 Codex, Grok, Antigravity, Cursor, Gemini, Gemini CLI, Claude Code, OpenCode,
-Kimi, Qwen, GitHub Copilot, Cline, Goose, Z.ai and WorkBuddy use monochrome artwork from
+Kimi, Qwen, GitHub Copilot, Cline, Goose, MiniMax, DeepSeek, Z.ai and WorkBuddy use monochrome artwork from
 @lobehub/icons-static-svg 1.107.0 (https://github.com/lobehub/lobe-icons).
 Windows embeds rasterized monochrome masks derived from these SVGs.
 Aider uses the simplified rendition based on the site icon at https://aider.chat.

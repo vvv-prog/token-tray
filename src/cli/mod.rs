@@ -164,7 +164,8 @@ fn jobs(tools: &[DetectedTool], daily: bool) -> Vec<Job> {
 fn trusted_update(tool: &DetectedTool, cmd: &[String]) -> bool {
     if tool.definition.custom
         || !eligible(tool)
-        || discovery::compare_versions(
+        || discovery::tool_versions(
+            &tool.definition,
             tool.current_version.as_deref(),
             tool.latest_version.as_deref(),
         ) != "outdated"
@@ -186,6 +187,13 @@ fn trusted_update(tool: &DetectedTool, cmd: &[String]) -> bool {
     if builtin.id == "opencode" && tool.definition.packages.npm.as_deref() == Some("@opencode/cli")
     {
         builtin.packages.npm = Some("@opencode/cli".into());
+    }
+    if registry::managed_package(&builtin) {
+        return tool.definition.packages.npm == builtin.packages.npm
+            && tool.definition.binaries == builtin.binaries
+            && discovery::pinned_update(&builtin, &tool.source, tool.latest_version.as_deref())
+                .as_deref()
+                == Some(cmd);
     }
     discovery::build_update_plan(&builtin, &tool.source, path).as_deref() == Some(cmd)
 }
@@ -209,13 +217,49 @@ fn update_verified(before: &DetectedTool, tools: &[DetectedTool]) -> bool {
                     before.latest_version.as_deref(),
                     t.current_version.as_deref(),
                 ) == "outdated")
-            && discovery::compare_versions(
+            && discovery::tool_versions(
+                &t.definition,
                 t.current_version.as_deref(),
                 before.latest_version.as_deref(),
             ) == "up-to-date"
     })
 }
+fn public_registry(package: &str) -> bool {
+    let get = |key: &str| {
+        run_hidden_command_timeout(
+            "npm",
+            &["config", "get", key, "--global"],
+            Duration::from_secs(6),
+        )
+        .filter(|o| o.code == 0)
+        .map(|o| o.stdout.trim().to_owned())
+    };
+    if let Some((scope, _)) = package.split_once('/') {
+        let Some(url) = get(&format!("{scope}:registry")) else {
+            return false;
+        };
+        if url != "undefined" {
+            return public_url(&url);
+        }
+    }
+    get("registry").is_some_and(|url| public_url(&url))
+}
+fn public_url(url: &str) -> bool {
+    matches!(
+        url,
+        "https://registry.npmjs.org" | "https://registry.npmjs.org/"
+    )
+}
+
 fn execute((tool, cmd): &Job) -> bool {
+    if registry::managed_package(&tool.definition) {
+        let Some(package) = tool.definition.packages.npm.as_deref() else {
+            return false;
+        };
+        if !public_registry(package) || (tool.installed && !trusted_update(tool, cmd)) {
+            return false;
+        }
+    }
     let located = locate_tool_binary(&tool.definition);
     if tool.installed
         && tool.source == "npm"
@@ -224,6 +268,15 @@ fn execute((tool, cmd): &Job) -> bool {
         return false;
     }
     let path = located.map(|(_, p)| p.to_string_lossy().into_owned());
+    if tool.installed
+        && registry::managed_package(&tool.definition)
+        && path
+            .as_deref()
+            .and_then(|p| discovery::package_version(&tool.definition, std::path::Path::new(p)))
+            != tool.current_version
+    {
+        return false;
+    }
     if path != tool.binary_path {
         return false;
     }
@@ -677,7 +730,7 @@ fn codex_job_requires_verified_global_source_and_new_version() {
 fn background_updates_use_builtin_commands_only() {
     let mut jobs_to_run = Vec::new();
     for def in registry::builtin_tools() {
-        if def.id == "gemini-api-cli" {
+        if matches!(def.id.as_str(), "gemini-api-cli" | "zcode") {
             continue;
         }
         let source = if def.packages.npm.is_some() {
@@ -689,8 +742,13 @@ fn background_updates_use_builtin_commands_only() {
         };
         let ext = if source == "npm" { "cmd" } else { "exe" };
         let path = format!("C:/tools/{}.{ext}", def.binaries[0]);
-        let cmd = discovery::build_update_plan(&def, source, &path).unwrap();
         let mut t = sample_panel().tools[0].clone();
+        let cmd = if registry::managed_package(&def) {
+            discovery::pinned_update(&def, source, t.latest_version.as_deref())
+        } else {
+            discovery::build_update_plan(&def, source, &path)
+        }
+        .unwrap();
         t.definition = def;
         t.source = source.into();
         t.binary_path = Some(path);
@@ -699,7 +757,7 @@ fn background_updates_use_builtin_commands_only() {
         jobs_to_run.push(t);
     }
     let mut batch = jobs(&jobs_to_run, true);
-    assert_eq!(batch.len(), 13);
+    assert_eq!(batch.len(), 16);
     assert!(silent_update(Action::All, &batch));
     batch[0].1.push("extra".into());
     assert!(!silent_update(Action::All, &batch));
@@ -708,4 +766,119 @@ fn background_updates_use_builtin_commands_only() {
     custom.definition.custom = true;
     assert!(jobs(&[custom.clone()], true).is_empty());
     assert!(!silent_update(Action::All, &jobs(&[custom], false)));
+}
+
+#[test]
+fn agent_jobs_pin_prereleases_and_verify_replacement() {
+    for def in registry::builtin_tools()
+        .into_iter()
+        .filter(registry::managed_package)
+    {
+        let mut before = sample_panel().tools[0].clone();
+        before.definition = def;
+        before.binary_path = Some(format!("C:/tools/{}.cmd", before.definition.binaries[0]));
+        before.current_version = Some("0.4.0-rc.2".into());
+        before.latest_version = Some("0.4.0-rc.10".into());
+        before.update_command =
+            discovery::pinned_update(&before.definition, "npm", before.latest_version.as_deref());
+        let cmd = before.update_command.clone().unwrap();
+        assert!(cmd[3].ends_with("@0.4.0-rc.10"));
+        assert!(trusted_update(&before, &cmd));
+        assert_eq!(jobs(&[before.clone()], true).len(), 1);
+        assert!(!update_verified(&before, &[before.clone()]));
+        let mut after = before.clone();
+        after.current_version = before.latest_version.clone();
+        assert!(update_verified(&before, &[after.clone()]));
+        after.source = "native".into();
+        assert!(!update_verified(&before, &[after.clone()]));
+        assert!(!trusted_update(&after, &cmd));
+        after = before.clone();
+        after.definition.packages.npm = Some("other".into());
+        assert!(!trusted_update(&after, &cmd));
+        after = before.clone();
+        after.latest_version = Some("0.4.0-rc.1".into());
+        assert!(jobs(&[after], true).is_empty());
+        assert!(discovery::pinned_update(&before.definition, "npm", Some("1.0.0&&bad")).is_none());
+    }
+    assert!(public_url("https://registry.npmjs.org/"));
+    for url in [
+        "http://registry.npmjs.org",
+        "https://registry.npmjs.org.evil",
+        "https://registry.npmjs.org/@other",
+    ] {
+        assert!(!public_url(url));
+    }
+}
+
+#[test]
+fn isolated_npm_exec_stops_on_wrong_registry_changed_shim_or_nonzero_exit() {
+    use std::fs;
+    let root = std::env::temp_dir().join(format!("tt-fake-npm-{}", std::process::id()));
+    let folder = root.join("node_modules/@deepseek-ai/dsh/lib");
+    fs::create_dir_all(&folder).unwrap();
+    discovery::MOCK_PREFIX.with_borrow_mut(|p| *p = Some(root.clone()));
+    let npm = root.join("npm.cmd");
+    let shim = root.join("dsh.cmd");
+    let receipt = root.join("receipt");
+    let manifest = folder.parent().unwrap().join("package.json");
+    let initial =
+        r#"{"name":"@deepseek-ai/dsh","bin":{"dsh":"lib/bin.js"},"version":"0.4.0-rc.1"}"#;
+    fs::write(&manifest, initial).unwrap();
+    fs::write(folder.join("bin.js"), "").unwrap();
+    fs::write(
+        &shim,
+        r#""%_prog%" "%dp0%\node_modules\@deepseek-ai\dsh\lib\bin.js" %*"#,
+    )
+    .unwrap();
+    let fake = |registry: &str, code: i32| {
+        fs::write(
+            &npm,
+            format!(
+                r#"@echo off
+if "%~1"=="config" (
+ if "%~3"=="@deepseek-ai:registry" (echo {registry}) else (echo https://registry.npmjs.org/)
+ exit /b 0
+)
+if "%~1"=="prefix" (
+ echo %~dp0
+ exit /b 0
+)
+if not "%~1 %~2 %~3"=="install -g @deepseek-ai/dsh@0.4.0-rc.2" exit /b 8
+echo requested > "%~dp0receipt"
+exit /b {code}
+"#
+            )
+            .replace('\n', "\r\n"),
+        )
+        .unwrap();
+    };
+    fake("https://example.org/", 0);
+    assert_eq!(find_binary_in_path("npm"), Some(npm.clone()));
+    let mut tool = sample_panel().tools[0].clone();
+    tool.definition = registry::builtin_tools()
+        .into_iter()
+        .find(|t| t.id == "deepseek-harness")
+        .unwrap();
+    tool.binary_path = Some(shim.to_string_lossy().into_owned());
+    tool.current_version = Some("0.4.0-rc.1".into());
+    tool.latest_version = Some("0.4.0-rc.2".into());
+    let cmd =
+        discovery::pinned_update(&tool.definition, "npm", tool.latest_version.as_deref()).unwrap();
+    tool.update_command = Some(cmd.clone());
+    let job = (tool, cmd);
+    assert!(!execute(&job) && !receipt.exists());
+    fake("undefined", 9);
+    assert!(!execute(&job) && receipt.exists());
+    fs::remove_file(&receipt).unwrap();
+    fake("undefined", 0);
+    fs::write(&manifest, initial.replace("rc.1", "rc.3")).unwrap();
+    assert!(!execute(&job) && !receipt.exists());
+    fs::write(&manifest, initial).unwrap();
+    assert!(execute(&job) && receipt.exists());
+    assert!(!update_verified(&job.0, &[job.0.clone()]));
+    fs::remove_file(&receipt).unwrap();
+    fs::write(&shim, "echo unrelated").unwrap();
+    assert!(!execute(&job) && !receipt.exists());
+    discovery::MOCK_PREFIX.with_borrow_mut(|p| *p = None);
+    fs::remove_dir_all(root).unwrap();
 }

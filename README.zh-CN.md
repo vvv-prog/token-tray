@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>在 Windows 托盘和 Mac 菜单栏查看 AI 编程额度、重置时间和 CLI 更新。</strong><br>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.8"><img alt="Windows v0.2.8" src="https://img.shields.io/badge/Windows-v0.2.8-2563a0?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.9"><img alt="Windows v0.2.9" src="https://img.shields.io/badge/Windows-v0.2.9-2563a0?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.15"><img alt="macOS v0.4.15 Preview" src="docs/badges/macos-v0.4.15.svg"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="累计下载次数" src="docs/badges/downloads.svg"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
@@ -37,8 +37,8 @@
 
 | 平台与安装方式 | 当前版本 | 下载 |
 |---|---|---|
-| Windows x64 · 安装版（推荐一般用户） | [v0.2.8 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.8) | [下载安装包](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) |
-| Windows x64 · 便携版 | [v0.2.8 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.8) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) |
+| Windows x64 · 安装版（推荐一般用户） | [v0.2.9 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.9) | [下载安装包](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) |
+| Windows x64 · 便携版 | [v0.2.9 正式版](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.9) | [免安装 EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) |
 | macOS · Apple Silicon | [v0.4.15 预览版](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.15) | [下载 ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.15/TokenTray-0.4.15-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.15/SHA256SUMS.txt) |
 
 **Windows** · 日常使用推荐安装版，可从开始菜单启动。想免安装运行，选便携版 EXE。**Mac** · 请下载 Apple Silicon 预览版 ZIP，按[首次打开指南](#在-mac-上安装和首次打开)完成安装。GitHub 的 **Latest** 指向 Windows 正式版。
@@ -48,8 +48,8 @@
 | 功能 | Windows x64 | macOS 13 及以上 · Apple Silicon |
 |---|---|---|
 | 快速查看 | 托盘圆环显示额度，悬停查看摘要 | 菜单栏每 5 秒轮播工具图标和额度百分比 |
-| 额度来源 | [8 家](#支持的供应商)，包括 Claude Code、Codex 和 Cursor | 4 家，分别为 Codex、Kimi Code、Grok 和 Antigravity |
-| CLI 识别范围 | 内置 14 款工具 | 识别 15 个命令名，多个命令可能对应同一工具 |
+| 额度来源 | [10 家](#支持的供应商)，包括 Claude Code、Codex 和 Cursor | 4 家，分别为 Codex、Kimi Code、Grok 和 Antigravity |
+| CLI 识别范围 | 内置 18 款工具 | 识别 15 个命令名，多个命令可能对应同一工具 |
 | 外观 | 极简玻璃、浅色玻璃、Phantom 漫画风 | 跟随系统切换深浅色 |
 | 界面语言 | 10 种 | 10 种 |
 
@@ -122,6 +122,8 @@ Windows 版采用 Rust 和原生 Win32 开发，无需 WebView2 或 Electron。�
   <sub>同一个托盘图标，两个页面 · 模拟数据，150% 缩放</sub>
 </p>
 
+**v0.2.9 新增** · Windows 可识别 MiniMax CLI、MiniMax Code、DeepSeek Harness 和 ZCode，支持 DeepSeek API 余额提醒、MiniMax 套餐以及 GLM 国内外站点配置。详见[供应商设置](#支持的供应商)。
+
 **v0.2.8 新增** · 可从托盘菜单选择自动刷新间隔。整轮刷新期间连续点击会合并请求。Antigravity 支持时优先使用官方 [agy usage 命令](https://antigravity.google/docs/cli/commands/usage/)。
 
 **GitHub 项目主页** · 右键托盘图标，选择「GitHub 项目主页」即可打开仓库。首次打开面板满 7 天且累计主动打开至少 20 次后，额度页底部可能显示一条 Star 邀请。点击 × 或 Star 链接后不再提示。若忽略，至少 60 天后最多再显示一次。计数仅保存在本机。
@@ -188,9 +190,12 @@ Windows 安装版和便携版支持简体中文、繁体中文、英语、日语
 | 安装 / 检查并更新 | 首次安装、自定义命令和无法确认新版的自更新操作需要确认。无法自动处理时可查看原安装渠道。 |
 
 <details>
-<summary>14 款工具、安装渠道和隐私设置</summary>
+<summary>18 款工具、安装渠道和隐私设置</summary>
 
 - **npm** 支持 Gemini CLI、OpenAI Codex CLI、Claude Code、OpenCode、Qwen Code、GitHub Copilot CLI 和 Cline。程序会核对全局目录、包名和启动脚本，跳过 Codex 桌面版内置程序。OpenCode 1.x 和 2.x 沿用各自的包。
+- [MiniMax CLI](https://github.com/MiniMax-AI/cli)（`mmx` / `mmx-cli`）、[MiniMax Code](https://github.com/MiniMax-AI/minimax-code/blob/main/docs/installation.md)（`mcode` / `@minimax-ai/code`）和 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/cli/README.md)（`dsh` / `@deepseek-ai/dsh`）使用 npm 官方 `latest`，可能包含候选版。程序核对 Windows 的 `.cmd`、包名和入口文件，读取本地包版本。仅匹配 npm 全局目录和清单、且使用公共 npm 源的安装支持手动更新及自愿开启的每日更新。更新锁定所查版本，完成后再核验。私有前缀仅查版本，临时 npx、同名程序和桌面版不等于已安装这些 npm 工具。
+- [智谱 ZCode](https://github.com/zai-org/ZCode/blob/main/apps/zcode-cli/docs/usage/01-quickstart.md) 仅查本地版本。程序在 PATH 查找 `zcode`、`zcode-windows-x64`、`zcode-windows-arm64` 的 EXE 或指向官方入口的 CMD/BAT，用 `--version` 和 `--help` 核验。桌面版发布号不能代表 CLI，暂不比较上游或代为升级。智谱的 `coding-helper` 是另一款配置助手。
+- 同名命令、包名或 ID 的旧自定义定义优先，仍限手动操作。要使用内置管理，请先备份再移除对应自定义项。CLI 管理与额度查询独立，使用其他编程工具调用模型不会自动添加对应 CLI。
 - **Python** 工具 Aider 和 Kimi CLI 需能识别对应的 pip、pipx 或 uv 环境。
 - **原生安装** 包括 Antigravity CLI、Cursor Agent、Goose 和 Grok Build。部分 Claude Code、OpenCode 和 Copilot 安装也提供自更新命令。具体能力取决于本机版本和安装渠道。Gemini API CLI 可检查版本，需手动升级。
 - 版本查询会运行本机命令，按需访问 npm、PyPI、GitHub 和供应商服务。Cursor Agent 的版本号取自 Windows 安装脚本，程序不会执行该脚本。请仅使用可信的 PATH、工具配置和软件源。第三方工具的更新不适用 TokenTray 自身的回退机制。
@@ -224,9 +229,11 @@ Windows 安装版和便携版支持简体中文、繁体中文、英语、日语
 
 ### 低额度提醒
 
-当任一有效额度低于 **10%** 时，托盘圆环右下方会出现提示点。悬停可查看偏低的项目。两款玻璃主题用橙色标出剩余 5% 至不足 10% 的额度，低于 **5%** 时变为红色。周额度偏低时，周读数会单独加下划线。Phantom 漫画风使用斜切色块。积分、无限额度和过期缓存不触发提醒。
+当任一有效额度低于 **10%** 时，托盘圆环右下方会出现提示点。悬停可查看偏低的项目。两款玻璃主题用橙色标出剩余 5% 至不足 10% 的额度，低于 **5%** 时变为红色。周额度偏低时，周读数会单独加下划线。Phantom 漫画风使用斜切色块。Codex 积分、无限额度和过期缓存不触发提醒。
 
 同一轮新增的提醒会合并为一条静音 Windows 通知，点击即可查看详情。程序运行期间，同一家供应商的额度持续偏低时不会重复通知。恢复到 10% 或以上后，再次跌破才会重新提醒。即使系统关闭通知，仍可在托盘和详情卡片中查看警告。
+
+DeepSeek 按币种分别提醒，默认低于 **10 CNY** 或 **1 USD**，或接口报告余额不足时触发。每个币种恢复后才会再次提醒。余额不随已用或剩余视图切换，也不计入托盘百分比。
 
 ### 支持的供应商
 
@@ -239,6 +246,8 @@ Windows 安装版和便携版支持简体中文、繁体中文、英语、日语
 | **Codex (OpenAI)** | 5 小时和周额度，在线查询还可显示剩余积分 |
 | **Cursor** | 套餐和 API 额度 |
 | **GitHub Copilot** | 高级请求、聊天和补全（仅显示有限额的项目） |
+| **DeepSeek API** | 官方 API 总余额，分列 CNY 和 USD，不代表周期套餐额度 |
+| **MiniMax M Plan / Token Plan** | 通用池的 5 小时及每周剩余比例 |
 | **GLM / 智谱** | 5 小时和周额度，或当前额度 |
 | **Grok (xAI)** | 当前计费周期额度 |
 | **WorkBuddy** | 最近一次本地会话的剩余上下文空间 |
@@ -255,14 +264,19 @@ Windows 安装版和便携版支持简体中文、繁体中文、英语、日语
 | **Codex (OpenAI)** | `~\.codex\auth.json`<br>`~\.codex\state_5.sqlite` |
 | **Cursor** | `%APPDATA%\Cursor\User\globalStorage\state.vscdb`<br>`%APPDATA%\Cursor\Local State` |
 | **GitHub Copilot** | `GH_TOKEN`<br>`GITHUB_TOKEN`<br>`%APPDATA%\GitHub CLI\hosts.yml`<br>`~\.config\gh\hosts.yml`<br>`github-copilot` |
-| **GLM / 智谱** | `GLM_API_KEY`<br>`%APPDATA%\token-tray\glm.json`<br>`%APPDATA%\codenotch\glm.json`<br>`~\.claude\settings.json` |
+| **DeepSeek API** | `DEEPSEEK_API_KEY`<br>`%APPDATA%\token-tray\deepseek.json` |
+| **MiniMax M Plan / Token Plan** | `MINIMAX_PLAN_KEY` + `MINIMAX_BASE_URL`<br>`%APPDATA%\token-tray\minimax.json` |
+| **GLM / 智谱** | `GLM_API_KEY`<br>`ZHIPUAI_API_KEY`<br>`ZAI_API_KEY`<br>`%APPDATA%\token-tray\glm.json`<br>`%APPDATA%\codenotch\glm.json`<br>`~\.claude\settings.json` |
 | **Grok (xAI)** | `~\.grok\auth.json` |
 | **WorkBuddy** | `~\.workbuddy\workbuddy.db` |
 
 - **Antigravity** 优先使用本地 CSRF 令牌访问 `127.0.0.1` 上的语言服务。仅此回环请求跳过代理和证书检查。本地桥接不可用时，程序会依次在 `%LOCALAPPDATA%\agy\bin`、`~\.gemini\bin` 和 `PATH` 中的绝对路径查找 agy。每次启动后对同一版本的可执行文件用 `agy --help` 检查一次，支持时运行 `agy usage`，认证由 CLI 处理。旧版或输出格式不兼容时回退到 `agy.exe --sandbox --print-timeout 30s --print /usage`。请确保 CLI 来源可信。
 - **Codex** 可通过数据库定位最近最多 8 个未归档会话的日志，依次读取各文件末尾最多 256 KiB，找到额度数据后停止。
 - **Copilot** 还会检查 `%LOCALAPPDATA%\github-copilot` 和 `~\.config\github-copilot` 下的 `hosts.json` 和 `apps.json`。程序直接读文件，不调用 `gh`。
-- **GLM** 按表中顺序查找凭据。`GLM_API_KEY` 默认使用 Z.ai。使用 `glm.json` 时填写 `api_key`，可选填 `base_url`（默认 `https://api.z.ai`，智谱国内平台请填 `https://open.bigmodel.cn`）。仅接受 `z.ai`、`bigmodel.cn` 或其子域名的 HTTPS 地址，最终只访问对应的固定接口。使用 Claude 配置时，`env` 下需有匹配的 `ANTHROPIC_BASE_URL`，以及 `ANTHROPIC_AUTH_TOKEN` 或 `ANTHROPIC_API_KEY`。
+- **DeepSeek** 通过 [官方余额接口](https://api-docs.deepseek.com/zh-cn/api/get-user-balance/) 查询 `total_balance`，含赠送和充值余额。环境变量优先，也可在上表文件中填 `{"api_key":"YOUR_KEY"}`。如设置 `DEEPSEEK_BASE_URL` 或文件的 `base_url`，仅接受 `https://api.deepseek.com` 站点。
+- **MiniMax** 使用 [国内套餐接口](https://platform.minimax.cn/docs/m-plan/usage-rules)或[海外套餐接口](https://platform.minimax.io/docs/m-plan/usage-rules) `/backend/account/token_plan/remains_percent`。使用专用套餐密钥，须明确指定国内 `https://api.minimax.cn` 或海外 `https://api.minimax.io`。环境变量优先，或在上表文件中填 `{"api_key":"YOUR_PLAN_KEY","base_url":"https://api.minimax.cn"}`。不读取 OAuth 登录态，不接受按量付费的 `sk-api-` 密钥。读取 general 池的已用百分比并计算剩余额度，不累加模型计数。无限或缺失的窗口不显示。
+- 仅使用与账号匹配的站点，程序不会向另一站重试。JSON 文件是明文，请限制访问权限，勿将密钥放入仓库或截图。
+- **GLM** 按表中顺序查找凭据。`GLM_API_KEY` 默认使用 Z.ai，国内请同时设置 `GLM_BASE_URL=https://open.bigmodel.cn`。也可单独用国内的 `ZHIPUAI_API_KEY` 或海外的 `ZAI_API_KEY`。使用 `glm.json` 时填写 `api_key`，可选填 `base_url`（默认 `https://api.z.ai`，智谱国内平台请填 `https://open.bigmodel.cn`）。仅接受 `z.ai`、`bigmodel.cn` 或其子域名的 HTTPS 地址，最终只访问对应的固定接口。使用 Claude 配置时，`env` 下需有匹配的 `ANTHROPIC_BASE_URL`，以及 `ANTHROPIC_AUTH_TOKEN` 或 `ANTHROPIC_API_KEY`。
 
 </details>
 

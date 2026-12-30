@@ -1,0 +1,406 @@
+//! Read-only, fixed-origin APIs. No OAuth store access, region probes or key logging.
+use super::appdata_dir;
+use crate::{
+    model::{earliest, now_ms, reset_ms, ProviderSnapshot, ProviderStatus, QuotaLine, Reading},
+    winhttp,
+};
+use serde_json::Value;
+
+const DS: &str = "https://api.deepseek.com/user/balance";
+const CN: &str = "https://api.minimax.cn/backend/account/token_plan/remains_percent";
+const GLOBAL: &str = "https://api.minimax.io/backend/account/token_plan/remains_percent";
+
+struct Credential {
+    url: &'static str,
+    key: String,
+}
+
+fn credential(id: &str, key: &str, base: Option<&str>) -> Option<Credential> {
+    let key = key.trim();
+    if key.is_empty() || !key.bytes().all(|b| b.is_ascii_graphic()) {
+        return None;
+    }
+    let host = match base {
+        Some(url) => {
+            let (true, host, 443, _) = winhttp::parse_url(url.trim()).ok()? else {
+                return None;
+            };
+            host.to_ascii_lowercase()
+        }
+        None if id == "deepseek" => "api.deepseek.com".into(),
+        _ => return None,
+    };
+    let url = match (id, host.as_str()) {
+        ("deepseek", "api.deepseek.com") => DS,
+        ("minimax", "api.minimax.cn") if !key.starts_with("sk-api-") => CN,
+        ("minimax", "api.minimax.io") if !key.starts_with("sk-api-") => GLOBAL,
+        _ => return None,
+    };
+    Some(Credential {
+        url,
+        key: key.into(),
+    })
+}
+
+fn read(id: &str) -> Option<Credential> {
+    let (key, url) = match id {
+        "deepseek" => ("DEEPSEEK_API_KEY", "DEEPSEEK_BASE_URL"),
+        "minimax" => ("MINIMAX_PLAN_KEY", "MINIMAX_BASE_URL"),
+        _ => return None,
+    };
+    if let Some(key) = std::env::var_os(key) {
+        let url = std::env::var_os(url);
+        let base = match url.as_ref() {
+            Some(s) => Some(s.to_str()?),
+            None => None,
+        };
+        return credential(id, key.to_str()?, base);
+    }
+    let path = appdata_dir()?.join("token-tray").join(format!("{id}.json"));
+    if !path.is_absolute() || std::fs::metadata(&path).ok()?.len() > 16384 {
+        return None;
+    }
+    let v: Value = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
+    let base = match v.get("base_url") {
+        Some(s) => Some(s.as_str()?),
+        None => None,
+    };
+    credential(id, v["api_key"].as_str()?, base)
+}
+pub(super) fn present(id: &str) -> bool {
+    read(id).is_some()
+}
+pub(super) fn deepseek(prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
+    fetch("deepseek", prev)
+}
+pub(super) fn minimax(prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
+    fetch("minimax", prev)
+}
+
+fn fetch(id: &'static str, prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
+    let cred = read(id);
+    let name = match cred.as_ref().map(|c| c.url) {
+        Some(CN) => "MiniMax CN",
+        Some(GLOBAL) => "MiniMax Global",
+        _ if id == "deepseek" => "DeepSeek API",
+        _ => "MiniMax",
+    };
+    let response = cred.map(|c| {
+        winhttp::request(
+            "GET",
+            c.url,
+            &[
+                ("Authorization", &format!("Bearer {}", c.key)),
+                ("Accept", "application/json"),
+            ],
+            None,
+            12000,
+            false,
+        )
+        .ok()
+    });
+    let (status, body) = match response.as_ref() {
+        Some(Some(r)) => (r.status, r.body.as_str()),
+        Some(None) => (0, ""),
+        None => (401, ""),
+    };
+    result(id, name, status, body, prev)
+}
+
+fn result(
+    id: &'static str,
+    name: &'static str,
+    status: u16,
+    body: &str,
+    prev: Option<ProviderSnapshot>,
+) -> ProviderSnapshot {
+    let mut snap = ProviderSnapshot {
+        id,
+        name,
+        status: ProviderStatus::Error,
+        lines: vec![],
+        note: "未获取到额度".into(),
+        fetched_at_ms: now_ms(),
+    };
+    if matches!(status, 401 | 403) {
+        snap.status = ProviderStatus::NeedsAuth;
+        snap.note = "登录已过期".into();
+        return snap;
+    }
+    if status == 200 && body.len() <= 256 * 1024 {
+        if let Ok(v) = serde_json::from_str::<Value>(body) {
+            if id == "minimax"
+                && matches!(
+                    v["base_resp"]["status_code"].as_i64(),
+                    Some(1003 | 1004 | 1016)
+                )
+            {
+                snap.status = ProviderStatus::NeedsAuth;
+                snap.note = "登录已过期".into();
+                return snap;
+            }
+            let lines = if id == "deepseek" {
+                balance(&v)
+            } else {
+                quota(&v)
+            };
+            if let Some(lines) = lines {
+                snap.status = ProviderStatus::Ok;
+                snap.lines = lines;
+                snap.note = "实时".into();
+                return snap;
+            }
+        }
+    }
+    if let Some(mut old) = prev.filter(|s| s.id == id && s.name == name && !s.lines.is_empty()) {
+        old.status = ProviderStatus::Stale;
+        old.note = "使用上次缓存".into();
+        return old;
+    }
+    snap
+}
+
+fn balance(v: &Value) -> Option<Vec<QuotaLine>> {
+    let available = v["is_available"].as_bool()?;
+    let list = v["balance_infos"].as_array()?;
+    if !(1..=2).contains(&list.len()) {
+        return None;
+    }
+    let mut seen = Vec::new();
+    let mut lines = Vec::new();
+    for row in list {
+        let (currency, threshold) = match row["currency"].as_str()? {
+            "CNY" => ("CNY", 10.),
+            "USD" => ("USD", 1.),
+            _ => return None,
+        };
+        if seen.contains(&currency) {
+            return None;
+        }
+        seen.push(currency);
+        let raw = row["total_balance"].as_str()?;
+        let decimal = raw.strip_prefix('-').unwrap_or(raw);
+        if raw.len() > 24
+            || !decimal
+                .split('.')
+                .all(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
+        {
+            return None;
+        }
+        let amount = raw.parse::<f64>().ok()?;
+        let low = !available || amount < threshold;
+        lines.push(QuotaLine {
+            label: "API 余额".into(),
+            remaining_pct: 0.,
+            secondary_label: None,
+            secondary_remaining_pct: None,
+            resets_at_ms: None,
+            value_text: Some(Reading::Balance {
+                currency,
+                display: format!("{currency} {raw}"),
+                low,
+            }),
+        });
+    }
+    Some(lines)
+}
+
+// https://platform.minimax.io/docs/m-plan/usage-rules
+// The published API reports used percentages, unlike the legacy CLI counts.
+fn window(row: &Value, kind: &str) -> Option<(f64, Option<u64>)> {
+    let field = |key: &str| row.get(format!("current_{kind}_{key}"));
+    let pct = match field("status")?.as_u64()? {
+        2 => 0.,
+        1 => {
+            let raw = field("used_percent")?.as_str()?.strip_suffix('%')?;
+            if !raw.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
+                return None;
+            }
+            let used = raw.parse::<f64>().ok()?;
+            if !(0.0..=100.).contains(&used) {
+                return None;
+            }
+            100. - used
+        }
+        _ => return None, // 3 = unlimited (e.g. Scale has no 5-hour cap)
+    };
+    let end = if kind == "interval" {
+        "end_time"
+    } else {
+        "weekly_end_time"
+    };
+    Some((pct, reset_ms(&row[end])))
+}
+
+fn quota(v: &Value) -> Option<Vec<QuotaLine>> {
+    if v["base_resp"]["status_code"].as_i64() != Some(0) {
+        return None;
+    }
+    let items = v["model_remains"].as_array()?;
+    // Avoid summing shared pools or mistaking a video/speech quota for coding.
+    let row = items.iter().find(|r| r["model_name"] == "general")?;
+    let current = window(row, "interval");
+    let week = window(row, "weekly");
+    let (remaining_pct, reset) = current.or(week)?;
+    let secondary = current.and(week);
+    Some(vec![QuotaLine {
+        label: if current.is_some() {
+            "5h 额度"
+        } else {
+            "周额度"
+        }
+        .into(),
+        remaining_pct,
+        secondary_label: secondary.map(|_| "周".into()),
+        secondary_remaining_pct: secondary.map(|w| w.0),
+        resets_at_ms: earliest(reset, secondary.and_then(|w| w.1)),
+        value_text: None,
+    }])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        config::{Lang, QuotaMode},
+        model::{build_tooltip, overall_min_remaining, LowAlerts},
+    };
+    use serde_json::json;
+    const CASH: &str = r#"{"is_available":true,"balance_infos":[{"currency":"CNY","total_balance":"9.99"},{"currency":"USD","total_balance":"1.00"}]}"#;
+    const PLAN: &str = r#"{"base_resp":{"status_code":0},"model_remains":[{"model_name":"speech","current_interval_status":1,"current_interval_used_percent":"1%"},{"model_name":"general","current_interval_status":1,"current_interval_used_percent":"17%","current_weekly_status":1,"current_weekly_used_percent":"97%","end_time":1900000000000,"weekly_end_time":1890000000000}]}"#;
+    #[test]
+    fn credential_boundaries() {
+        for (base, url) in [
+            ("https://api.minimax.cn/v1", CN),
+            ("https://API.minimax.io/", GLOBAL),
+        ] {
+            assert_eq!(credential("minimax", "test", Some(base)).unwrap().url, url);
+            assert!(credential("minimax", "sk-api-dummy", Some(base)).is_none());
+            assert!(credential("deepseek", "test", Some(base)).is_none());
+        }
+        assert_eq!(credential("deepseek", "test", None).unwrap().url, DS);
+        assert!(credential("minimax", "test", None).is_none());
+        for base in [
+            "http://api.minimax.io",
+            "https://api.minimax.io.attacker.example",
+            "https://evil@api.minimax.cn",
+            "https://api.minimax.io:8443",
+            "https://api.deepseek.com.evil",
+            "https://invalid/#api.deepseek.com",
+        ] {
+            for id in ["deepseek", "minimax"] {
+                assert!(credential(id, "test", Some(base)).is_none());
+            }
+        }
+        assert!(credential("deepseek", "test\r\nInjected: value", None).is_none());
+    }
+    #[test]
+    fn currency_alerts_are_independent_and_never_percentages() {
+        let live = |body: &str| result("deepseek", "DeepSeek API", 200, body, None);
+        let first = live(CASH);
+        assert!(first.low_balance() && first.low_quota().is_none());
+        assert_eq!(overall_min_remaining(std::slice::from_ref(&first)), None);
+        for lang in crate::i18n::LANGS {
+            for mode in [QuotaMode::Used, QuotaMode::Remaining] {
+                let tip = build_tooltip(std::slice::from_ref(&first), lang, mode);
+                assert!(tip.contains("CNY 9.99") && tip.contains("USD 1.00") && !tip.contains('%'));
+            }
+        }
+        let mut alerts = LowAlerts::default();
+        let mut poll = |s| alerts.update(&[s], Lang::En, QuotaMode::Used);
+        let notice = poll(first.clone()).unwrap();
+        assert!(notice.contains("CNY") && !notice.contains("USD") && !notice.contains('%'));
+        for (status, body) in [
+            (429, ""),
+            (500, ""),
+            (0, ""),
+            (200, "not json"),
+            (200, "{}"),
+        ] {
+            let old = result(
+                "deepseek",
+                "DeepSeek API",
+                status,
+                body,
+                Some(first.clone()),
+            );
+            assert_eq!(old.status, ProviderStatus::Stale);
+            assert_eq!(old.fetched_at_ms, first.fetched_at_ms);
+            assert!(!old.low_balance() && poll(old).is_none());
+            assert!(poll(first.clone()).is_none());
+        }
+        let both = live(&CASH.replace("1.00", "0.01"));
+        let notice = poll(both).unwrap();
+        assert!(notice.contains("USD") && !notice.contains("CNY"));
+        assert!(poll(live(&CASH.replace("9.99", "10.00"))).is_none());
+        assert!(poll(first.clone()).is_some());
+        assert!(live(&CASH.replace("true", "false").replace("9.99", "100.00")).low_balance());
+        for code in [401, 403] {
+            let expired = result("deepseek", "DeepSeek API", code, "", Some(first.clone()));
+            assert!(expired.lines.is_empty() && expired.status == ProviderStatus::NeedsAuth);
+        }
+        for bad in ["NaN", "-inf", "1e3", "1.1.1", "", "0.1 USD"] {
+            assert_eq!(
+                live(&CASH.replace("9.99", bad)).status,
+                ProviderStatus::Error
+            );
+        }
+        for currency in ["USD", "EUR"] {
+            assert!(live(&CASH.replace("CNY", currency)).lines.is_empty());
+        }
+    }
+    #[test]
+    fn plan_windows_are_not_speech_credits_or_spent_counts() {
+        let live = result("minimax", "MiniMax CN", 200, PLAN, None);
+        let l = &live.lines[0];
+        assert_eq!(
+            (l.remaining_pct, l.secondary_remaining_pct, l.resets_at_ms),
+            (83., Some(3.), Some(1890000000000))
+        );
+        assert!(live.low_quota().unwrap().1);
+        for code in [1003, 1004, 1016] {
+            let body = json!({"base_resp":{"status_code":code}}).to_string();
+            let expired = result("minimax", "MiniMax CN", 200, &body, Some(live.clone()));
+            assert!(expired.lines.is_empty() && expired.status == ProviderStatus::NeedsAuth);
+        }
+        let mut scale: Value = serde_json::from_str(PLAN).unwrap();
+        scale["model_remains"][1]["current_interval_status"] = json!(3);
+        let weekly = quota(&scale).unwrap();
+        assert_eq!(weekly[0].label, "周额度");
+        assert_eq!(weekly[0].remaining_pct, 3.);
+        let other = result("minimax", "MiniMax Global", 500, "", Some(live));
+        assert!(other.lines.is_empty());
+        for row in [
+            json!({"model_name":"video","current_interval_remaining_percent":4}),
+            json!({"model_name":"general","current_interval_total_count":0,"current_interval_usage_count":0}),
+            json!({"model_name":"general","current_interval_status":1,"current_interval_used_percent":"101%"}),
+            json!({"model_name":"general","current_interval_status":3,"current_interval_used_percent":"100%"}),
+            json!({"model_name":"general","current_weekly_total_count":5,"current_weekly_usage_count":6}),
+        ] {
+            assert!(quota(&json!({"base_resp":{"status_code":0},"model_remains":[row]})).is_none());
+        }
+        let mut v: Value = serde_json::from_str(PLAN).unwrap();
+        v["base_resp"]["status_code"] = json!(1004);
+        assert!(quota(&v).is_none());
+        assert_eq!(
+            window(&json!({"current_weekly_status":2}), "weekly")
+                .unwrap()
+                .0,
+            0.
+        );
+    }
+    #[test]
+    fn fixture_cost() {
+        let start = std::time::Instant::now();
+        for _ in 0..10000 {
+            for (id, body) in [("deepseek", CASH), ("minimax", PLAN)] {
+                let s = result(id, id, 200, std::hint::black_box(body), None);
+                assert_eq!(s.status, ProviderStatus::Ok);
+            }
+        }
+        println!(
+            "20,000 local fixture parses in {:?}; excludes network, UI and child processes",
+            start.elapsed()
+        );
+    }
+}

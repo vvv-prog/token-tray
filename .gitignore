@@ -5,6 +5,8 @@
 *.tmp
 config.json
 glm.json
+deepseek.json
+minimax.json
 .DS_Store
 Thumbs.db
 .env

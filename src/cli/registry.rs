@@ -13,6 +13,33 @@ fn config_dir() -> Option<PathBuf> {
         .map(|p| p.join(".aicli-manager"))
 }
 
+// Keep package identities separate from executable names. In particular, dsh
+// and mmx are short names also used by unrelated programs.
+pub(super) fn managed_package(def: &ToolDefinition) -> bool {
+    !def.custom
+        && matches!(
+            def.id.as_str(),
+            "minimax-cli" | "minimax-code" | "deepseek-harness"
+        )
+}
+
+fn agent(id: &str, name: &str, bin: &str, repo: &str, npm: Option<&str>) -> ToolDefinition {
+    ToolDefinition {
+        custom: false,
+        id: id.into(),
+        name: name.into(),
+        homepage: format!("https://github.com/{repo}"),
+        binaries: vec![bin.into()],
+        version_args: vec!["--version".into()],
+        packages: PackageIdentifiers {
+            npm: npm.map(String::from),
+            ..Default::default()
+        },
+        self_update_cmd: None,
+        extra_win_paths: vec![],
+    }
+}
+
 pub fn builtin_tools() -> Vec<ToolDefinition> {
     vec![
         ToolDefinition {
@@ -208,6 +235,28 @@ pub fn builtin_tools() -> Vec<ToolDefinition> {
             self_update_cmd: Some(vec!["grok".into(), "update".into()]),
             extra_win_paths: vec!["~/.grok/bin/grok.exe".into()],
         },
+        agent(
+            "minimax-cli",
+            "MiniMax CLI",
+            "mmx",
+            "MiniMax-AI/cli",
+            Some("mmx-cli"),
+        ),
+        agent(
+            "minimax-code",
+            "MiniMax Code",
+            "mcode",
+            "MiniMax-AI/minimax-code",
+            Some("@minimax-ai/code"),
+        ),
+        agent(
+            "deepseek-harness",
+            "DeepSeek Harness",
+            "dsh",
+            "deepseek-ai/deepseek-harness",
+            Some("@deepseek-ai/dsh"),
+        ),
+        agent("zcode", "ZCode", "zcode", "zai-org/ZCode", None),
     ]
 }
 
@@ -245,7 +294,21 @@ fn catalog(cfg: &Value, manual: bool) -> Vec<ToolDefinition> {
     tools.retain(|t| !disabled.contains(&t.id));
     if let Some(list) = cfg["customTools"].as_array() {
         for custom in list.iter().filter_map(custom_tool) {
-            tools.retain(|t| t.id != custom.id);
+            // A previous manual definition must never silently become a daily job.
+            // Match by command/package too, since legacy IDs were user-selected.
+            tools.retain(|t| {
+                let new_agent = managed_package(t) || (!t.custom && t.id == "zcode");
+                let overlap = new_agent
+                    && (t
+                        .binaries
+                        .iter()
+                        .any(|bin| custom.binaries.iter().any(|b| b.eq_ignore_ascii_case(bin)))
+                        || t.packages
+                            .npm
+                            .as_ref()
+                            .is_some_and(|pkg| Some(pkg) == custom.packages.npm.as_ref()));
+                t.id != custom.id && !overlap
+            });
             if manual && !disabled.contains(&custom.id) {
                 tools.push(custom)
             }
@@ -303,4 +366,19 @@ fn imported_tools_are_manual_only_and_respect_disables() {
     assert_eq!(defs.iter().filter(|t| t.custom).count(), 1);
     assert!(!defs.iter().any(|t| t.id == "codex"));
     assert!(!catalog(&cfg, false).iter().any(|t| t.custom));
+}
+
+#[test]
+fn old_agent_entries_remain_manual_and_do_not_duplicate_builtins() {
+    let cfg = serde_json::json!({"customTools":[
+        {"id":"my-mmx","name":"Local","binaries":["MMX"]},
+        {"id":"other","name":"Private","binaries":["private"],"packages":{"npm":"@deepseek-ai/dsh"}},
+        {"id":"minimax-code","name":"Mine","binaries":["mine"]}
+    ]});
+    let manual = catalog(&cfg, true);
+    assert_eq!(manual.len(), builtin_tools().len());
+    assert_eq!(manual.iter().filter(|t| t.custom).count(), 3);
+    assert!(!catalog(&cfg, false)
+        .iter()
+        .any(|t| managed_package(t) || t.custom));
 }

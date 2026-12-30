@@ -304,6 +304,11 @@ fn usage_command(exe: &std::path::Path) -> Command {
         .env_remove("GH_TOKEN")
         .env_remove("GITHUB_TOKEN")
         .env_remove("GLM_API_KEY")
+        .env_remove("ZAI_API_KEY")
+        .env_remove("ZHIPUAI_API_KEY")
+        .env_remove("MINIMAX_API_KEY")
+        .env_remove("MINIMAX_PLAN_KEY")
+        .env_remove("DEEPSEEK_API_KEY")
         .env_remove("ANTHROPIC_API_KEY")
         .env_remove("ANTHROPIC_AUTH_TOKEN")
         .env_remove("OPENAI_API_KEY");

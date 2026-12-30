@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Track AI coding quotas, reset times and CLI updates in the Windows system tray or Mac menu bar.</strong><br>
-  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.8"><img alt="Windows v0.2.8" src="https://img.shields.io/badge/Windows-v0.2.8-2563a0?style=flat-square"></a>
+  <a href="https://github.com/vvv-prog/token-tray/releases/tag/v0.2.9"><img alt="Windows v0.2.9" src="https://img.shields.io/badge/Windows-v0.2.9-2563a0?style=flat-square"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.15"><img alt="macOS v0.4.15 Preview" src="docs/badges/macos-v0.4.15.svg"></a>
   <a href="https://github.com/vvv-prog/token-tray/releases"><img alt="Total downloads" src="docs/badges/downloads.svg"></a>
   <a href="LICENSE"><img alt="MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-805AD5?style=flat-square"></a>
@@ -37,8 +37,8 @@
 
 | Edition | Version | Download |
 |---|---|---|
-| Windows x64 · Installer (recommended for most users) | [v0.2.8 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.8) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) |
-| Windows x64 · Portable | [v0.2.8 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.8) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) |
+| Windows x64 · Installer (recommended for most users) | [v0.2.9 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.9) | [Download installer](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray-setup-x64.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS-setup.txt) |
+| Windows x64 · Portable | [v0.2.9 stable](https://github.com/vvv-prog/token-tray/releases/tag/v0.2.9) | [Portable EXE](https://github.com/vvv-prog/token-tray/releases/latest/download/token-tray.exe) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/latest/download/SHA256SUMS.txt) |
 | macOS · Apple Silicon | [v0.4.15 preview](https://github.com/vvv-prog/token-tray/releases/tag/macos-v0.4.15) | [Download ZIP](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.15/TokenTray-0.4.15-macos-arm64.zip) · [SHA-256](https://github.com/vvv-prog/token-tray/releases/download/macos-v0.4.15/SHA256SUMS.txt) |
 
 **Windows** · Choose the installer for a Start menu shortcut or the portable EXE to run without setup. **Mac** · Download the Apple Silicon ZIP and follow the [first-launch instructions](#install-and-open-on-macos). GitHub’s **Latest** points to the Windows stable release.
@@ -48,8 +48,8 @@
 | Feature | Windows x64 | macOS 13+ · Apple Silicon |
 |---|---|---|
 | Quick view | Hover over the tray ring for a quota summary | The menu bar cycles through tools and percentages every 5 seconds |
-| Quota sources | [8 providers](#providers), including Claude Code, Codex and Cursor | 4 sources — Codex, Kimi Code, Grok and Antigravity |
-| CLI detection | 14 built-in tools | 15 command names. Multiple commands can point to one tool. |
+| Quota sources | [10 providers](#providers), including Claude Code, Codex and Cursor | 4 sources — Codex, Kimi Code, Grok and Antigravity |
+| CLI detection | 18 built-in tools | 15 command names. Multiple commands can point to one tool. |
 | Appearance | Glass, Light Glass or Phantom Comic | Follows the system’s light or dark appearance |
 | Interface languages | 10 | 10 |
 
@@ -122,6 +122,8 @@ The native Rust and Win32 app runs without WebView2 or Electron. Choose the inst
   <sub>Two tabs in one tray app · Sample data at 150% scaling</sub>
 </p>
 
+**New in v0.2.9** · Windows now recognizes MiniMax CLI, MiniMax Code, DeepSeek Harness and ZCode. [Provider setup](#providers) covers DeepSeek API balances, MiniMax M Plan / Token Plan and regional GLM keys.
+
 **New in v0.2.8** · Choose a refresh interval from the tray menu. Repeated clicks during a full refresh share the same round. Antigravity uses the dedicated [agy usage command](https://antigravity.google/docs/cli/commands/usage/) when available.
 
 **GitHub project** · Right-click the tray icon and choose **GitHub project** to open the repository. After 7 days and 20 manual panel opens, the quota tab may show a small Star invitation. Dismiss it with × or follow the Star link to hide it permanently. If ignored, it can appear once more after 60 days. These counters stay on your PC.
@@ -188,9 +190,12 @@ Open **CLI** to see installed tools, with available updates first. **Catalog** l
 | Install / Run updater | New installs, custom commands and self-updates without a confirmed newer version require confirmation. For unsupported installations, see the original distribution channel. |
 
 <details>
-<summary>All 14 tools, installation channels and privacy</summary>
+<summary>All 18 tools, installation channels and privacy</summary>
 
 - **npm** covers Gemini CLI, OpenAI Codex CLI, Claude Code, OpenCode, Qwen Code, GitHub Copilot CLI and Cline. TokenTray checks the global prefix, package name and launcher. It skips the Codex desktop app’s bundled executable and keeps OpenCode 1.x and 2.x on their respective packages.
+- [MiniMax CLI](https://github.com/MiniMax-AI/cli) (`mmx` / `mmx-cli`), [MiniMax Code](https://github.com/MiniMax-AI/minimax-code/blob/main/docs/installation.md) (`mcode` / `@minimax-ai/code`) and [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/cli/README.md) use the public npm `latest` tag, which can include release candidates. TokenTray checks the Windows `.cmd` launcher, package identity and entry point before reading the local package version. Manual and opt-in daily updates require a matching global npm prefix and inventory, and the public registry. Updates pin the checked version and verify the result. Private prefixes support checks only. Temporary npx runs, unrelated namesakes and desktop apps do not establish an npm installation.
+- [ZCode](https://github.com/zai-org/ZCode/blob/main/apps/zcode-cli/docs/usage/01-quickstart.md) supports local checks only. TokenTray looks on PATH for `zcode`, `zcode-windows-x64` or `zcode-windows-arm64` executables or CMD/BAT launchers referencing the CLI entry point and checks `--version` and `--help`. Desktop releases do not establish the CLI version, so upstream comparison and upgrades are disabled. Z.ai’s `coding-helper` is a separate configuration utility.
+- Existing custom entries matching these commands, packages or IDs retain manual control. Back up and remove the matching custom definition to use built-in management. CLI management is independent of usage checks and model choices in other coding tools.
 - **Python** tools Aider and Kimi CLI require a matching pip, pipx or uv environment.
 - **Native installations** include Antigravity CLI, Cursor Agent, Goose and Grok Build. Some Claude Code, OpenCode and Copilot installations also support self-updates. Support depends on the local version and installation channel. Gemini API CLI supports version checks and requires manual upgrades.
 - Version checks run local commands and contact npm, PyPI, GitHub or vendor services as needed. TokenTray reads the Cursor Agent version from the Windows installer script without executing it. Use trusted PATH entries, tool settings and package sources. TokenTray’s rollback mechanism does not cover third-party tools.
@@ -224,9 +229,11 @@ The panel scales for the display where you open it. The tray icon also adapts to
 
 ### Low quota alerts
 
-When any current reading falls **below 10%**, a dot appears at the lower right of the tray ring. Hover to see affected providers. Both Glass themes use orange for 5% to under 10% remaining and red for **under 5%**. A low weekly reading gets its own underline, independent of the primary limit. Phantom Comic uses a slanted badge. Credit balances, unlimited plans and stale data do not trigger alerts.
+When any current reading falls **below 10%**, a dot appears at the lower right of the tray ring. Hover to see affected providers. Both Glass themes use orange for 5% to under 10% remaining and red for **under 5%**. A low weekly reading gets its own underline, independent of the primary limit. Phantom Comic uses a slanted badge. Codex credits, unlimited plans and stale data do not trigger alerts.
 
-TokenTray groups new alerts from each refresh into one silent Windows notification. Click it to open the details panel. During a session, a provider triggers another notification only after its readings recover to at least 10% and drop again. The tray and panel warnings remain visible even if Windows suppresses notifications.
+TokenTray groups new alerts from each refresh into one silent Windows notification. Click it to open the details panel. During a session, a percentage-based provider triggers another notification only after its readings recover to at least 10% and drop again. The tray and panel warnings remain visible even if Windows suppresses notifications.
+
+DeepSeek alerts separately below **CNY 10** or **USD 1**, or when the API reports insufficient balance. Each currency rearms after recovery. Cash stays in its original currency in both views and is excluded from the tray percentage.
 
 ### Providers
 
@@ -239,6 +246,8 @@ Available counters depend on your plan and the response. Cached or local data ma
 | **Codex (OpenAI)** | 5-hour and weekly limits, plus credits from the online response |
 | **Cursor** | Plan and API quotas |
 | **GitHub Copilot** | Premium requests, chat and completions (limited counters only) |
+| **DeepSeek API** | API account balance in CNY and/or USD, separate from periodic plan limits |
+| **MiniMax M Plan / Token Plan** | 5-hour and weekly remaining percentages for the shared general pool |
 | **GLM (Z.ai)** | 5-hour and weekly limits, or current quota |
 | **Grok (xAI)** | Current billing period |
 | **WorkBuddy** | Context space left in the latest local session |
@@ -255,14 +264,19 @@ Available counters depend on your plan and the response. Cached or local data ma
 | **Codex (OpenAI)** | `~\.codex\auth.json`<br>`~\.codex\state_5.sqlite` |
 | **Cursor** | `%APPDATA%\Cursor\User\globalStorage\state.vscdb`<br>`%APPDATA%\Cursor\Local State` |
 | **GitHub Copilot** | `GH_TOKEN`<br>`GITHUB_TOKEN`<br>`%APPDATA%\GitHub CLI\hosts.yml`<br>`~\.config\gh\hosts.yml`<br>`github-copilot` |
-| **GLM (Z.ai)** | `GLM_API_KEY`<br>`%APPDATA%\token-tray\glm.json`<br>`%APPDATA%\codenotch\glm.json`<br>`~\.claude\settings.json` |
+| **DeepSeek API** | `DEEPSEEK_API_KEY`<br>`%APPDATA%\token-tray\deepseek.json` |
+| **MiniMax M Plan / Token Plan** | `MINIMAX_PLAN_KEY` + `MINIMAX_BASE_URL`<br>`%APPDATA%\token-tray\minimax.json` |
+| **GLM (Z.ai)** | `GLM_API_KEY`<br>`ZHIPUAI_API_KEY`<br>`ZAI_API_KEY`<br>`%APPDATA%\token-tray\glm.json`<br>`%APPDATA%\codenotch\glm.json`<br>`~\.claude\settings.json` |
 | **Grok (xAI)** | `~\.grok\auth.json` |
 | **WorkBuddy** | `~\.workbuddy\workbuddy.db` |
 
 - **Antigravity** first contacts the language server on `127.0.0.1` with a local CSRF token. Only this loopback request bypasses proxy and certificate checks. If the bridge is unavailable, TokenTray checks `agy --help` once per detected binary revision per session. It runs `agy usage` when advertised, falling back to `agy.exe --sandbox --print-timeout 30s --print /usage` for older versions or incompatible output. The CLI handles authentication. TokenTray looks for it in `%LOCALAPPDATA%\agy\bin`, `~\.gemini\bin`, then absolute directories on `PATH`. Use a trusted CLI.
 - **Codex** can use the database to locate up to eight recent unarchived session logs and read the last 256 KiB of each until it finds quota data.
 - **Copilot** also checks `hosts.json` and `apps.json` under `%LOCALAPPDATA%\github-copilot` and `~\.config\github-copilot`. It reads files directly and does not invoke `gh`.
-- **GLM** uses the sources above in order. `GLM_API_KEY` selects Z.ai. In `glm.json`, set `api_key` and optionally `base_url` (default `https://api.z.ai`, use `https://open.bigmodel.cn` for BigModel). Only HTTPS URLs under `z.ai` or `bigmodel.cn` select a fixed endpoint. Claude settings require a matching `env.ANTHROPIC_BASE_URL` and either `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_API_KEY` in `env`.
+- **DeepSeek** reads `total_balance`, including granted and topped-up funds, from the [official balance endpoint](https://api-docs.deepseek.com/api/get-user-balance/). Use the environment key first or put `{"api_key":"YOUR_KEY"}` in the file above. If set, `DEEPSEEK_BASE_URL` or the file’s `base_url` must select `https://api.deepseek.com`.
+- **MiniMax** uses the [published plan endpoint](https://platform.minimax.io/docs/m-plan/usage-rules) `/backend/account/token_plan/remains_percent`. Supply a plan key and explicitly select `https://api.minimax.cn` (China) or `https://api.minimax.io` (global). Environment settings take priority. Alternatively use `{"api_key":"YOUR_PLAN_KEY","base_url":"https://api.minimax.io"}` in the file above. OAuth sessions and pay-as-you-go `sk-api-` keys are excluded. TokenTray converts used percentages for the general pool to remaining percentages. Unlimited or missing windows are omitted.
+- Choose the site matching your account. TokenTray never retries a key on another site. Restrict access to plaintext JSON files and keep credentials out of repositories and screenshots.
+- **GLM** uses the sources above in order. `GLM_API_KEY` defaults to Z.ai. Set `GLM_BASE_URL=https://open.bigmodel.cn` for China. The site-specific alternatives are `ZHIPUAI_API_KEY` (China) and `ZAI_API_KEY` (global). In `glm.json`, set `api_key` and optionally `base_url` (default `https://api.z.ai`, use `https://open.bigmodel.cn` for BigModel). Only HTTPS URLs under `z.ai` or `bigmodel.cn` select a fixed endpoint. Claude settings require a matching `env.ANTHROPIC_BASE_URL` and either `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_API_KEY` in `env`.
 
 </details>
 

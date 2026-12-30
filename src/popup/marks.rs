@@ -1,5 +1,5 @@
 //! 64x64 alpha masks rasterized with @resvg/resvg-js 2.6.2 (fitTo width 64).
-//! Sources are macos/src/marks/*.svg except zai and workbuddy (see marks/NOTICE.txt)
+//! Sources are macos/src/marks/*.svg except zai, deepseek, minimax and workbuddy (see marks/NOTICE.txt)
 //! and the generic terminal prompt. No SVG parser or asset lookup at runtime.
 use super::*;
 
@@ -13,7 +13,9 @@ fn artwork(id: &str) -> &'static Mask {
         "codex" => include_bytes!("marks/codex.mask"),
         "cursor" | "cursor-agent" => include_bytes!("marks/cursor.mask"),
         "copilot" | "copilot-cli" => include_bytes!("marks/githubcopilot.mask"),
-        "glm" => include_bytes!("marks/zai.mask"),
+        "minimax" | "minimax-cli" | "minimax-code" => include_bytes!("marks/minimax.mask"),
+        "deepseek" | "deepseek-harness" => include_bytes!("marks/deepseek.mask"),
+        "glm" | "zcode" => include_bytes!("marks/zai.mask"),
         "grok" => include_bytes!("marks/grok.mask"),
         "workbuddy" => include_bytes!("marks/workbuddy.mask"),
         "gemini-cli" => include_bytes!("marks/geminicli.mask"),
@@ -93,6 +95,10 @@ fn distinct_product_marks_and_terminal_fallback() {
         );
     }
     for (provider, cli) in [
+        ("minimax", "minimax-cli"),
+        ("minimax", "minimax-code"),
+        ("deepseek", "deepseek-harness"),
+        ("glm", "zcode"),
         ("claude", "claude-code"),
         ("cursor", "cursor-agent"),
         ("copilot", "copilot-cli"),

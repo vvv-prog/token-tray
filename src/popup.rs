@@ -1431,14 +1431,26 @@ unsafe fn draw_glass(hdc: HDC, client: &RECT, view: &View) {
                     hdc,
                     &value,
                     rect(s(LEFT + 84), y, s(RIGHT - 14), m.text_h),
-                    ink(if fresh { TITLE } else { MUTED }),
+                    ink(if !fresh {
+                        MUTED
+                    } else if line.low_balance() {
+                        CORAL
+                    } else {
+                        TITLE
+                    }),
                     DT_RIGHT,
                 );
                 rounded(
                     hdc,
                     rect(right - dot, y + m.text_h / 2 - dot / 2, right, dot),
                     dot,
-                    ink(if fresh { CREDIT } else { MUTED }),
+                    ink(if !fresh {
+                        MUTED
+                    } else if line.low_balance() {
+                        CORAL
+                    } else {
+                        CREDIT
+                    }),
                 );
                 continue;
             }
@@ -1972,7 +1984,7 @@ fn comic_shapes(pixels: &mut [u32], width: i32, view: &View, now: Instant) {
             [(s(23), s(3)), (s(96), s(3)), (s(85), s(4)), (s(22), s(4))],
         );
         let status = match snap.status {
-            ProviderStatus::Ok if snap.low_quota().is_some() => YELLOW,
+            ProviderStatus::Ok if snap.low_quota().is_some() || snap.low_balance() => YELLOW,
             ProviderStatus::Ok => MINT,
             ProviderStatus::Stale => YELLOW,
             ProviderStatus::NeedsAuth | ProviderStatus::Error => RED,
@@ -1988,7 +2000,11 @@ fn comic_shapes(pixels: &mut [u32], width: i32, view: &View, now: Instant) {
             let m = m.for_row(row, dpi);
             if line.value_text.is_some() {
                 c.slash(
-                    if hot > 0.3 { YELLOW } else { CYAN },
+                    if hot > 0.3 || (snap.status == ProviderStatus::Ok && line.low_balance()) {
+                        YELLOW
+                    } else {
+                        CYAN
+                    },
                     rect(s(124), y, s(RIGHT - 2), m.text_h),
                     sf(11.0),
                     1.0,

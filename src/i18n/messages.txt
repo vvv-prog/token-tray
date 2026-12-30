@@ -116,3 +116,6 @@ Cannot identify this installation. Quit and check the installation folder.|無�
 Upgrade failed. Quit the app, keep this folder and rerun the official installer.|升級失敗。請結束程式，保留此資料夾並重新執行官方安裝程式。|更新失敗。アプリを終了し、このフォルダーを残して公式インストーラーを再実行してください。|업그레이드 실패. 앱을 종료하고 이 폴더를 보관한 뒤 공식 설치 프로그램을 다시 실행하세요.|Upgrade fehlgeschlagen. App beenden, diesen Ordner behalten und das offizielle Setup erneut starten.|Échec de la mise à niveau. Quittez, conservez ce dossier et relancez le programme d’installation officiel.|Error de actualización. Salga, conserve esta carpeta y vuelva a ejecutar el instalador oficial.|Falha na atualização. Saia, mantenha esta pasta e execute novamente o instalador oficial.|Ошибка обновления. Закройте приложение, сохраните эту папку и снова запустите официальный установщик.
 Auto-refresh interval|自動重新整理間隔|自動更新間隔|자동 새로고침 간격|Aktualisierungsintervall|Intervalle d’actualisation|Intervalo de actualización|Intervalo de atualização|Интервал автообновления
 min|分鐘|分|분|Min.|min|min|min|мин
+Balance|餘額|残高|잔액|Guthaben|Solde|Saldo|Saldo|Баланс
+Low balance|餘額低|残高不足|잔액 부족|Guthaben niedrig|Solde faible|Saldo bajo|Saldo baixo|Мало средств
+Local version only|僅本機版本|ローカル版のみ|로컬 버전만|Nur lokale Version|Version locale seule|Solo versión local|Só versão local|Только локальная версия

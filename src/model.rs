@@ -2,6 +2,29 @@ use crate::config::{Lang, QuotaMode};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, Clone)]
+pub enum Reading {
+    Text(String),
+    Balance {
+        currency: &'static str,
+        display: String,
+        low: bool,
+    },
+}
+impl From<&str> for Reading {
+    fn from(value: &str) -> Self {
+        Self::Text(value.into())
+    }
+}
+impl std::ops::Deref for Reading {
+    type Target = str;
+    fn deref(&self) -> &str {
+        match self {
+            Self::Text(s) | Self::Balance { display: s, .. } => s,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
 pub struct QuotaLine {
     /// Short label shown on the left (e.g. "自带模型", "第三方模型", "5h 额度", "剩余积分")
     pub label: String,
@@ -13,7 +36,7 @@ pub struct QuotaLine {
     /// Earliest reset timestamp in epoch milliseconds
     pub resets_at_ms: Option<u64>,
     /// Optional custom display text for non-percentage lines (e.g. "59,779 积分")
-    pub value_text: Option<String>,
+    pub value_text: Option<Reading>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,6 +64,12 @@ pub fn is_low(pct: f64) -> bool {
     (0.0..10.0).contains(&pct)
 }
 
+impl QuotaLine {
+    pub fn low_balance(&self) -> bool {
+        matches!(self.value_text, Some(Reading::Balance { low: true, .. }))
+    }
+}
+
 impl ProviderSnapshot {
     // Never infer a percentage from a credit balance, unlimited plan or cached reading.
     pub fn low_quota(&self) -> Option<(&QuotaLine, bool, f64)> {
@@ -60,6 +89,21 @@ impl ProviderSnapshot {
             .min_by(|a, b| a.2.total_cmp(&b.2))
     }
 
+    fn balances(&self) -> impl Iterator<Item = (&'static str, &str, bool)> {
+        self.lines
+            .iter()
+            .filter_map(|l| match l.value_text.as_ref()? {
+                Reading::Balance {
+                    currency,
+                    display,
+                    low,
+                } if self.status == ProviderStatus::Ok => Some((*currency, display.as_str(), *low)),
+                _ => None,
+            })
+    }
+    pub fn low_balance(&self) -> bool {
+        self.balances().any(|(_, _, low)| low)
+    }
     fn warning(&self, lang: Lang, mode: QuotaMode) -> Option<String> {
         let (line, weekly, pct) = self.low_quota()?;
         let mut label = localize_label(&line.label, lang, mode);
@@ -79,6 +123,13 @@ impl ProviderSnapshot {
     }
 
     pub fn display_name(&self, lang: Lang) -> &'static str {
+        if self.name == "GLM (BigModel)" {
+            return if lang == Lang::Zh {
+                "GLM / 智谱"
+            } else {
+                self.name
+            };
+        }
         if self.id == "glm" && lang != Lang::Zh {
             "GLM (Z.ai)"
         } else {
@@ -312,6 +363,7 @@ pub fn localize_label(label: &str, lang: Lang, mode: QuotaMode) -> String {
         "高级请求" => lang.t("Premium").into(),
         "聊天额度" => lang.t("Chat").into(),
         "补全额度" => lang.t("Completions").into(),
+        "API 余额" => lang.t("Balance").into(),
         "剩余积分" => lang.t("Credits").into(),
         "上下文剩余" => lang.t("Context").into(),
         other => other.to_string(),
@@ -426,6 +478,21 @@ impl LowAlerts {
     ) -> Option<String> {
         let mut messages = Vec::new();
         for snap in snaps {
+            // Currency wallets recover independently. Missing, failed or cached
+            // responses must not rearm a previously delivered notification.
+            for (currency, display, low) in snap.balances() {
+                if low && !self.0.contains(&currency) {
+                    self.0.push(currency);
+                    messages.push(format!(
+                        "{} · {} {}",
+                        snap.display_name(lang),
+                        lang.pair("余额低", "Low balance"),
+                        display
+                    ));
+                } else if !low {
+                    self.0.retain(|id| *id != currency);
+                }
+            }
             if let Some(warning) = snap.warning(lang, mode) {
                 if !self.0.contains(&snap.id) {
                     self.0.push(snap.id);
@@ -460,6 +527,16 @@ pub fn build_tooltip(snapshots: &[ProviderSnapshot], lang: Lang, mode: QuotaMode
         parts.push(mode.label(lang).to_string());
     }
     for snap in snapshots {
+        for (_, display, low) in snap.balances() {
+            if low {
+                parts.push(format!(
+                    "{} · {} {}",
+                    lang.pair("余额低", "Low balance"),
+                    snap.display_name(lang),
+                    display
+                ));
+            }
+        }
         if let Some(warning) = snap.warning(lang, mode) {
             let low = match (mode, lang) {
                 (QuotaMode::Used, Lang::Zh) => "用量高",

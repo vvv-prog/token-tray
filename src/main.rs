@@ -361,7 +361,9 @@ unsafe extern "system" fn main_wnd_proc(
             let cfg = *ctx.config.lock().unwrap_or_else(|e| e.into_inner());
             let tip = build_tooltip(&snaps, cfg.lang, cfg.quota_mode);
             let pct = overall_min_remaining(&snaps);
-            let low = snaps.iter().any(|s| s.low_quota().is_some());
+            let low = snaps
+                .iter()
+                .any(|s| s.low_quota().is_some() || s.low_balance());
             ctx.tray.update(&tip, pct, restore, low, cfg.quota_mode);
             ctx.tray.warn_if_needed(&snaps, cfg);
             ctx.popup.refresh_if_visible();

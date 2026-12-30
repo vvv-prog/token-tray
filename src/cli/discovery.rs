@@ -1,6 +1,7 @@
 use super::https_get;
 use super::models::{DetectedTool, ToolDefinition};
-use super::registry::load_all_tools;
+use super::registry::{load_all_tools, managed_package};
+use semver::Version;
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::os::windows::process::CommandExt;
@@ -39,6 +40,9 @@ pub fn run_hidden_command_timeout(
             .to_string_lossy()
             .contains(['%', '!', '&', '|', '^', '<', '>'])
         || args.iter().any(|a| {
+            if matches!(*a, "@minimax-ai:registry" | "@deepseek-ai:registry") {
+                return false;
+            }
             a.is_empty()
                 || !a
                     .bytes()
@@ -49,6 +53,19 @@ pub fn run_hidden_command_timeout(
     }
     let mut cmd = Command::new(&path);
     cmd.args(args);
+    // Do not pass provider keys into version probes or package lifecycle scripts.
+    for key in [
+        "GLM_API_KEY",
+        "ZHIPUAI_API_KEY",
+        "ZAI_API_KEY",
+        "DEEPSEEK_API_KEY",
+        "MINIMAX_API_KEY",
+        "MINIMAX_PLAN_KEY",
+        "ANTHROPIC_AUTH_TOKEN",
+        "ANTHROPIC_API_KEY",
+    ] {
+        cmd.env_remove(key);
+    }
     run_with_timeout(cmd, timeout)
 }
 
@@ -160,9 +177,19 @@ fn read_reg_string(root: HKEY, subkey: &str, value_name: &str) -> Option<String>
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    // Isolate command tests from both the real PATH and the registry.
+    pub(super) static MOCK_PREFIX: std::cell::RefCell<Option<PathBuf>> = const {std::cell::RefCell::new(None)};
+}
+
 /// Collects PATH directories from both the current process environment and fresh Windows Registry
 /// (User + Machine) so a long-running tray process sees newly installed/reinstalled CLIs.
 fn collect_search_path_dirs() -> Vec<PathBuf> {
+    #[cfg(test)]
+    if let Some(root) = MOCK_PREFIX.with_borrow(Clone::clone) {
+        return vec![root];
+    }
     let mut dirs = Vec::new();
     let mut seen = HashSet::new();
     let mut push_dir = |p: PathBuf| {
@@ -230,6 +257,13 @@ fn find_matching_binary(binary: &str, accept: impl Fn(&Path) -> bool) -> Option<
     best.map(|(_, p)| p)
 }
 
+// Desktop installers and the CLI do not share a release channel.
+fn desktop_zcode(path: &Path) -> bool {
+    path.parent().is_some_and(|dir| {
+        dir.join("resources/app.asar").is_file() || dir.join("resources/app").is_dir()
+    })
+}
+
 // Desktop Codex ships a private executable on its child processes' PATH.
 fn desktop_codex(path: &Path) -> bool {
     let p = path
@@ -246,11 +280,30 @@ fn npm_prefix() -> Option<PathBuf> {
     (out.code == 0 && path.is_absolute()).then_some(path)
 }
 
+fn small_regular_file(path: &Path, limit: u64) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|m| m.is_file() && m.len() <= limit)
+}
+
+fn safe_entry(s: &str) -> bool {
+    s.split('/').all(|part| {
+        !part.is_empty()
+            && part != "."
+            && part != ".."
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+    })
+}
+
 // Require the shim, package name and entry point to agree in the same global prefix.
 fn npm_shim(def: &ToolDefinition, prefix: &Path) -> Option<(String, PathBuf)> {
     let package = def.packages.npm.as_deref()?;
     for bin in &def.binaries {
         let shim = prefix.join(format!("{bin}.cmd"));
+        if managed_package(def) && (!prefix.is_absolute() || !small_regular_file(&shim, 64 * 1024))
+        {
+            continue;
+        }
         let Ok(script) = std::fs::read_to_string(&shim) else {
             continue;
         };
@@ -266,6 +319,16 @@ fn npm_shim(def: &ToolDefinition, prefix: &Path) -> Option<(String, PathBuf)> {
                 continue;
             }
             let dir = prefix.join(&base);
+            if managed_package(def)
+                && (!small_regular_file(&dir.join("package.json"), 1024 * 1024)
+                    || !dir
+                        .canonicalize()
+                        .ok()
+                        .zip(prefix.canonicalize().ok())
+                        .is_some_and(|(path, root)| path.starts_with(root.join("node_modules"))))
+            {
+                continue;
+            }
             let Some(pkg) = std::fs::read(dir.join("package.json"))
                 .ok()
                 .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
@@ -276,6 +339,38 @@ fn npm_shim(def: &ToolDefinition, prefix: &Path) -> Option<(String, PathBuf)> {
                 continue;
             };
             let entry = entry.trim_start_matches("./");
+            if managed_package(def)
+                && (!safe_entry(entry)
+                    || pkg["bin"][bin].as_str().is_none()
+                    || pkg["version"]
+                        .as_str()
+                        .and_then(|v| Version::parse(v).ok())
+                        .is_none()
+                    || !dir
+                        .join(entry)
+                        .canonicalize()
+                        .ok()
+                        .zip(dir.canonicalize().ok())
+                        .is_some_and(|(path, root)| path.starts_with(root))
+                    || !script
+                        .lines()
+                        .filter(|line| {
+                            let line = line.trim_start().trim_start_matches('@');
+                            !line.starts_with("rem ")
+                                && !line.starts_with("::")
+                                && !line.starts_with("echo ")
+                        })
+                        .flat_map(|line| line.split(['"', ' ', '\t', '\r', '\n']))
+                        .any(|word| {
+                            let tail = format!("{base}/{entry}").to_ascii_lowercase();
+                            word == tail
+                                || word.strip_suffix(&tail).is_some_and(|p| {
+                                    matches!(p, "%dp0%/" | "%~dp0/" | "%~dp0" | "%dp0%")
+                                })
+                        }))
+            {
+                continue;
+            }
             if pkg["name"] == name
                 && dir.join(entry).is_file()
                 && script.contains(&format!("{base}/{entry}").to_ascii_lowercase())
@@ -294,6 +389,29 @@ pub fn locate_tool_binary(def: &ToolDefinition) -> Option<(String, PathBuf)> {
 fn locate_with_prefix(def: &ToolDefinition, prefix: Option<&Path>) -> Option<(String, PathBuf)> {
     if let Some(found) = prefix.and_then(|dir| npm_shim(def, dir)) {
         return Some(found);
+    }
+    if managed_package(def) {
+        // Private npm prefixes (e.g. the mcode installer) are read-only.
+        let bin = &def.binaries[0];
+        let path = find_matching_binary(bin, |p| {
+            p.parent()
+                .and_then(|dir| npm_shim(def, dir))
+                .is_some_and(|(_, shim)| shim == p)
+        })
+        .or_else(|| {
+            (bin == "mcode")
+                .then(|| npm_shim(def, &expand_win_path("~/.minimax-code")))
+                .flatten()
+                .map(|x| x.1)
+        })?;
+        return Some((bin.clone(), path));
+    }
+    if !def.custom && def.id == "zcode" {
+        return ["zcode", "zcode-windows-x64", "zcode-windows-arm64"]
+            .into_iter()
+            .find_map(|bin| {
+                find_matching_binary(bin, |p| zcode_launcher(p)).map(|p| (bin.into(), p))
+            });
     }
     if !def.custom && def.id == "codex" {
         return find_matching_binary("codex", |p| !desktop_codex(p)).map(|p| ("codex".into(), p));
@@ -418,6 +536,22 @@ pub fn compare_versions(current: Option<&str>, latest: Option<&str>) -> &'static
     }
 }
 
+pub(super) fn tool_versions(
+    def: &ToolDefinition,
+    current: Option<&str>,
+    latest: Option<&str>,
+) -> &'static str {
+    if !managed_package(def) {
+        return compare_versions(current, latest);
+    }
+    let parse = |s: &str| Version::parse(s).ok();
+    match (current.and_then(parse), latest.and_then(parse)) {
+        (Some(a), Some(b)) if a.cmp_precedence(&b).is_lt() => "outdated",
+        (Some(_), Some(_)) => "up-to-date",
+        _ => "unknown",
+    }
+}
+
 fn scan_npm_global() -> HashMap<String, String> {
     let mut map = HashMap::new();
     if let Some(out) = run_hidden_command("npm", &["list", "-g", "--depth=0", "--json"]) {
@@ -524,7 +658,26 @@ fn fetch_npm_latest(pkg: &str) -> Option<String> {
     let path = format!("/{encoded}/latest");
     let body = https_get("registry.npmjs.org", &path)?;
     let val: serde_json::Value = serde_json::from_str(&body).ok()?;
-    val.get("version")?.as_str().map(|s| s.to_string())
+    npm_release(pkg, &val)
+}
+
+fn npm_release(pkg: &str, val: &serde_json::Value) -> Option<String> {
+    let version = val["version"].as_str()?;
+    let expected = match pkg {
+        "mmx-cli" => Some("mmx"),
+        "@minimax-ai/code" => Some("mcode"),
+        "@deepseek-ai/dsh" => Some("dsh"),
+        _ => None,
+    };
+    if let Some(bin) = expected {
+        if val["name"] != pkg
+            || val["bin"][bin].as_str()?.is_empty()
+            || Version::parse(version).is_err()
+        {
+            return None;
+        }
+    }
+    Some(version.into())
 }
 
 fn fetch_pypi_latest(pkg: &str) -> Option<String> {
@@ -640,11 +793,34 @@ fn fetch_latest_version(
     }
 }
 
+pub(super) fn pinned_update(
+    def: &ToolDefinition,
+    source: &str,
+    latest: Option<&str>,
+) -> Option<Vec<String>> {
+    if source != "npm" || !managed_package(def) {
+        return None;
+    }
+    let version = Version::parse(latest?).ok()?;
+    if !version.build.is_empty() {
+        return None;
+    }
+    Some(vec![
+        "npm".into(),
+        "install".into(),
+        "-g".into(),
+        format!("{}@{version}", def.packages.npm.as_ref()?),
+    ])
+}
+
 pub(super) fn build_update_plan(
     def: &ToolDefinition,
     source: &str,
     path: &str,
 ) -> Option<Vec<String>> {
+    if !def.custom && def.id == "zcode" {
+        return None;
+    }
     let package = &def.packages;
     let args = match source {
         "npm" => vec![
@@ -690,6 +866,59 @@ pub(super) fn build_update_plan(
         }
     };
     Some(args)
+}
+
+fn missing(def: ToolDefinition) -> DetectedTool {
+    DetectedTool {
+        definition: def,
+        installed: false,
+        binary_path: None,
+        source: "unknown".into(),
+        current_version: None,
+        latest_version: None,
+        status: "not-installed".into(),
+        update_command: None,
+    }
+}
+
+pub(super) fn package_version(def: &ToolDefinition, shim: &Path) -> Option<String> {
+    let path = shim
+        .parent()?
+        .join("node_modules")
+        .join(def.packages.npm.as_ref()?)
+        .join("package.json");
+    let pkg: serde_json::Value = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
+    npm_release(def.packages.npm.as_ref()?, &pkg)
+}
+
+fn zcode_launcher(path: &Path) -> bool {
+    if desktop_zcode(path) {
+        return false;
+    }
+    match path.extension().and_then(|e| e.to_str()) {
+        Some("exe") => true,
+        Some("cmd" | "bat") if small_regular_file(path, 64 * 1024) => {
+            std::fs::read_to_string(path).ok().is_some_and(|s| {
+                let s = s.to_ascii_lowercase().replace('\\', "/");
+                s.contains("bin/zcode.mjs") || s.contains("dist/zcode.cjs")
+            })
+        }
+        _ => false,
+    }
+}
+
+fn zcode_identity(path: &str, version: Option<&str>) -> bool {
+    if version.and_then(|v| Version::parse(v).ok()).is_none() {
+        return false;
+    }
+    run_hidden_command(path, &["--help"])
+        .is_some_and(|out| out.code == 0 && zcode_help(&format!("{} {}", out.stdout, out.stderr)))
+}
+fn zcode_help(help: &str) -> bool {
+    let help = help.to_ascii_lowercase();
+    help.split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|w| w == "zcode")
+        && (help.contains("doctor") || help.contains("--web") || help.contains("agent"))
 }
 
 /// Scans all cataloged AI CLIs with minimal memory footprint (zero `where.exe` spawns,
@@ -747,16 +976,7 @@ fn scan_definitions(definitions: Vec<ToolDefinition>) -> Vec<DetectedTool> {
             continue;
         }
         let Some(bin_path) = found_path else {
-            results.push(DetectedTool {
-                definition: def,
-                installed: false,
-                binary_path: None,
-                source: "unknown".into(),
-                current_version: None,
-                latest_version: None,
-                status: "not-installed".into(),
-                update_command: None,
-            });
+            results.push(missing(def));
             continue;
         };
 
@@ -789,14 +1009,30 @@ fn scan_definitions(definitions: Vec<ToolDefinition>) -> Vec<DetectedTool> {
             }
         }
 
-        let current_version = pkg_ver.or_else(|| {
-            let arg_refs: Vec<&str> = def.version_args.iter().map(|s| s.as_str()).collect();
-            let out = run_hidden_command(&path_str, &arg_refs)?;
-            if !def.custom && out.code != 0 {
-                return None;
+        let current_version = if managed_package(&def) {
+            // Never run an unverified homonym, even if npm list failed.
+            let local = package_version(&def, &bin_path);
+            if pkg_ver.is_none() || pkg_ver != local {
+                source = "native".into();
             }
-            parse_version_string(&out.stdout).or_else(|| parse_version_string(&out.stderr))
-        });
+            local
+        } else {
+            pkg_ver.or_else(|| {
+                let arg_refs: Vec<&str> = def.version_args.iter().map(|s| s.as_str()).collect();
+                let out = run_hidden_command(&path_str, &arg_refs)?;
+                if !def.custom && out.code != 0 {
+                    return None;
+                }
+                parse_version_string(&out.stdout).or_else(|| parse_version_string(&out.stderr))
+            })
+        };
+        if !def.custom
+            && def.id == "zcode"
+            && !zcode_identity(&path_str, current_version.as_deref())
+        {
+            results.push(missing(def));
+            continue;
+        }
 
         if !def.custom
             && def.id == "opencode"
@@ -816,9 +1052,12 @@ fn scan_definitions(definitions: Vec<ToolDefinition>) -> Vec<DetectedTool> {
         {
             "unknown".to_owned()
         } else {
-            compare_versions(current_version.as_deref(), latest_version.as_deref()).to_string()
+            tool_versions(&def, current_version.as_deref(), latest_version.as_deref()).to_string()
         };
         let mut update_command = build_update_plan(&def, &source, &path_str);
+        if managed_package(&def) {
+            update_command = pinned_update(&def, &source, latest_version.as_deref());
+        }
         if source == "native" && !def.custom && !matches!(def.id.as_str(), "antigravity" | "grok") {
             if let Some(cmd) = &update_command {
                 let supported = run_hidden_command(&path_str, &["--help"]).is_some_and(|o| {
@@ -908,7 +1147,8 @@ fn npm_shims_match_the_actual_package_and_major_line() {
         for name in std::iter::once(pkg).chain((def.id == "opencode").then_some("@opencode/cli")) {
             let folder = dir.join("node_modules").join(name);
             std::fs::create_dir_all(&folder).unwrap();
-            let pkg_json = serde_json::json!({"name":name,"bin":{(bin):"bin.js"}});
+            let pkg_json =
+                serde_json::json!({"name":name,"version":"1.2.3","bin":{(bin):"bin.js"}});
             std::fs::write(folder.join("package.json"), pkg_json.to_string()).unwrap();
             std::fs::write(folder.join("bin.js"), "").unwrap();
             std::fs::write(&shim, "node_modules/unrelated/bin.js").unwrap();
@@ -918,7 +1158,7 @@ fn npm_shims_match_the_actual_package_and_major_line() {
         }
     }
     std::fs::remove_dir_all(dir).unwrap();
-    assert_eq!(n, 7);
+    assert_eq!(n, 10);
 }
 #[test]
 fn cursor_version_is_data_only() {
@@ -927,4 +1167,64 @@ fn cursor_version_is_data_only() {
         Some("2026.12.23-045d656")
     );
     assert!(cursor_release("$version = 'invalid'").is_none());
+}
+
+#[test]
+fn npm_release_and_shim_reject_homonyms() {
+    let def = super::registry::builtin_tools()
+        .into_iter()
+        .find(|d| d.id == "deepseek-harness")
+        .unwrap();
+    let root = std::env::temp_dir().join(format!("tt-dsh-{}", std::process::id()));
+    let dir = root.join("node_modules/@deepseek-ai/dsh");
+    std::fs::create_dir_all(&dir).unwrap();
+    let shim = root.join("dsh.cmd");
+    std::fs::write(dir.join("bin.js"), "").unwrap();
+    let pkg = "@deepseek-ai/dsh";
+    let mut val = serde_json::json!({"name":pkg,"version":"0.4.0-rc.2","bin":{"dsh":"bin.js"}});
+    std::fs::write(dir.join("package.json"), val.to_string()).unwrap();
+    for bad in [
+        "echo unrelated",
+        "node_modules/@deepseek-ai/dsh/bin.js.bak",
+        "REM node_modules/@deepseek-ai/dsh/bin.js",
+        "node_modules/dsh/bin.js",
+    ] {
+        std::fs::write(&shim, bad).unwrap();
+        assert!(npm_shim(&def, &root).is_none());
+    }
+    std::fs::write(
+        &shim,
+        r#""%_prog%" "%dp0%\node_modules\@deepseek-ai\dsh\bin.js" %*"#,
+    )
+    .unwrap();
+    assert!(npm_shim(&def, &root).is_some());
+    assert_eq!(package_version(&def, &shim).unwrap(), "0.4.0-rc.2");
+    val["name"] = serde_json::json!("dsh");
+    std::fs::write(dir.join("package.json"), val.to_string()).unwrap();
+    assert!(npm_shim(&def, &root).is_none() && npm_release(pkg, &val).is_none());
+    assert!(!safe_entry("../other.js") && !safe_entry("C:/other.js"));
+    std::fs::remove_dir_all(root).unwrap();
+    let z = super::registry::builtin_tools()
+        .into_iter()
+        .find(|d| d.id == "zcode")
+        .unwrap();
+    assert!(build_update_plan(&z, "npm", "C:/zcode.exe").is_none());
+    assert!(build_update_plan(&z, "native", "C:/zcode.exe").is_none());
+}
+
+#[test]
+fn zcode_requires_cli_evidence() {
+    assert!(!zcode_help("agent doctor"));
+    assert!(!zcode_help("zcode editor 4.0"));
+    assert!(zcode_help("Usage: zcode --web"));
+    let root = std::env::temp_dir().join(format!("tt-zcode-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("resources")).unwrap();
+    let path = root.join("zcode.cmd");
+    std::fs::write(&path, "other.cmd").unwrap();
+    assert!(!zcode_launcher(&path));
+    std::fs::write(&path, "node bin/zcode.mjs").unwrap();
+    assert!(zcode_launcher(&path));
+    std::fs::write(root.join("resources/app.asar"), "").unwrap();
+    assert!(!zcode_launcher(&root.join("ZCode.exe")));
+    std::fs::remove_dir_all(root).unwrap();
 }

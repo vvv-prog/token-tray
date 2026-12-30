@@ -255,7 +255,7 @@ fn parse_wham_json(body: &str) -> Option<Vec<QuotaLine>> {
                     secondary_label: None,
                     secondary_remaining_pct: None,
                     resets_at_ms: None,
-                    value_text: Some(format_credits(val)),
+                    value_text: Some(crate::model::Reading::Text(format_credits(val))),
                 });
             }
         }

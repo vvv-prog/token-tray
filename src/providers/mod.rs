@@ -5,6 +5,7 @@ pub mod copilot;
 pub mod cursor;
 pub mod glm;
 pub mod grok;
+mod plans;
 pub mod workbuddy;
 
 use crate::config::AppConfig;
@@ -76,6 +77,20 @@ pub const ALL_PROVIDERS: &[ProviderMeta] = &[
         name_en: "WorkBuddy",
         bit: 1 << 7,
     },
+    ProviderMeta {
+        id: "deepseek",
+        name_zh: "DeepSeek API",
+        name_en: "DeepSeek API",
+        bit: 1 << 8,
+        fetch: plans::deepseek,
+    },
+    ProviderMeta {
+        id: "minimax",
+        name_zh: "MiniMax M Plan",
+        name_en: "MiniMax M Plan",
+        bit: 1 << 9,
+        fetch: plans::minimax,
+    },
 ];
 
 pub fn provider_bit(id: &str) -> u32 {
@@ -94,6 +109,7 @@ pub fn is_installed(id: &str) -> bool {
         "cursor" => cursor::is_present(),
         "copilot" => copilot::is_present(),
         "glm" => glm::is_present(),
+        "deepseek" | "minimax" => plans::present(id),
         "grok" => grok::is_present(),
         "workbuddy" => workbuddy::is_present(),
         _ => false,
@@ -177,7 +193,7 @@ fn retry_preserves_other_results_without_refreshing_timestamps() {
         })
         .collect();
     let next = poll_all(&prev, cfg, provider_bit("antigravity"));
-    assert_eq!(next.len(), 6);
+    assert_eq!(next.len(), ALL_PROVIDERS.len() - 2);
     assert!(next
         .iter()
         .all(|s| s.fetched_at_ms == 123 && cfg.is_provider_enabled(s.id)));

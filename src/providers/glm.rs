@@ -9,8 +9,8 @@ struct GlmCred {
 }
 
 fn trusted_base(url: &str) -> Option<&'static str> {
-    let (https, host, _, _) = winhttp::parse_url(url.trim()).ok()?;
-    if !https {
+    let (https, host, port, _) = winhttp::parse_url(url.trim()).ok()?;
+    if !https || port != 443 {
         return None;
     }
     let host = host.to_ascii_lowercase();
@@ -32,12 +32,26 @@ fn config_base(v: &Value) -> Option<&'static str> {
 }
 
 fn read_credential() -> Option<GlmCred> {
-    if let Ok(tok) = std::env::var("GLM_API_KEY") {
-        let t = tok.trim().to_string();
-        if !t.is_empty() {
+    for (key, base) in [
+        ("GLM_API_KEY", None),
+        ("ZHIPUAI_API_KEY", Some("https://open.bigmodel.cn")),
+        ("ZAI_API_KEY", Some("https://api.z.ai")),
+    ] {
+        if let Ok(token) = std::env::var(key) {
+            if token.trim().is_empty() {
+                continue;
+            }
+            let base = match base {
+                Some(base) => base,
+                None => match std::env::var("GLM_BASE_URL") {
+                    Ok(url) => trusted_base(&url)?,
+                    Err(std::env::VarError::NotPresent) => "https://api.z.ai",
+                    Err(_) => return None,
+                },
+            };
             return Some(GlmCred {
-                token: t,
-                base: "https://api.z.ai",
+                token: token.trim().into(),
+                base,
             });
         }
     }
@@ -112,6 +126,11 @@ pub fn fetch(prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
         };
     };
 
+    let name = if cred.base == "https://open.bigmodel.cn" {
+        "GLM (BigModel)"
+    } else {
+        "GLM (Z.ai)"
+    };
     let url = format!("{}/api/monitor/usage/quota/limit", cred.base);
     // Z.ai monitor expects raw token in Authorization header (no "Bearer " prefix)
     if let Ok(resp) = winhttp::request(
@@ -130,7 +149,7 @@ pub fn fetch(prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
             if let Some(lines) = parse_response(&resp.body) {
                 return ProviderSnapshot {
                     id: "glm",
-                    name: "GLM / 智谱",
+                    name,
                     status: ProviderStatus::Ok,
                     lines,
                     note: "实时".into(),
@@ -140,7 +159,7 @@ pub fn fetch(prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
         } else if resp.status == 401 || resp.status == 403 {
             return ProviderSnapshot {
                 id: "glm",
-                name: "GLM / 智谱",
+                name,
                 status: ProviderStatus::NeedsAuth,
                 lines: vec![],
                 note: "登录已过期".into(),
@@ -149,7 +168,7 @@ pub fn fetch(prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
         }
     }
 
-    if let Some(mut old) = prev.filter(|s| !s.lines.is_empty()) {
+    if let Some(mut old) = prev.filter(|s| s.name == name && !s.lines.is_empty()) {
         old.status = ProviderStatus::Stale;
         old.note = "使用上次缓存".into();
         return old;
@@ -157,7 +176,7 @@ pub fn fetch(prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
 
     ProviderSnapshot {
         id: "glm",
-        name: "GLM / 智谱",
+        name,
         status: ProviderStatus::Error,
         lines: vec![],
         note: "未获取到额度".into(),
@@ -167,6 +186,13 @@ pub fn fetch(prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
 
 fn parse_response(body: &str) -> Option<Vec<QuotaLine>> {
     let v: Value = serde_json::from_str(body).ok()?;
+    if v.get("success").is_some_and(|s| s != true)
+        || v.get("code").is_some_and(|c| {
+            !matches!(c.as_i64(), Some(0 | 200)) && !matches!(c.as_str(), Some("0" | "200"))
+        })
+    {
+        return None;
+    }
     let limits = v.pointer("/data/limits")?.as_array()?;
     let mut five_h: Option<(f64, Option<u64>)> = None;
     let mut weekly: Option<(f64, Option<u64>)> = None;
@@ -176,7 +202,10 @@ fn parse_response(body: &str) -> Option<Vec<QuotaLine>> {
         let Some(used_pct) = l.get("percentage").and_then(|x| x.as_f64()) else {
             continue;
         };
-        let rem = (100.0 - used_pct).clamp(0.0, 100.0);
+        if !(0.0..=100.).contains(&used_pct) {
+            continue;
+        }
+        let rem = 100.0 - used_pct;
         let reset = l.get("nextResetTime").and_then(crate::model::reset_ms);
         let unit = l.get("unit").and_then(|x| x.as_i64());
         let number = l.get("number").and_then(|x| x.as_i64());
@@ -252,4 +281,23 @@ fn config_only_selects_fixed_https_endpoints() {
         assert!(config_base(&json!({"base_url":bad})).is_none());
     }
     assert!(config_base(&json!({"base_url":false})).is_none());
+}
+
+#[test]
+fn plan_rejects_invalid_origins_and_failed_envelopes() {
+    for url in [
+        "https://open.bigmodel.cn:9443",
+        "https://open.bigmodel.cn.evil",
+        "https://evil@api.z.ai",
+        "https://example.org/?url=https://api.z.ai",
+    ] {
+        assert!(trusted_base(url).is_none());
+    }
+    for bad in [
+        r#"{"data":{"limits":[{"percentage":101}]}}"#,
+        r#"{"success":false,"data":{"limits":[{"percentage":99}]}}"#,
+        r#"{"code":401,"data":{"limits":[{"percentage":99}]}}"#,
+    ] {
+        assert!(parse_response(bad).is_none());
+    }
 }

@@ -591,7 +591,9 @@ pub(super) unsafe fn body_text(dc: HDC, v: &View, heading: *mut c_void, detail: 
             }
         } else {
             let curr = current.unwrap_or("—");
-            if managed {
+            if !tool.definition.custom && tool.definition.id == "zcode" {
+                format!("{curr}  ·  {}", tr(v, "仅本地版本", "Local version only"))
+            } else if managed {
                 let installed = tr(v, "已安装", "Installed");
                 if state == "outdated" {
                     format!("{installed} {curr}  →  {}", latest.unwrap_or("—"))
