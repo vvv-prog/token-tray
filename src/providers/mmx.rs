@@ -15,12 +15,20 @@ const HASH: &str = "c1eb64b129bdca62bca6a6a03fdd93fbcd8163710ee57946bc4f3960b256
 const CN: &str = "https://api.minimax.cn";
 const GLOBAL: &str = "https://api.minimax.io";
 
+pub(super) fn local(p: &Path) -> bool {
+    use std::path::{Component, Prefix};
+    p.is_absolute()
+        && matches!(p.components().next(),Some(Component::Prefix(prefix)) if matches!(prefix.kind(),Prefix::Disk(_)))
+}
+pub fn supported() -> bool {
+    node().is_some() && packages().next().and_then(|dir| verify(&dir)).is_some()
+}
 fn packages() -> impl Iterator<Item = PathBuf> {
     let npm = super::appdata_dir().map(|d| d.join("npm"));
     let dirs = node().and_then(|p| p.parent().map(Path::to_path_buf));
     npm.into_iter()
         .chain(dirs)
-        .filter(|d| d.is_absolute() && !d.to_string_lossy().starts_with(r"\\"))
+        .filter(|d| local(d))
         .map(|d| d.join("node_modules/mmx-cli"))
         .filter(|p| p.join("package.json").is_file())
 }
@@ -28,6 +36,9 @@ pub fn installed() -> bool {
     packages().next().is_some()
 }
 fn verify(dir: &Path) -> Option<(PathBuf, fs::File)> {
+    if !local(dir) {
+        return None;
+    }
     let manifest = dir.join("package.json");
     if fs::metadata(&manifest).ok()?.len() > 65536 {
         return None;
@@ -58,16 +69,16 @@ fn node() -> Option<PathBuf> {
         .into_iter()
         .chain(super::local_appdata_dir().map(|p| p.join("Programs")))
         .map(|p| p.join("nodejs/node.exe"))
-        .find(|p| p.is_absolute() && p.is_file())
+        .find(|p| local(p) && p.is_file())
 }
 fn site(region: &str, base: &str) -> Option<&'static str> {
-    let region = match region {
+    let region = match region.trim().to_ascii_lowercase().as_str() {
         "" => None,
         "global" => Some(GLOBAL),
         "cn" => Some(CN),
         _ => return None,
     };
-    let base = match base.trim_end_matches('/') {
+    let base = match base.trim().to_ascii_lowercase().trim_end_matches('/') {
         "" => None,
         GLOBAL => Some(GLOBAL),
         CN => Some(CN),
@@ -116,7 +127,7 @@ pub fn fetch(selected: Option<&str>) -> ProviderSnapshot {
     let fail = |note: &str| missing("minimax", note);
     let Some((script, _lock)) = packages().next().and_then(|dir| verify(&dir)) else {
         return fail(if installed() {
-            "配置错误"
+            "mmx 不兼容，请用套餐密钥"
         } else {
             "未安装"
         });
@@ -124,9 +135,9 @@ pub fn fetch(selected: Option<&str>) -> ProviderSnapshot {
     let Some(node) = node() else {
         return fail("未安装");
     };
-    if env::var_os("MMX_CONFIG_DIR").is_some_and(|v| {
-        !v.is_empty() && (!Path::new(&v).is_absolute() || v.to_string_lossy().starts_with(r"\\"))
-    }) {
+    if env::var_os("USERPROFILE").is_none_or(|v| !local(Path::new(&v)))
+        || env::var_os("MMX_CONFIG_DIR").is_some_and(|v| !v.is_empty() && !local(Path::new(&v)))
+    {
         return fail("配置错误");
     }
     let region = env::var("MINIMAX_REGION").unwrap_or_default();
@@ -139,7 +150,7 @@ pub fn fetch(selected: Option<&str>) -> ProviderSnapshot {
         Duration::from_secs(12),
         256 * 1024,
     ) else {
-        return result("minimax", "MiniMax", 0, "", None);
+        return parse(base, 5, "");
     };
     parse(base, out.code, &out.stdout)
 }
@@ -150,7 +161,9 @@ fn parse(base: &str, code: i32, body: &str) -> ProviderSnapshot {
         "MiniMax Global · mmx"
     };
     if code == 3 {
-        return missing("minimax", "未登录");
+        let mut s = missing("minimax", "未登录");
+        s.name = name;
+        return s;
     }
     let mut snap = result("minimax", name, if code == 0 { 200 } else { 0 }, body, None);
     if code != 0 || snap.status != ProviderStatus::Error {
@@ -288,7 +301,8 @@ mod tests {
     #[test]
     #[ignore = "requires isolated official npm fixture in target/research/package"]
     fn official_logged_out() {
-        let (script, _lock) = verify(Path::new("target/research/package")).unwrap();
+        let (script, _lock) =
+            verify(&env::current_dir().unwrap().join("target/research/package")).unwrap();
         let mut cmd = command(&node().unwrap(), &script, CN);
         let temp = env::temp_dir().join(format!("mmx-fixture-{}", std::process::id()));
         fs::create_dir(&temp).unwrap();
@@ -303,5 +317,78 @@ mod tests {
         }
         let out = crate::cli::run_bounded(cmd, Duration::from_secs(6), 256 * 1024).unwrap();
         assert_eq!(out.code, 3);
+        // Test-only interception in the child. No real account, proxy or network.
+        let hook = temp.join("fixture.cjs");
+        fs::write(&hook,r#"
+let calls=0;
+global.fetch=async (url,opts)=>{
+ if (++calls!==1 || url!==process.env.EXPECTED+'/v1/token_plan/remains' ||
+     opts.headers.Authorization!=='Bearer synthetic' || opts.method!=='GET') process.exit(55);
+ return Response.json({base_resp:{status_code:0},model_remains:[{model_name:'general',current_interval_remaining_percent:42}]})
+};
+process.on('exit',()=>{if(calls!==1)process.exitCode=50});
+"#).unwrap();
+        for base in [CN, GLOBAL] {
+            let cfg = serde_json::json!({"oauth":{"access_token":"synthetic","refresh_token":"fixture","expires_at":"2099-01-01T00:00:00Z","resource_url":base,"region":if base==CN{"cn"}else{"global"}}});
+            fs::write(temp.join("config.json"), cfg.to_string()).unwrap();
+            let mut cmd = command(&node().unwrap(), &script, base);
+            for k in [
+                "USERPROFILE",
+                "LOCALAPPDATA",
+                "APPDATA",
+                "MMX_CONFIG_DIR",
+                "HOME",
+            ] {
+                cmd.env(k, &temp);
+            }
+            cmd.env("EXPECTED", base).env(
+                "NODE_OPTIONS",
+                format!(
+                    "--require=\"{}\"",
+                    hook.to_string_lossy().replace('\\', "/")
+                ),
+            );
+            let out = crate::cli::run_bounded(cmd, Duration::from_secs(6), 256 * 1024).unwrap();
+            assert_eq!(out.code, 0);
+            assert_eq!(
+                parse(base, out.code, &out.stdout).lines[0].remaining_pct,
+                42.
+            );
+        }
+        fs::remove_dir_all(temp).unwrap();
     }
+}
+
+#[test]
+fn local_paths_and_untrusted_packages() {
+    for s in [
+        r"\\server\share",
+        "//server/share",
+        r"\/server/share",
+        r"\\?\C:\cfg",
+        r"\\.\C:\cfg",
+        "C:rel",
+        "relative",
+    ] {
+        assert!(!local(Path::new(s)))
+    }
+    assert!(local(Path::new(r"C:\cfg")));
+    assert_eq!(site(" CN ", " HTTPS://API.MINIMAX.CN/ "), Some(CN));
+    let dir = env::temp_dir().join(format!(
+        "mmx-negative-{}-{}",
+        std::process::id(),
+        crate::model::now_ms()
+    ));
+    fs::create_dir_all(dir.join("dist")).unwrap();
+    for (version, len) in [("1.0.32", 387382), ("1.0.31", 3), ("1.0.31", 387382)] {
+        fs::write(
+            dir.join("package.json"),
+            serde_json::json!({"name":"mmx-cli","version":version,"bin":{"mmx":"dist/mmx.mjs"}})
+                .to_string(),
+        )
+        .unwrap();
+        fs::write(dir.join("dist/mmx.mjs"), vec![0; len]).unwrap();
+        assert!(verify(&dir).is_none());
+    }
+    fs::remove_dir_all(dir).unwrap();
 }

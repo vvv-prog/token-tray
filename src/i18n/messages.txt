@@ -137,6 +137,9 @@ Bonus|贈送餘額|ボーナス|보너스|Bonus|Bonus|Bonificación|Bônus|Бо�
 Not configured|未設定|未設定|미설정|Nicht eingerichtet|Non configuré|Sin configurar|Não configurado|Не настроено
 Invalid configuration|設定錯誤|設定エラー|설정 오류|Ungültige Einstellungen|Configuration invalide|Configuración incorrecta|Configuração inválida|Ошибка настройки
 Select site|請選擇站點|サイトを選択|사이트 선택|Standort wählen|Choisir le site|Elegir sitio|Escolher site|Выберите сайт
-Plugin offline|外掛未執行|プラグイン停止中|플러그인 오프라인|Plugin offline|Extension hors ligne|Complemento inactivo|Plugin offline|Плагин не запущен
+Plugin not responding|外掛無回應|プラグイン応答なし|플러그인 응답 없음|Plugin reagiert nicht|Extension sans réponse|El complemento no responde|Plugin sem resposta|Плагин не отвечает
 API key|金鑰|API キー|API 키|API-Schlüssel|Clé API|Clave API|Chave API|Ключ API
 Disabled|已停用|無効|비활성화|Deaktiviert|Désactivé|Deshabilitado|Desativado|Отключено
+Cleared · refresh requested|已清除並要求重新整理|消去・更新を要求しました|삭제 및 새로 고침 요청됨|Gelöscht · Aktualisierung angefordert|Effacé · actualisation demandée|Borrado · actualización solicitada|Limpo · atualização solicitada|Очищено · запрошено обновление
+Unsupported mmx · use plan key|mmx 不相容，請用方案金鑰|mmx 非対応・プランキーを使用|mmx 미지원 · 플랜 키 사용|mmx inkompatibel · Plan-Schlüssel nutzen|mmx incompatible · clé du forfait requise|mmx incompatible · usa la clave del plan|mmx incompatível · use a chave do plano|mmx не поддерживается · нужен ключ тарифа
+Updating disables mmx quota access. Use a plan key instead. Continue?|更新後 mmx 額度查詢將停用，需改用方案金鑰。繼續？|更新後は mmx の利用枠確認にプランキーが必要です。続行しますか？|업데이트하면 mmx 할당량 조회가 중지됩니다. 플랜 키가 필요합니다. 계속할까요?|Das Update deaktiviert die mmx-Abfrage. Ein Plan-Schlüssel wird benötigt. Fortfahren?|La mise à jour désactive le suivi mmx. Une clé de forfait sera nécessaire. Continuer ?|La actualización desactiva la consulta mmx. Necesitarás la clave del plan. ¿Continuar?|A atualização desativa a consulta mmx. Será necessária a chave do plano. Continuar?|После обновления запрос лимитов mmx отключится. Нужен ключ тарифа. Продолжить?

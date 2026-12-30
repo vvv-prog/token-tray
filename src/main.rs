@@ -398,7 +398,7 @@ unsafe extern "system" fn main_wnd_proc(
                     let lang = ctx.config.lock().unwrap_or_else(|e| e.into_inner()).lang;
                     ctx.updater.check(hwnd, lang, false);
                 }
-                tray::ACCOUNTS => {
+                tray::ACCOUNTS if !ctx.updater.installing() => {
                     let lang = ctx.config.lock().unwrap_or_else(|e| e.into_inner()).lang;
                     accounts::show(hwnd, lang);
                 }

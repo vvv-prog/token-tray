@@ -401,10 +401,11 @@ pub fn localize_note(note: &str, lang: Lang) -> String {
     }
     match note {
         "未配置" => lang.t("Not configured").into(),
+        "mmx 不兼容，请用套餐密钥" => lang.t("Unsupported mmx · use plan key").into(),
         "配置错误" => lang.t("Invalid configuration").into(),
         "请选择站点" => lang.t("Select site").into(),
         "未安装" => lang.t("Not installed").into(),
-        "插件未运行" => lang.t("Plugin offline").into(),
+        "插件无响应" => lang.t("Plugin not responding").into(),
         "未登录" => lang.t("Sign in required").into(),
         "实时" => lang.t("Live").into(),
         "本地桥接" => lang.t("Local").into(),

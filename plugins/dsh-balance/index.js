@@ -8,7 +8,8 @@ function wallets(rows) {
   if (!Array.isArray(rows) || rows.length > 2) throw Error()
   return rows.map(({currency, balance}) => {
     if (!['CNY', 'USD'].includes(currency) || typeof balance !== 'string' ||
-        balance.length > 24 || !/^-?\d+(?:\.\d+)?$/.test(balance)) throw Error()
+        balance.length > 24 || !/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(balance) ||
+        Math.abs(Number(balance.split(/e/i)[1] ?? 0)) > 100) throw Error()
     return {currency, total_balance: balance}
   })
 }
@@ -24,7 +25,7 @@ export function apply(ctx) {
       busy = true
       try {
         const info = await stat(request)
-        if (info.size !== 32 || Date.now() - info.mtimeMs > 8000) return
+        if (!info.isFile() || info.size !== 32 || Date.now() - info.mtimeMs > 8000) return
         const nonce = await readFile(request, 'utf8')
         if (!/^[a-f0-9]{32}$/.test(nonce) || last === nonce) return
         last = nonce
@@ -49,6 +50,7 @@ export function apply(ctx) {
       } catch { /* No active request */ }
       finally { busy = false }
     }, 750)
+    timer.unref?.()
     return () => { active = false; clearInterval(timer) }
   })
 }

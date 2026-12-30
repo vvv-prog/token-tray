@@ -241,7 +241,7 @@ DeepSeek 按币种分别提醒，默认低于 **10 CNY** 或 **1 USD**，或接�
 
 - **密钥**模式需要输入新密钥。Windows DPAPI 按当前用户加密，保存在 `%LOCALAPPDATA%\token-tray\<供应商>.dpapi`，界面不回显已存密钥。保存其他来源会替换这条记录。「清除」删除该记录并恢复自动选择，旧环境变量和明文文件仍可生效。卸载保留用户配置，如需删除请先清除。
 - **自动**优先使用下表环境变量和旧文件。MiniMax 已明确配置但无效时不会改用 CLI。「环境 / 文件」只用旧来源。未配置套餐密钥及文件时，自动模式可使用 `MINIMAX_REGION=cn|global` 或对应的官方 `MINIMAX_BASE_URL`。未指定区域或二者冲突时，请选择 **mmx** 并指定正确站点。CLI 自行认证，支持通过本机绝对路径 `MMX_CONFIG_DIR` 选择其配置目录。
-- 程序核验 `%APPDATA%\npm` 或标准 Node 目录下 [mmx-cli 1.0.31](https://github.com/MiniMax-AI/cli/blob/main/src/commands/quota/show.ts) 的 npm 入口摘要。请使用可信的 Node.js 标准安装（Program Files 或 LocalAppData 的 Programs 目录）和包依赖。其他版本或自定义安装路径可能需要改用套餐密钥。每轮至多调用一次 `mmx quota show --output json`，固定区域和官方地址，无交互，限时 12 秒，两个输出流各限 256 KiB。未登录请另行运行 `mmx auth login`。CLI 自行管理登录和续期。优先采用明确的剩余百分比，兼容旧计数。无限显示 ∞，缺失窗口省略。按量余额采用账号的提醒开关和阈值，不推断币种。
+- 程序核验 `%APPDATA%\npm` 或标准 Node 目录下 [mmx-cli 1.0.31](https://github.com/MiniMax-AI/cli/blob/main/src/commands/quota/show.ts) 的 npm 入口摘要。请使用可信的 Node.js 标准安装（Program Files 或 LocalAppData 的 Programs 目录）和包依赖。自动模式跳过未支持版本。每日更新跳过 mmx-cli 1.0.31，手动或批量升级前会提示影响。升级后或使用自定义路径时，请选择「密钥」、对应站点并填写套餐密钥。每轮至多调用一次 `mmx quota show --output json`，固定区域和官方地址，无交互，限时 12 秒，两个输出流各限 256 KiB。未登录请另行运行 `mmx auth login`。CLI 自行管理登录和续期。优先采用明确的剩余百分比，兼容旧计数。无限显示 ∞，缺失窗口省略。按量余额采用账号的提醒开关和阈值，不推断币种。
 - **DSH** 需要运行兼容的 Harness Host 并单独授权[可选插件](plugins/dsh-balance)。充值余额沿用上述分币种提醒，赠送余额单列。DSH 和 mmx 都不复用上次余额。DeepSeek API 可直接选「密钥」。尚未确认 mcode、dsh 或 ZCode 有受支持的独立额度导出命令。GLM 可选「密钥」并指定 `open.bigmodel.cn` 或 `api.z.ai`，也可使用下表的旧来源。程序不读取 ZCode 私有登录文件。
 
 实际显示的项目取决于套餐和接口返回值。缓存或本地记录可能有延迟。

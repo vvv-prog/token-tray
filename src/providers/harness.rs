@@ -19,6 +19,9 @@ pub fn fetch() -> ProviderSnapshot {
     query(&dir.join("token-tray"))
 }
 fn query(dir: &Path) -> ProviderSnapshot {
+    query_timeout(dir, Duration::from_secs(9))
+}
+fn query_timeout(dir: &Path, timeout: Duration) -> ProviderSnapshot {
     let mut nonce = [0u8; 16];
     if unsafe {
         BCryptGenRandom(
@@ -38,10 +41,11 @@ fn query(dir: &Path) -> ProviderSnapshot {
         return missing("deepseek", "配置错误");
     }
     let start = Instant::now();
-    let mut snap = missing("deepseek", "插件未运行");
-    while start.elapsed() < Duration::from_secs(9) {
+    let mut snap = missing("deepseek", "插件无响应");
+    while start.elapsed() < timeout {
         if let Ok(info) = fs::metadata(&reply) {
-            if info.len() <= 4096 {
+            snap = parse(&[]);
+            if info.is_file() && info.len() <= 4096 {
                 if let Ok(data) = fs::read(&reply) {
                     snap = parse(&data);
                 }
@@ -72,9 +76,10 @@ fn parse(data: &[u8]) -> ProviderSnapshot {
         if v[key].as_array().is_some_and(Vec::is_empty) {
             continue;
         }
-        let Some(mut rows) =
-            balance(&serde_json::json!({"is_available":true,"balance_infos":v[key]}))
-        else {
+        let Some(mut rows) = balance(
+            &serde_json::json!({"is_available":true,"balance_infos":v[key]}),
+            true,
+        ) else {
             return s;
         };
         for row in &mut rows {
@@ -119,6 +124,10 @@ fn fresh_local_exchange() {
         crate::model::now_ms()
     ));
     fs::create_dir(&dir).unwrap();
+    assert_eq!(
+        query_timeout(&dir, Duration::from_millis(1)).note,
+        "插件无响应"
+    );
     let worker = dir.clone();
     let host = std::thread::spawn(move || {
         for _ in 0..100 {

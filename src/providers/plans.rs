@@ -56,7 +56,10 @@ fn read(id: &str) -> Option<Credential> {
         };
         return credential(id, key.to_str()?, base);
     }
-    let path = appdata_dir()?.join("token-tray").join(format!("{id}.json"));
+    let path = appdata_dir()
+        .filter(|p| super::mmx::local(p))?
+        .join("token-tray")
+        .join(format!("{id}.json"));
     if !path.is_absolute() || std::fs::metadata(&path).ok()?.len() > 16384 {
         return None;
     }
@@ -74,7 +77,7 @@ fn from_json(id: &str, v: &Value) -> Option<Credential> {
 pub(super) fn present(id: &str) -> bool {
     crate::accounts::read(id).is_none_or(|s| s.source != 0)
         || explicit(id)
-        || (id == "minimax" && super::mmx::installed())
+        || (id == "minimax" && super::mmx::supported())
 }
 pub(super) fn deepseek(prev: Option<ProviderSnapshot>) -> ProviderSnapshot {
     fetch("deepseek", prev)
@@ -90,12 +93,14 @@ fn explicit(id: &str) -> bool {
         "DEEPSEEK_API_KEY"
     };
     std::env::var_os(var).is_some_and(|v| !v.to_string_lossy().trim().is_empty())
-        || appdata_dir().is_some_and(|p| {
-            p.join("token-tray")
-                .join(format!("{id}.json"))
-                .try_exists()
-                .unwrap_or(true)
-        })
+        || appdata_dir()
+            .filter(|p| super::mmx::local(p))
+            .is_some_and(|p| {
+                p.join("token-tray")
+                    .join(format!("{id}.json"))
+                    .try_exists()
+                    .unwrap_or(true)
+            })
 }
 pub(super) fn missing(id: &'static str, note: &str) -> ProviderSnapshot {
     ProviderSnapshot {
@@ -211,7 +216,7 @@ pub(super) fn result(
                 return snap; // No currency or amount to report. Discard older balances.
             }
             let lines = if id == "deepseek" {
-                balance(&v)
+                balance(&v, false)
             } else {
                 quota(&v)
             };
@@ -231,7 +236,7 @@ pub(super) fn result(
     snap
 }
 
-pub(super) fn balance(v: &Value) -> Option<Vec<QuotaLine>> {
+pub(super) fn balance(v: &Value, harness: bool) -> Option<Vec<QuotaLine>> {
     let available = v["is_available"].as_bool()?;
     let list = v["balance_infos"].as_array()?;
     if !(1..=2).contains(&list.len()) {
@@ -250,15 +255,27 @@ pub(super) fn balance(v: &Value) -> Option<Vec<QuotaLine>> {
         }
         seen.push(currency);
         let raw = row["total_balance"].as_str()?;
-        let decimal = raw.strip_prefix('-').unwrap_or(raw);
-        if raw.len() > 24
-            || !decimal
+        if !harness
+            && !raw
+                .strip_prefix('-')
+                .unwrap_or(raw)
                 .split('.')
                 .all(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
         {
             return None;
         }
-        let amount = raw.parse::<f64>().ok()?;
+        if raw.len() > 24
+            || raw.starts_with('+')
+            || !raw.bytes().all(|b| b"0123456789+-.eE".contains(&b))
+        {
+            return None;
+        }
+        if let Some((_, exp)) = raw.split_once(['e', 'E']) {
+            if exp.parse::<i32>().ok()?.unsigned_abs() > 100 {
+                return None;
+            }
+        }
+        let amount = raw.parse::<f64>().ok().filter(|n| n.is_finite())?;
         let low = !available || amount < threshold;
         lines.push(QuotaLine {
             label: "API 余额".into(),
@@ -297,7 +314,7 @@ fn window(row: &Value, kind: &str) -> Option<(f64, Option<u64>)> {
         None | Some(Some(1)) => {
             if let Some(v) = field("remaining_percent").filter(|v| !v.is_null()) {
                 percent(v)?
-            } else if let Some(v) = field("used_percent") {
+            } else if let Some(v) = field("used_percent").filter(|v| !v.is_null()) {
                 100. - percent(v)?
             } else {
                 let total = field("total_count")?.as_u64()?;
@@ -552,4 +569,35 @@ fn documented_success_contracts_and_empty_wallet() {
     let cfg = json!({"api_key":"test","base_url":null});
     assert_eq!(from_json("deepseek", &cfg).unwrap().url, DS);
     assert!(from_json("minimax", &cfg).is_none());
+}
+
+#[test]
+fn decimal_and_null_percentage_boundaries() {
+    use serde_json::json;
+    for (s, low) in [
+        ("0E-16", true),
+        (".5", true),
+        ("-0.00", true),
+        ("10.", false),
+        ("1e+3", false),
+        ("1e999", false),
+        ("NaN", false),
+    ] {
+        let rows = balance(
+            &json!({"is_available":true,"balance_infos":[{"currency":"CNY","total_balance":s}]}),
+            true,
+        );
+        if matches!(s, "1e999" | "NaN") {
+            assert!(rows.is_none())
+        } else {
+            assert_eq!(rows.unwrap()[0].low_balance(), low)
+        }
+    }
+    assert_eq!(
+        window(
+            &json!({"current_interval_remaining_percent":null,"current_interval_used_percent":null,"current_interval_usage_count":2,"current_interval_total_count":10}),
+            "interval"
+        ),
+        Some((20., None))
+    );
 }

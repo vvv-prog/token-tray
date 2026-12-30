@@ -211,7 +211,7 @@ impl TrayIcon {
             AppendMenuW(menu, MF_STRING, ID_MENU_REFRESH, txt_refresh.as_ptr());
             AppendMenuW(
                 menu,
-                MF_STRING,
+                MF_STRING | if installing { MF_GRAYED } else { 0 },
                 ACCOUNTS,
                 to_wide(crate::accounts::title(lang)).as_ptr(),
             );

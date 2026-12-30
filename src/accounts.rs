@@ -67,6 +67,7 @@ fn crypt(mut bytes: Vec<u8>, encrypt: bool) -> Option<Vec<u8>> {
         } else {
             CryptUnprotectData(&input, null_mut(), null(), null(), null(), flags, &mut out)
         };
+        bytes.fill(0);
         if ok == 0 || out.pbData.is_null() {
             return None;
         }
@@ -92,8 +93,10 @@ fn load(p: &Path, id: &str) -> Option<Settings> {
     if fs::metadata(p).ok()?.len() > 16384 {
         return None;
     }
-    let data = crypt(fs::read(p).ok()?, false)?;
-    let v: serde_json::Value = serde_json::from_slice(&data).ok()?;
+    let mut data = crypt(fs::read(p).ok()?, false)?;
+    let parsed = serde_json::from_slice(&data);
+    data.fill(0);
+    let v: serde_json::Value = parsed.ok()?;
     if v["provider"] != id {
         return None;
     }
@@ -118,7 +121,7 @@ fn store(p: &Path, id: &str, s: Option<&Settings>) -> Option<()> {
         let tmp = p.with_extension(format!("{}.tmp", std::process::id()));
         use std::io::Write;
         let mut f = fs::File::create_new(&tmp).ok()?;
-        let result = f.write_all(&sealed);
+        let result = f.write_all(&sealed).and_then(|_| f.sync_all());
         drop(f);
         if result.and_then(|_| fs::rename(&tmp, p)).is_err() {
             let _ = fs::remove_file(tmp);
@@ -155,7 +158,13 @@ fn refresh(owner: HWND, changed: Option<&str>) {
 }
 
 // A standard modal dialog uses dialog units, the system font and native tab traversal.
+thread_local! {static DIALOG:std::cell::Cell<HWND>=const{std::cell::Cell::new(null_mut())};}
 pub unsafe fn show(owner: HWND, lang: Lang) -> isize {
+    let existing = DIALOG.get();
+    if !existing.is_null() {
+        SetForegroundWindow(existing);
+        return 0;
+    }
     let style = WS_CAPTION | WS_SYSMENU | WS_POPUP | DS_CENTER as u32 | DS_SETFONT as u32;
     let mut template = vec![
         style as u16,
@@ -165,7 +174,7 @@ pub unsafe fn show(owner: HWND, lang: Lang) -> isize {
         0,
         0,
         0,
-        427,
+        455,
         173,
         0,
         0,
@@ -239,7 +248,12 @@ unsafe fn update_row(h: HWND, i: usize, reset: bool) {
 }
 unsafe extern "system" fn dialog(h: HWND, msg: u32, w: usize, p: isize) -> isize {
     if msg == WM_INITDIALOG {
+        DIALOG.set(h);
         SetWindowLongPtrW(h, GWLP_USERDATA, p);
+    }
+    if msg == WM_DESTROY {
+        DIALOG.set(null_mut());
+        return 0;
     }
     let l = crate::i18n::LANGS
         .get(GetWindowLongPtrW(h, GWLP_USERDATA) as usize)
@@ -336,7 +350,7 @@ unsafe extern "system" fn dialog(h: HWND, msg: u32, w: usize, p: isize) -> isize
                 n + 3,
                 333,
                 y - 1,
-                42,
+                56,
                 17,
                 WS_TABSTOP,
             );
@@ -344,9 +358,9 @@ unsafe extern "system" fn dialog(h: HWND, msg: u32, w: usize, p: isize) -> isize
                 "BUTTON",
                 l.pair("清除", "Clear"),
                 n + 4,
-                378,
+                392,
                 y - 1,
-                42,
+                56,
                 17,
                 WS_TABSTOP,
             );
@@ -438,7 +452,11 @@ unsafe extern "system" fn dialog(h: HWND, msg: u32, w: usize, p: isize) -> isize
             update_row(h, i, true);
             SetDlgItemTextW(h, n + 5, to_wide("").as_ptr());
             refresh(GetParent(h), Some(id));
-            l.pair("已保存并请求刷新", "Saved · refresh requested")
+            if cmd % 10 == 4 {
+                l.pair("已清除并请求刷新", "Cleared · refresh requested")
+            } else {
+                l.pair("已保存并请求刷新", "Saved · refresh requested")
+            }
         } else {
             l.pair(
                 "保存失败，请检查站点和密钥",
@@ -452,6 +470,10 @@ unsafe extern "system" fn dialog(h: HWND, msg: u32, w: usize, p: isize) -> isize
 
 #[cfg(test)]
 unsafe fn exercise_dialog(h: HWND) -> bool {
+    if DIALOG.get() != h || show(h, Lang::En) != 0 {
+        return false;
+    }
+    let lang = crate::i18n::LANGS[GetWindowLongPtrW(h, GWLP_USERDATA) as usize];
     for (i, id) in IDS.iter().enumerate() {
         let n = 100 + i as i32 * 10;
         let Some(p) = path(id) else { return false };
@@ -475,7 +497,17 @@ unsafe fn exercise_dialog(h: HWND) -> bool {
         {
             return false;
         }
+        if fs::write(&p, b"corrupt").is_err() || read(id).is_some() {
+            return false;
+        }
         SendMessageW(h, WM_COMMAND, (n + 4) as usize, 0);
+        let mut text = [0u16; 256];
+        let len = GetDlgItemTextW(h, 201, text.as_mut_ptr(), 256) as usize;
+        if !String::from_utf16_lossy(&text[..len])
+            .contains(lang.pair("已清除并请求刷新", "Cleared · refresh requested"))
+        {
+            return false;
+        }
         if p.exists() || index(h, n) != 0 {
             return false;
         }
@@ -486,6 +518,7 @@ unsafe fn exercise_dialog(h: HWND) -> bool {
 fn native_account_dialog_all_languages() {
     for l in crate::i18n::LANGS {
         assert_eq!(unsafe { show(null_mut(), l) }, 1, "{l:?}");
+        assert!(DIALOG.get().is_null());
     }
 }
 #[test]

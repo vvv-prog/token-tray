@@ -154,12 +154,17 @@ fn plan(t: &DetectedTool) -> Option<Vec<String>> {
     None
 }
 type Job = (DetectedTool, Vec<String>);
+fn breaks_quota(t: &DetectedTool) -> bool {
+    !t.definition.custom
+        && t.definition.id == "minimax-cli"
+        && t.current_version.as_deref() == Some("1.0.31")
+}
 fn jobs(tools: &[DetectedTool], daily: bool) -> Vec<Job> {
     tools
         .iter()
         .filter(|t| eligible(t) && (!daily || !t.definition.custom))
         .filter_map(|t| Some((t.clone(), plan(t)?)))
-        .filter(|(t, cmd)| !daily || trusted_update(t, cmd))
+        .filter(|(t, cmd)| !daily || (!breaks_quota(t) && trusted_update(t, cmd)))
         .collect()
 }
 fn trusted_update(tool: &DetectedTool, cmd: &[String]) -> bool {
@@ -201,7 +206,9 @@ fn trusted_update(tool: &DetectedTool, cmd: &[String]) -> bool {
 fn silent_update(action: Action, batch: &[Job]) -> bool {
     !batch.is_empty()
         && matches!(action, Action::One(_) | Action::All | Action::Tick)
-        && batch.iter().all(|(t, cmd)| trusted_update(t, cmd))
+        && batch
+            .iter()
+            .all(|(t, cmd)| !breaks_quota(t) && trusted_update(t, cmd))
 }
 fn update_verified(before: &DetectedTool, tools: &[DetectedTool]) -> bool {
     tools.iter().any(|t| {
@@ -547,7 +554,12 @@ impl Manager {
             _ => return false,
         }
         if !batch.is_empty() && !silent_update(action, &batch) {
-            let title = if batch.len() == 1 && manual_native(&batch[0].0) {
+            let title = if batch.iter().any(|(t, _)| breaks_quota(t)) {
+                lang.pair(
+                    "更新后 mmx 额度查询将停用，需改用套餐密钥。继续？",
+                    "Updating disables mmx quota access. Use a plan key instead. Continue?",
+                )
+            } else if batch.len() == 1 && manual_native(&batch[0].0) {
                 lang.pair(
                     "无法查询最新版本。要运行此工具自带的更新命令吗？",
                     "Latest version unknown. Run the tool’s own updater?",
@@ -797,6 +809,17 @@ fn agent_jobs_pin_prereleases_and_verify_replacement() {
         assert!(cmd[3].ends_with("@0.4.0-rc.10"));
         assert!(trusted_update(&before, &cmd));
         assert_eq!(jobs(&[before.clone()], true).len(), 1);
+        if before.definition.id == "minimax-cli" {
+            let mut t = before.clone();
+            t.current_version = Some("1.0.31".into());
+            t.latest_version = Some("1.0.32".into());
+            t.update_command =
+                discovery::pinned_update(&t.definition, "npm", t.latest_version.as_deref());
+            assert!(jobs(&[t.clone()], true).is_empty());
+            let batch = jobs(&[t], false);
+            assert_eq!(batch.len(), 1);
+            assert!(!silent_update(Action::All, &batch));
+        }
         assert!(!update_verified(&before, &[before.clone()]));
         let mut after = before.clone();
         after.current_version = before.latest_version.clone();
